@@ -40,6 +40,7 @@ if (root) {
       if (wmRoot) {
         wmRoot.hidden = true;
       }
+      shellHost?.querySelector<HTMLInputElement>(".terminal-input")?.focus();
 
       const showShell = (): void => {
         if (wmRoot) {

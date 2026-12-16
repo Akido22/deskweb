@@ -15,7 +15,8 @@
     "test:watch": "node node_modules/vitest/vitest.mjs",
     "typecheck": "node node_modules/typescript/bin/tsc --noEmit",
     "generate:icons": "node scripts/generate-pwa-icons.mjs",
-    "verify:offline": "node scripts/verify-offline.mjs"
+    "verify:offline": "node scripts/verify-offline.mjs",
+    "verify:acceptance": "node scripts/verify-acceptance.mjs"
   },
   "dependencies": {
     "idb": "^8.0.4"
@@ -23,11 +24,11 @@
   "devDependencies": {
     "@types/node": "^26.6.12",
     "fake-indexeddb": "^6.2.9",
-    "jsdom": "^31.3.0",
+    "jsdom": "^28.1.0",
     "playwright-core": "^1.66.0",
     "typescript": "^5.9.3",
     "vite": "^8.4.4",
     "vite-plugin-pwa": "^2.0.0",
-    "vitest": "^5.1.2"
+    "vitest": "^4.1.12"
   }
 }

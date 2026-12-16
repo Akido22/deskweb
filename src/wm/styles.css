@@ -28,7 +28,7 @@
 }
 
 .desktop-icon {
-  width: 72px;
+  width: 96px;
   height: 80px;
   display: flex;
   flex-direction: column;
@@ -60,7 +60,7 @@
 }
 
 .desktop-icon-label {
-  width: 72px;
+  width: 96px;
   margin-top: 2px;
   font-size: 12px;
   line-height: 14px;

@@ -1,0 +1,619 @@
+import { spawn } from "node:child_process";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright-core";
+import { findBrowser, sleep, waitForServer } from "./browser-utils.mjs";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const PORT = Number.parseInt(process.env.DESKWEB_ACCEPTANCE_PORT ?? "5175", 10);
+const BASE_URL = `http://127.0.0.1:${PORT}/`;
+const VIEWPORT = { width: 1280, height: 800 };
+const WORK_AREA = { width: VIEWPORT.width, height: VIEWPORT.height - 32 };
+const PASSED = [];
+
+function pass(label) {
+  PASSED.push(label);
+  console.log(`PASS ${label}`);
+}
+
+function check(condition, label, details = "") {
+  if (!condition) {
+    throw new Error(`FAIL ${label}${details ? `: ${details}` : ""}`);
+  }
+  pass(label);
+}
+
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+const browserPath = findBrowser();
+if (!browserPath) {
+  console.error(
+    "No Chromium/Chrome/Edge browser found. Set CHROME_PATH to run acceptance verification.",
+  );
+  process.exit(1);
+}
+
+const server = spawn(
+  process.execPath,
+  [
+    "node_modules/vite/bin/vite.js",
+    "--host",
+    "127.0.0.1",
+    "--port",
+    String(PORT),
+    "--strictPort",
+    "--bypass-lock",
+  ],
+  { cwd: ROOT, stdio: "ignore" },
+);
+
+let browser;
+let page;
+try {
+  await waitForServer(BASE_URL);
+  browser = await chromium.launch({
+    executablePath: browserPath,
+    headless: true,
+    args: ["--no-sandbox"],
+  });
+  const context = await browser.newContext({ viewport: VIEWPORT });
+  page = await context.newPage();
+  const consoleErrors = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") {
+      consoleErrors.push(`console: ${message.text()}`);
+    }
+  });
+  page.on("pageerror", (error) => {
+    consoleErrors.push(`pageerror: ${error.message}`);
+  });
+
+  const shellInput = page.locator("#shell-host .terminal-input");
+  const shellOutput = page.locator("#shell-host .terminal-output");
+  let markerSequence = 0;
+
+  const windowByTitle = (title) => {
+    const pattern = new RegExp(`^${escapeRegExp(title)}$`);
+    return page.locator(".wm-window").filter({
+      has: page.locator(".wm-title", { hasText: pattern }),
+    });
+  };
+
+  const waitForShell = async () => {
+    await page.waitForFunction(() => {
+      const host = document.querySelector("#shell-host");
+      return host instanceof HTMLElement && !host.hidden;
+    });
+  };
+
+  const skipBootToShell = async () => {
+    await page.waitForFunction(
+      () =>
+        document
+          .querySelector("#boot-screen")
+          ?.textContent?.includes("DeskWeb BIOS v0.8.0 «Beige»") ?? false,
+      undefined,
+      { timeout: 10_000 },
+    );
+    await page.keyboard.press("x");
+    await page.waitForFunction(
+      () =>
+        document
+          .querySelector("#boot-screen")
+          ?.textContent?.includes("Press ENTER to continue...") ?? false,
+      undefined,
+      { timeout: 10_000 },
+    );
+    await page.keyboard.press("Enter");
+    await waitForShell();
+    await page.waitForFunction(() => {
+      const wm = document.querySelector("#wm");
+      return wm instanceof HTMLElement && wm.hidden;
+    });
+  };
+
+  const waitForMarker = async (marker, count) => {
+    await page.waitForFunction(
+      ({ marker: lookup, count: expected }) => {
+        const text =
+          document.querySelector("#shell-host .terminal-output")?.textContent ??
+          "";
+        return text.split(lookup).length - 1 >= expected;
+      },
+      { marker, count },
+      { timeout: 8_000 },
+    );
+  };
+
+  const runShellCommand = async (command, expected) => {
+    const marker = `__ACCEPT_${++markerSequence}__`;
+    await shellInput.click();
+    await shellInput.fill(`${command}; echo ${marker}`);
+    await page.keyboard.press("Enter");
+    await waitForMarker(marker, 2);
+    const output = (await shellOutput.textContent()) ?? "";
+    if (expected !== undefined && !output.includes(expected)) {
+      throw new Error(
+        `Expected "${expected}" after "${command}"\n--- tail ---\n${output.slice(-1200)}`,
+      );
+    }
+    pass(`shell command: ${command.split(";")[0]}`);
+  };
+
+  const openViaStart = async (appId) => {
+    await page.locator(".taskbar-start").click();
+    await page.locator(`.start-menu-item[data-app-id="${appId}"]`).click();
+    await sleep(80);
+  };
+
+  const closeAllWindows = async () => {
+    while ((await page.locator(".wm-window").count()) > 0) {
+      const active = page.locator(".wm-window-active").first();
+      if ((await active.count()) > 0) {
+        await active.locator(".wm-btn-close").click();
+      } else {
+        await page
+          .locator(".wm-window .wm-btn-close")
+          .last()
+          .evaluate((element) => element.click());
+      }
+      await sleep(30);
+    }
+  };
+
+  await page.goto(BASE_URL, { waitUntil: "load" });
+  check((await page.title()) === "DeskWeb 0.8 «Beige»", "browser tab title");
+  await page.waitForSelector("#boot-screen");
+  await skipBootToShell();
+  check(
+    await page.evaluate(
+      () =>
+        document.activeElement instanceof HTMLElement &&
+        document.activeElement.matches("#shell-host .terminal-input"),
+    ),
+    "fullscreen shell input focused after boot",
+  );
+
+  await runShellCommand("help", "shell commands:");
+  await runShellCommand("ver", "DeskWeb 0.8.0 «Beige»");
+  await runShellCommand("about", "README.TXT");
+  await runShellCommand("dir", "Directory of C:\\");
+
+  await shellInput.click();
+  await shellInput.fill("cls");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(
+    () =>
+      (document.querySelector("#shell-host .terminal-output")?.textContent ??
+        "") === "",
+  );
+  pass("shell command: cls");
+
+  await runShellCommand("mkdir ACCEPT");
+  await runShellCommand("dir", "ACCEPT");
+  await runShellCommand("cd ACCEPT");
+  await page.waitForFunction(
+    () =>
+      document.querySelector("#shell-host .terminal-prompt")?.textContent ===
+      "C:\\ACCEPT> ",
+  );
+  pass("shell command: cd changes cwd");
+  await runShellCommand("cd ..");
+  await page.waitForFunction(
+    () =>
+      document.querySelector("#shell-host .terminal-prompt")?.textContent ===
+      "C:\\> ",
+  );
+  pass("shell command: cd .. returns to root");
+  await runShellCommand("cd ..", "Cannot go above root");
+  await runShellCommand("echo hello > a.txt");
+  await runShellCommand("type a.txt", "hello");
+  await runShellCommand("copy a.txt b.txt");
+  await runShellCommand("type b.txt", "hello");
+  await runShellCommand("move b.txt c.txt");
+  await runShellCommand("del a.txt");
+  await runShellCommand("type a.txt", "File not found");
+  await runShellCommand(
+    "run notepad",
+    "Application can only run in GUI mode. Type 'win' first.",
+  );
+  await runShellCommand("run unknown", "Unknown application: unknown");
+  await runShellCommand("exit", "Exit is only available in GUI mode.");
+  await runShellCommand("echo snapshot > keep.txt");
+  await runShellCommand("exportfs snapshot.json", "VFS exported");
+  await runShellCommand("del keep.txt");
+  await runShellCommand("importfs snapshot.json", "VFS imported");
+  await runShellCommand("type keep.txt", "snapshot");
+  await runShellCommand("echo persisted > persist.txt");
+
+  await shellInput.fill("win");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => {
+    const wm = document.querySelector("#wm");
+    const host = document.querySelector("#shell-host");
+    return (
+      wm instanceof HTMLElement &&
+      !wm.hidden &&
+      host instanceof HTMLElement &&
+      host.hidden
+    );
+  });
+  pass("shell command: win switches to GUI");
+
+  const desktopBackground = await page
+    .locator(".wm-desktop")
+    .evaluate((element) => getComputedStyle(element).backgroundColor);
+  check(
+    desktopBackground === "rgb(195, 176, 145)",
+    "beige desktop background",
+  );
+  check(
+    (await page.locator(".wm-taskbar").count()) === 1,
+    "taskbar rendered",
+  );
+  await page.locator(".taskbar-start").click();
+  check(
+    await page.locator(".start-menu").isVisible(),
+    "Start menu opens from taskbar",
+  );
+  await page.keyboard.press("Escape");
+  check(
+    await page.locator(".start-menu").isHidden(),
+    "Start menu closes on Escape",
+  );
+
+  const appIds = ["notepad", "calc", "fm", "terminal", "paint", "about"];
+  for (const appId of appIds) {
+    await openViaStart(appId);
+  }
+  const windowTitles = await page.locator(".wm-title").allTextContents();
+  check(
+    ["Notepad", "Calculator", "File Manager", "Terminal", "Paint", "About"].every(
+      (title) => windowTitles.includes(title),
+    ),
+    "all six application windows open",
+    windowTitles.join(", "),
+  );
+  await closeAllWindows();
+  check(
+    (await page.locator(".wm-window").count()) === 0 &&
+      (await page.locator(".taskbar-window-button").count()) === 0,
+    "all windows close and taskbar buttons disappear",
+  );
+
+  await openViaStart("terminal");
+  const terminalWindow = windowByTitle("Terminal");
+  await terminalWindow.locator(".terminal-input").click();
+  await page.keyboard.type("run paint");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(
+    () =>
+      [...document.querySelectorAll(".wm-window .wm-title")].some(
+        (element) => element.textContent === "Paint",
+      ),
+    undefined,
+    { timeout: 5_000 },
+  );
+  pass("windowed shell command: run opens another window");
+
+  await page
+    .locator(".taskbar-window-button")
+    .filter({ hasText: "Terminal" })
+    .click();
+  await terminalWindow.locator(".terminal-input").click();
+  await page.keyboard.type("exit");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(
+    () =>
+      ![...document.querySelectorAll(".wm-window .wm-title")].some(
+        (element) => element.textContent === "Terminal",
+      ),
+    undefined,
+    { timeout: 5_000 },
+  );
+  pass("windowed shell command: exit closes Terminal window");
+  check(
+    (await windowByTitle("Paint").count()) === 1,
+    "Paint remains open after Terminal exits",
+  );
+  await closeAllWindows();
+
+  await openViaStart("notepad");
+  await openViaStart("calc");
+  const notepadWindow = windowByTitle("Notepad");
+  const calcWindow = windowByTitle("Calculator");
+  await page.waitForFunction(() => {
+    const active = document.querySelector(".wm-window-active .wm-title");
+    return active?.textContent === "Calculator";
+  });
+  const zBefore = await page.locator(".wm-window").evaluateAll((elements) =>
+    Object.fromEntries(
+      elements.map((element) => [
+        element.querySelector(".wm-title")?.textContent ?? "",
+        Number(element.style.zIndex),
+      ]),
+    ),
+  );
+  await notepadWindow
+    .locator(".wm-titlebar")
+    .click({ position: { x: 60, y: 10 } });
+  await page.waitForFunction(() => {
+    const active = document.querySelector(".wm-window-active .wm-title");
+    return active?.textContent === "Notepad";
+  });
+  const zAfter = await page.locator(".wm-window").evaluateAll((elements) =>
+    Object.fromEntries(
+      elements.map((element) => [
+        element.querySelector(".wm-title")?.textContent ?? "",
+        Number(element.style.zIndex),
+      ]),
+    ),
+  );
+  check(
+    zAfter["Notepad"] > zAfter["Calculator"] &&
+      zBefore["Calculator"] > zBefore["Notepad"],
+    "focus raises the clicked window above the other",
+  );
+
+  const notepadBoxBeforeDrag = await notepadWindow.boundingBox();
+  const notepadBar = await notepadWindow.locator(".wm-titlebar").boundingBox();
+  if (!notepadBoxBeforeDrag || !notepadBar) {
+    throw new Error("Notepad geometry is unavailable");
+  }
+  const dragStartX = notepadBar.x + notepadBar.width / 2;
+  const dragStartY = notepadBar.y + notepadBar.height / 2;
+  await page.mouse.move(dragStartX, dragStartY);
+  await page.mouse.down();
+  await page.mouse.move(dragStartX + 90, dragStartY + 45, { steps: 5 });
+  await page.mouse.up();
+  const notepadBoxAfterDrag = await notepadWindow.boundingBox();
+  check(
+    notepadBoxAfterDrag !== null &&
+      Math.abs(notepadBoxAfterDrag.x - (notepadBoxBeforeDrag.x + 90)) <= 1 &&
+      Math.abs(notepadBoxAfterDrag.y - (notepadBoxBeforeDrag.y + 45)) <= 1,
+    "window drag moves the window",
+  );
+
+  await notepadWindow.locator(".wm-btn-min").click();
+  check(await notepadWindow.isHidden(), "minimize hides the window");
+  const notepadTaskbar = page
+    .locator(".taskbar-window-button")
+    .filter({ hasText: "Notepad" });
+  check(
+    (await notepadTaskbar.count()) === 1,
+    "taskbar button remains after minimize",
+  );
+  await notepadTaskbar.click();
+  await page.waitForFunction(() => {
+    const active = document.querySelector(".wm-window-active .wm-title");
+    return active?.textContent === "Notepad";
+  });
+  check(await notepadWindow.isVisible(), "taskbar click restores minimized window");
+
+  const boxBeforeMaximize = await notepadWindow.boundingBox();
+  await notepadWindow.locator(".wm-btn-max").click();
+  await sleep(50);
+  const boxMaximized = await notepadWindow.boundingBox();
+  check(
+    boxMaximized !== null &&
+      boxMaximized.x === 0 &&
+      boxMaximized.y === 0 &&
+      Math.abs(boxMaximized.width - WORK_AREA.width) <= 1 &&
+      Math.abs(boxMaximized.height - WORK_AREA.height) <= 1,
+    "maximize fills the work area",
+    JSON.stringify(boxMaximized),
+  );
+  await notepadWindow.locator(".wm-btn-max").click();
+  await sleep(50);
+  const boxRestored = await notepadWindow.boundingBox();
+  check(
+    boxRestored !== null &&
+      boxBeforeMaximize !== null &&
+      Math.abs(boxRestored.x - boxBeforeMaximize.x) <= 1 &&
+      Math.abs(boxRestored.y - boxBeforeMaximize.y) <= 1 &&
+      Math.abs(boxRestored.width - boxBeforeMaximize.width) <= 1 &&
+      Math.abs(boxRestored.height - boxBeforeMaximize.height) <= 1,
+    "restore returns the previous window rectangle",
+  );
+
+  const notepadFloatingBox = await notepadWindow.boundingBox();
+  const calcFloatingBox = await calcWindow.boundingBox();
+  await page.locator(".taskbar-start").click();
+  const modeItem = page.locator('.start-menu-item[data-action="mode"]');
+  check(
+    (await modeItem.textContent()) === "Window mode: Floating",
+    "Start menu shows current floating mode",
+  );
+  await modeItem.click();
+  await sleep(100);
+  const tiledNotepad = await notepadWindow.boundingBox();
+  const tiledCalc = await calcWindow.boundingBox();
+  check(
+    tiledNotepad !== null &&
+      tiledCalc !== null &&
+      tiledNotepad.x === 0 &&
+      tiledNotepad.y === 0 &&
+      Math.abs(tiledNotepad.width - WORK_AREA.width / 2) <= 1 &&
+      Math.abs(tiledNotepad.height - WORK_AREA.height) <= 1 &&
+      Math.abs(tiledCalc.x - WORK_AREA.width / 2) <= 1 &&
+      Math.abs(tiledCalc.width - WORK_AREA.width / 2) <= 1,
+    "tiled mode lays out two windows side by side",
+    `${JSON.stringify(tiledNotepad)} / ${JSON.stringify(tiledCalc)}`,
+  );
+  check(
+    (await notepadWindow.locator(".wm-btn-max").isHidden()) &&
+      (await calcWindow.locator(".wm-btn-max").isHidden()),
+    "tiled mode hides maximize buttons",
+  );
+  await page.locator(".taskbar-start").click();
+  check(
+    (await page.locator('.start-menu-item[data-action="mode"]').textContent()) ===
+      "Window mode: Tiled",
+    "Start menu shows current tiled mode",
+  );
+  await page.locator('.start-menu-item[data-action="mode"]').click();
+  await sleep(100);
+  const floatingNotepad = await notepadWindow.boundingBox();
+  check(
+    floatingNotepad !== null &&
+      notepadFloatingBox !== null &&
+      calcFloatingBox !== null &&
+      Math.abs(floatingNotepad.x - notepadFloatingBox.x) <= 1 &&
+      Math.abs(floatingNotepad.y - notepadFloatingBox.y) <= 1,
+    "switching back to floating restores floating positions",
+  );
+  await closeAllWindows();
+  check(
+    (await page.locator(".wm-window").count()) === 0,
+    "window tests cleaned up",
+  );
+
+  await openViaStart("notepad");
+  await openViaStart("terminal");
+  const restoredNotepad = windowByTitle("Notepad");
+  const restoredTerminal = windowByTitle("Terminal");
+  const restoredNotepadBar = await restoredNotepad
+    .locator(".wm-titlebar")
+    .boundingBox();
+  if (!restoredNotepadBar) {
+    throw new Error("Restored Notepad geometry is unavailable");
+  }
+  const savedNotepadBox = await restoredNotepad.boundingBox();
+  const savedTerminalBox = await restoredTerminal.boundingBox();
+  await page.mouse.move(
+    restoredNotepadBar.x + restoredNotepadBar.width / 2,
+    restoredNotepadBar.y + restoredNotepadBar.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.move(
+    restoredNotepadBar.x + restoredNotepadBar.width / 2 + 70,
+    restoredNotepadBar.y + restoredNotepadBar.height / 2 + 35,
+    { steps: 4 },
+  );
+  await page.mouse.up();
+  const notepadBeforeReload = await restoredNotepad.boundingBox();
+  check(
+    notepadBeforeReload !== null &&
+      savedNotepadBox !== null &&
+      savedTerminalBox !== null,
+    "windows available before reload",
+  );
+  await sleep(450);
+
+  await page.reload({ waitUntil: "load" });
+  await skipBootToShell();
+  check(
+    await page.evaluate(
+      () =>
+        document.activeElement instanceof HTMLElement &&
+        document.activeElement.matches("#shell-host .terminal-input"),
+    ),
+    "fullscreen shell regains keyboard focus after reload",
+  );
+  await page.keyboard.type("type persist.txt; echo __RELOAD_FILE__");
+  await page.keyboard.press("Enter");
+  await waitForMarker("__RELOAD_FILE__", 2);
+  const reloadOutput = (await shellOutput.textContent()) ?? "";
+  check(
+    reloadOutput.includes("persisted"),
+    "VFS file survives reload",
+  );
+
+  await page.keyboard.type("win");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => {
+    const wm = document.querySelector("#wm");
+    return wm instanceof HTMLElement && !wm.hidden;
+  });
+  const reloadedTitles = await page.locator(".wm-title").allTextContents();
+  check(
+    reloadedTitles.includes("Notepad") && reloadedTitles.includes("Terminal"),
+    "window layout is restored after reload",
+    reloadedTitles.join(", "),
+  );
+  const reloadedNotepad = windowByTitle("Notepad");
+  const reloadedTerminal = windowByTitle("Terminal");
+  const reloadedNotepadBox = await reloadedNotepad.boundingBox();
+  const reloadedTerminalBox = await reloadedTerminal.boundingBox();
+  check(
+    reloadedNotepadBox !== null &&
+      notepadBeforeReload !== null &&
+      Math.abs(reloadedNotepadBox.x - notepadBeforeReload.x) <= 1 &&
+      Math.abs(reloadedNotepadBox.y - notepadBeforeReload.y) <= 1,
+    "window position is restored after reload",
+    `${JSON.stringify(notepadBeforeReload)} -> ${JSON.stringify(reloadedNotepadBox)}`,
+  );
+  check(
+    reloadedTerminalBox !== null &&
+      savedTerminalBox !== null &&
+      Math.abs(reloadedTerminalBox.x - savedTerminalBox.x) <= 1 &&
+      Math.abs(reloadedTerminalBox.y - savedTerminalBox.y) <= 1,
+    "terminal window position is restored after reload",
+  );
+
+  await page.locator(".taskbar-start").click();
+  await page.locator('.start-menu-item[data-action="shutdown"]').click();
+  await page.waitForFunction(() => {
+    const wm = document.querySelector("#wm");
+    const host = document.querySelector("#shell-host");
+    return (
+      wm instanceof HTMLElement &&
+      wm.hidden &&
+      host instanceof HTMLElement &&
+      !host.hidden
+    );
+  });
+  check(
+    (await page.locator(".wm-window").count()) === 0,
+    "Shutdown closes all windows and hides the WM",
+  );
+  check(
+    await page.evaluate(
+      () =>
+        document.activeElement instanceof HTMLElement &&
+        document.activeElement.matches("#shell-host .terminal-input"),
+    ),
+    "shell input is focused after Shutdown",
+  );
+  await page.keyboard.type("ver; echo __AFTER_SHUTDOWN__");
+  await page.keyboard.press("Enter");
+  await waitForMarker("__AFTER_SHUTDOWN__", 2);
+  check(
+    ((await shellOutput.textContent()) ?? "").includes("DeskWeb 0.8.0 «Beige»"),
+    "fullscreen shell works again after Shutdown",
+  );
+
+  await sleep(150);
+  check(
+    consoleErrors.length === 0,
+    "no console errors during the typical scenario",
+    consoleErrors.join(" | "),
+  );
+
+  console.log(
+    `Acceptance verification passed: ${PASSED.length} checks at ${BASE_URL}`,
+  );
+} catch (error) {
+  console.error(
+    `Acceptance verification failed: ${error instanceof Error ? error.message : String(error)}`,
+  );
+  if (page) {
+    try {
+      await page.screenshot({
+        path: join(tmpdir(), "deskweb-acceptance-failure.png"),
+      });
+      console.error(
+        `Failure screenshot: ${join(tmpdir(), "deskweb-acceptance-failure.png")}`,
+      );
+    } catch {
+      // Screenshot is best-effort diagnostics only.
+    }
+  }
+  process.exitCode = 1;
+} finally {
+  await browser?.close();
+  server.kill();
+}
