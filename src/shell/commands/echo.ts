@@ -1,4 +1,6 @@
-﻿// DeskWeb 0.8 «Beige» — shell/commands/echo.ts
-// Placeholder module: implemented in its corresponding layer step.
-export {};
+import type { CommandHandler } from "../shell";
 
+export const echo: CommandHandler = async (ctx, args) => {
+  ctx.io.write(args.join(" "));
+  return 0;
+};

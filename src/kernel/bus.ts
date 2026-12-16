@@ -1,4 +1,63 @@
-﻿// DeskWeb 0.8 «Beige» — kernel/bus.ts
-// Placeholder module: implemented in its corresponding layer step.
-export {};
+/**
+ * Minimal publish/subscribe bus used to decouple shell commands from the WM.
+ */
 
+export type EventHandler = (payload: unknown) => void;
+
+export const APP_OPEN_EVENT = "app:open";
+
+export interface AppOpenEvent {
+  appId: string;
+  args: string[];
+}
+
+export class EventBus {
+  private readonly listeners = new Map<string, Set<EventHandler>>();
+
+  /** Subscribe and receive an unsubscribe function. */
+  on(event: string, handler: EventHandler): () => void {
+    let handlers = this.listeners.get(event);
+    if (!handlers) {
+      handlers = new Set<EventHandler>();
+      this.listeners.set(event, handlers);
+    }
+    handlers.add(handler);
+    return () => {
+      this.off(event, handler);
+    };
+  }
+
+  off(event: string, handler: EventHandler): void {
+    const handlers = this.listeners.get(event);
+    if (!handlers) {
+      return;
+    }
+    handlers.delete(handler);
+    if (handlers.size === 0) {
+      this.listeners.delete(event);
+    }
+  }
+
+  emit(event: string, payload?: unknown): void {
+    const handlers = this.listeners.get(event);
+    if (!handlers) {
+      return;
+    }
+    for (const handler of Array.from(handlers)) {
+      try {
+        handler(payload);
+      } catch (error) {
+        console.error(
+          `[bus] Handler for ${event} failed: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
+  }
+
+  dispose(): void {
+    this.listeners.clear();
+  }
+}
+
+/** Process-wide event bus. */
+export const kernelBus = new EventBus();

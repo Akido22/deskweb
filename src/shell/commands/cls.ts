@@ -1,4 +1,6 @@
-﻿// DeskWeb 0.8 «Beige» — shell/commands/cls.ts
-// Placeholder module: implemented in its corresponding layer step.
-export {};
+import type { CommandHandler } from "../shell";
 
+export const cls: CommandHandler = async (ctx) => {
+  ctx.io.clear();
+  return 0;
+};

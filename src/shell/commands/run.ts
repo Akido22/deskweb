@@ -1,4 +1,43 @@
-﻿// DeskWeb 0.8 «Beige» — shell/commands/run.ts
-// Placeholder module: implemented in its corresponding layer step.
-export {};
+import { APP_OPEN_EVENT, kernelBus } from "../../kernel/bus";
+import type { CommandHandler } from "../shell";
+import { writeUsage } from "../format";
 
+const RUNNABLE_APPS = new Set([
+  "terminal",
+  "notepad",
+  "calc",
+  "fm",
+  "paint",
+]);
+
+export const run: CommandHandler = async (ctx, args) => {
+  const requested = args[0];
+  if (requested === undefined) {
+    writeUsage(ctx, "run", "<app> [args...]");
+    return 1;
+  }
+
+  const appId = requested.toLowerCase();
+  if (!RUNNABLE_APPS.has(appId)) {
+    ctx.io.writeLine(`Unknown application: ${requested}`);
+    return 1;
+  }
+
+  if (ctx.mode === "fullscreen") {
+    ctx.io.writeLine(
+      "Application can only run in GUI mode. Type 'win' first.",
+    );
+    return 1;
+  }
+
+  if (!ctx.apps.get(appId)) {
+    ctx.io.writeLine(`Unknown application: ${requested}`);
+    return 1;
+  }
+
+  kernelBus.emit(APP_OPEN_EVENT, {
+    appId,
+    args: args.slice(1),
+  });
+  return 0;
+};

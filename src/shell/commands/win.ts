@@ -1,4 +1,6 @@
-﻿// DeskWeb 0.8 «Beige» — shell/commands/win.ts
-// Placeholder module: implemented in its corresponding layer step.
-export {};
+import type { CommandHandler } from "../shell";
 
+export const win: CommandHandler = async (ctx) => {
+  ctx.requestWinMode();
+  return 0;
+};
