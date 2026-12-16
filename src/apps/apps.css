@@ -147,3 +147,162 @@
 .calc-key-clear {
   color: #800000;
 }
+
+.app-fm {
+  display: flex;
+  flex-direction: column;
+  background: #c0c0c0;
+  color: #000000;
+}
+
+.fm-toolbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-bottom: 1px solid #808080;
+}
+
+.fm-path {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+.fm-spacer {
+  flex: 1 1 auto;
+}
+
+.fm-name-input {
+  width: 120px;
+  height: 22px;
+  padding: 1px 4px;
+  border: 2px solid #808080;
+  border-radius: 0;
+  background: #ffffff;
+  color: #000000;
+  font-family: "Courier New", monospace;
+  font-size: 12px;
+}
+
+.fm-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+}
+
+.fm-tree {
+  flex: 0 0 190px;
+  min-width: 0;
+  overflow: auto;
+  padding: 4px 0;
+  border-right: 2px solid #808080;
+  background: #ffffff;
+}
+
+.fm-tree-node {
+  display: block;
+  width: 100%;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #000000;
+  font-family: "Courier New", monospace;
+  font-size: 12px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.fm-tree-node:hover {
+  background: #e0e0e0;
+}
+
+.fm-tree-current {
+  background: #c3b091;
+}
+
+.fm-content {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.fm-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  background: #ffffff;
+}
+
+.fm-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #000000;
+  font-family: "Courier New", monospace;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fm-entry:hover {
+  background: #e0e0e0;
+}
+
+.fm-entry-selected {
+  background: #000080;
+  color: #ffffff;
+}
+
+.fm-entry-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fm-entry-size {
+  flex: 0 0 auto;
+  font-size: 12px;
+}
+
+.fm-preview {
+  flex: 0 0 34%;
+  min-height: 0;
+  margin: 0;
+  padding: 6px;
+  overflow: auto;
+  border-top: 2px solid #808080;
+  background: #ffffff;
+  color: #000000;
+  font-family: "Courier New", monospace;
+  font-size: 12px;
+  line-height: 1.3;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.fm-status {
+  flex: 0 0 auto;
+  min-height: 22px;
+  padding: 3px 6px;
+  border-top: 1px solid #808080;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
