@@ -10,3 +10,83 @@
   background: #000000;
   color: #00aa00;
 }
+
+.app-notepad {
+  display: flex;
+  flex-direction: column;
+  background: #c0c0c0;
+  color: #000000;
+}
+
+.notepad-toolbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-bottom: 1px solid #808080;
+  background: #c0c0c0;
+}
+
+.notepad-label {
+  flex: 0 0 auto;
+  font-size: 12px;
+}
+
+.notepad-path {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 22px;
+  padding: 1px 4px;
+  border: 2px solid #808080;
+  border-radius: 0;
+  background: #ffffff;
+  color: #000000;
+  font-family: "Courier New", monospace;
+  font-size: 12px;
+}
+
+.app-button {
+  height: 22px;
+  padding: 0 10px;
+  border: 2px solid #000000;
+  border-radius: 0;
+  background: #c0c0c0;
+  color: #000000;
+  font-family: "Courier New", monospace;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.app-button:hover {
+  background: #e0e0e0;
+}
+
+.notepad-editor {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  padding: 6px;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  resize: none;
+  background: #ffffff;
+  color: #000000;
+  font-family: "Courier New", monospace;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.notepad-status {
+  flex: 0 0 auto;
+  min-height: 22px;
+  padding: 3px 6px;
+  border-top: 1px solid #808080;
+  background: #c0c0c0;
+  color: #000000;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
