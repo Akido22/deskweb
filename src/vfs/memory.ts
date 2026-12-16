@@ -1,4 +1,822 @@
-﻿// DeskWeb 0.8 «Beige» — vfs/memory.ts
-// Placeholder module: implemented in its corresponding layer step.
-export {};
+import {
+  byteLength,
+  fail,
+  MAX_DEPTH,
+  MAX_FILE_BYTES,
+  MAX_NODES,
+  normalizePathResult,
+  ok,
+  ROOT_PATH,
+  validateName,
+  type DirEntry,
+  type Result,
+  type SerializedDirNode,
+  type SerializedNode,
+  type SerializedVfs,
+  type Stat,
+  type Vfs,
+  type VfsDirNode,
+  type VfsFileNode,
+  type VfsNode,
+} from "./types";
 
+interface ResolvedPath {
+  path: string;
+  segments: string[];
+  displayName: string | undefined;
+}
+
+interface ParentInfo {
+  parent: VfsDirNode;
+  parentPath: string;
+  key: string;
+  displayName: string;
+}
+
+interface TargetPlan {
+  targetPath: string;
+  targetSegments: string[];
+  parent: VfsDirNode;
+  key: string;
+  existing: VfsNode | undefined;
+  displayName: string;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function pathFromSegments(segments: string[]): string {
+  return segments.length === 0 ? ROOT_PATH : `c:\\${segments.join("\\")}`;
+}
+
+/** Create a regular file node. */
+export function createFileNode(
+  name: string,
+  content: string,
+  mtime: number,
+): VfsFileNode {
+  return {
+    type: "file",
+    name,
+    content,
+    size: byteLength(content),
+    mtime,
+  };
+}
+
+/** Create an empty directory node. */
+export function createDirNode(name: string, mtime: number): VfsDirNode {
+  return {
+    type: "dir",
+    name,
+    children: new Map<string, VfsNode>(),
+    mtime,
+  };
+}
+
+/** Build the initial VFS tree from VFS_SPEC §7. */
+export function createSeedTree(now = Date.now()): VfsDirNode {
+  const root = createDirNode("c:", now);
+  const deskweb = createDirNode("DESKWEB", now);
+  const system = createDirNode("SYSTEM", now);
+
+  for (const executable of [
+    "NOTEPAD.EXE",
+    "CALC.EXE",
+    "FM.EXE",
+    "PAINT.EXE",
+    "TERMINAL.EXE",
+  ]) {
+    system.children.set(
+      executable.toLowerCase(),
+      createFileNode(executable, "", now),
+    );
+  }
+
+  const docs = createDirNode("DOCS", now);
+  docs.children.set(
+    "readme.txt",
+    createFileNode("README.TXT", "Welcome to DeskWeb 0.8 «Beige»", now),
+  );
+
+  deskweb.children.set("system", system);
+  deskweb.children.set("docs", docs);
+  root.children.set("deskweb", deskweb);
+  root.children.set(
+    "autoexec.bat",
+    createFileNode("AUTOEXEC.BAT", "@echo off\n", now),
+  );
+
+  return root;
+}
+
+function serializeNode(node: VfsNode): SerializedNode {
+  if (node.type === "file") {
+    return {
+      type: "file",
+      name: node.name,
+      content: node.content,
+      size: node.size,
+      mtime: node.mtime,
+    };
+  }
+  const dir: SerializedDirNode = {
+    type: "dir",
+    name: node.name,
+    mtime: node.mtime,
+    children: Array.from(node.children.values(), serializeNode),
+  };
+  return dir;
+}
+
+/** Convert the live tree to the JSON-safe snapshot format. */
+export function serializeVfs(root: VfsDirNode): SerializedVfs {
+  return { version: 1, root: serializeNode(root) as SerializedDirNode };
+}
+
+function parseSerializedNode(
+  value: unknown,
+  depth: number,
+  isRoot: boolean,
+  count: { value: number },
+): Result<VfsNode> {
+  if (!isRecord(value)) {
+    return fail("E_IO", "Invalid VFS snapshot: node is not an object");
+  }
+  if (depth > MAX_DEPTH) {
+    return fail("E_IO", "Invalid VFS snapshot: maximum depth exceeded");
+  }
+
+  count.value += 1;
+  if (count.value > MAX_NODES) {
+    return fail("E_IO", "Invalid VFS snapshot: too many nodes");
+  }
+
+  const name = value["name"];
+  const mtime = value["mtime"];
+  if (
+    typeof name !== "string" ||
+    typeof mtime !== "number" ||
+    !Number.isFinite(mtime)
+  ) {
+    return fail("E_IO", "Invalid VFS snapshot: bad node metadata");
+  }
+
+  if (isRoot) {
+    if (name.toLowerCase() !== "c:") {
+      return fail("E_IO", "Invalid VFS snapshot: root must be C:");
+    }
+  } else {
+    const nameError = validateName(name);
+    if (nameError) {
+      return fail(
+        nameError.code,
+        nameError.message,
+        nameError.path,
+      );
+    }
+  }
+
+  const type = value["type"];
+  if (type === "file") {
+    if (isRoot) {
+      return fail("E_IO", "Invalid VFS snapshot: root must be a directory");
+    }
+    const content = value["content"];
+    if (typeof content !== "string") {
+      return fail("E_IO", "Invalid VFS snapshot: bad file content");
+    }
+    if (byteLength(content) > MAX_FILE_BYTES) {
+      return fail("E_IO", "Invalid VFS snapshot: file is too large");
+    }
+    return ok(createFileNode(name, content, mtime));
+  }
+
+  if (type === "dir") {
+    const children = value["children"];
+    if (!Array.isArray(children)) {
+      return fail("E_IO", "Invalid VFS snapshot: bad children");
+    }
+    const dir = createDirNode(name, mtime);
+    for (const childValue of children) {
+      const childRes = parseSerializedNode(
+        childValue,
+        depth + 1,
+        false,
+        count,
+      );
+      if (!childRes.ok) {
+        return childRes;
+      }
+      const key = childRes.value.name.toLowerCase();
+      if (dir.children.has(key)) {
+        return fail(
+          "E_IO",
+          "Invalid VFS snapshot: duplicate child name",
+          childRes.value.name,
+        );
+      }
+      dir.children.set(key, childRes.value);
+    }
+    return ok(dir);
+  }
+
+  return fail("E_IO", "Invalid VFS snapshot: unknown node type");
+}
+
+/** Validate and revive a serialized snapshot. */
+export function deserializeVfs(value: unknown): Result<VfsDirNode> {
+  if (!isRecord(value) || value["version"] !== 1) {
+    return fail("E_IO", "Invalid VFS snapshot: unsupported version");
+  }
+  const root = parseSerializedNode(value["root"], 0, true, { value: 0 });
+  if (!root.ok) {
+    return root;
+  }
+  if (root.value.type !== "dir") {
+    return fail("E_IO", "Invalid VFS snapshot: root must be a directory");
+  }
+  return ok(root.value);
+}
+
+function countNodes(node: VfsNode): number {
+  if (node.type === "file") {
+    return 1;
+  }
+  let total = 1;
+  for (const child of node.children.values()) {
+    total += countNodes(child);
+  }
+  return total;
+}
+
+/**
+ * Shared tree implementation. MemoryVfs uses it directly; IndexedDbVfs
+ * extends it with asynchronous persistence.
+ */
+export abstract class BaseVfs implements Vfs {
+  protected root: VfsDirNode;
+
+  protected constructor(root: VfsDirNode) {
+    this.root = root;
+  }
+
+  /** Hook for persistent backends, called after every successful mutation. */
+  protected onMutation(): void {
+    // MemoryVfs has nothing to persist.
+  }
+
+  protected markChanged(): void {
+    this.onMutation();
+  }
+
+  protected async safe<T>(
+    operation: () => Result<T> | Promise<Result<T>>,
+  ): Promise<Result<T>> {
+    try {
+      return await operation();
+    } catch (error) {
+      return fail(
+        "E_IO",
+        `VFS operation failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+
+  private resolveAbsolute(input: string): Result<ResolvedPath> {
+    let normalized = input;
+    if (input.includes("/")) {
+      console.warn(
+        `[vfs] Forward slash normalized to backslash: ${input}`,
+      );
+      normalized = input.replace(/\//g, "\\");
+    }
+    if (!/^[cC]:\\/.test(normalized)) {
+      return fail("E_INVALID_PATH", `Invalid path: ${input}`, input);
+    }
+
+    const rawSegments: string[] = [];
+    for (const segment of normalized.slice(3).split("\\")) {
+      if (segment === "" || segment === ".") {
+        continue;
+      }
+      if (segment === "..") {
+        if (rawSegments.length === 0) {
+          return fail("E_PATH_ESCAPE", "Cannot go above root", input);
+        }
+        rawSegments.pop();
+        continue;
+      }
+      rawSegments.push(segment);
+    }
+
+    for (const segment of rawSegments) {
+      const nameError = validateName(segment);
+      if (nameError) {
+        return { ok: false, error: nameError };
+      }
+    }
+
+    const segments = rawSegments.map((segment) => segment.toLowerCase());
+    return ok({
+      path: pathFromSegments(segments),
+      segments,
+      displayName:
+        rawSegments.length > 0
+          ? rawSegments[rawSegments.length - 1]
+          : undefined,
+    });
+  }
+
+  private getNode(resolved: ResolvedPath): Result<VfsNode> {
+    let current: VfsNode = this.root;
+    for (const segment of resolved.segments) {
+      if (current.type !== "dir") {
+        return fail("E_NOT_A_DIR", "Not a directory", resolved.path);
+      }
+      const next = current.children.get(segment);
+      if (!next) {
+        return fail("E_NOT_FOUND", "File or directory not found", resolved.path);
+      }
+      current = next;
+    }
+    return ok(current);
+  }
+
+  private getParent(resolved: ResolvedPath): Result<ParentInfo> {
+    if (resolved.segments.length === 0) {
+      return fail("E_INVALID_PATH", "Root has no parent", resolved.path);
+    }
+    const parentSegments = resolved.segments.slice(0, -1);
+    const parentPath = pathFromSegments(parentSegments);
+    const parentRes = this.getNode({
+      path: parentPath,
+      segments: parentSegments,
+      displayName: undefined,
+    });
+    if (!parentRes.ok) {
+      return { ok: false, error: parentRes.error };
+    }
+    if (parentRes.value.type !== "dir") {
+      return fail("E_NOT_A_DIR", "Not a directory", parentPath);
+    }
+
+    const key = resolved.segments[resolved.segments.length - 1] ?? "";
+    return ok({
+      parent: parentRes.value,
+      parentPath,
+      key,
+      displayName: resolved.displayName ?? key,
+    });
+  }
+
+  private nodeBudgetAllows(additional = 1): boolean {
+    return countNodes(this.root) + additional <= MAX_NODES;
+  }
+
+  private planTarget(
+    source: VfsFileNode,
+    dst: ResolvedPath,
+  ): Result<TargetPlan> {
+    let target = dst;
+    const dstNodeRes = this.getNode(dst);
+    if (dstNodeRes.ok) {
+      if (dstNodeRes.value.type === "dir") {
+        const key = source.name.toLowerCase();
+        target = {
+          path: pathFromSegments([...dst.segments, key]),
+          segments: [...dst.segments, key],
+          displayName: source.name,
+        };
+      }
+    } else if (dstNodeRes.error.code !== "E_NOT_FOUND") {
+      return { ok: false, error: dstNodeRes.error };
+    }
+
+    if (target.segments.length > MAX_DEPTH) {
+      return fail("E_IO", "Maximum depth exceeded", target.path);
+    }
+
+    const parentRes = this.getParent(target);
+    if (!parentRes.ok) {
+      return parentRes;
+    }
+
+    const existing = parentRes.value.parent.children.get(parentRes.value.key);
+    if (existing && existing.type === "dir") {
+      return fail("E_IS_A_DIR", "Is a directory", target.path);
+    }
+
+    return ok({
+      targetPath: target.path,
+      targetSegments: target.segments,
+      parent: parentRes.value.parent,
+      key: parentRes.value.key,
+      existing,
+      displayName: existing?.name ?? parentRes.value.displayName,
+    });
+  }
+
+  private removeFromParent(resolved: ResolvedPath): boolean {
+    const parentRes = this.getParent(resolved);
+    if (!parentRes.ok) {
+      return false;
+    }
+    return parentRes.value.parent.children.delete(parentRes.value.key);
+  }
+
+  readFile(path: string): Promise<Result<string>> {
+    return this.safe(() => {
+      const resolvedRes = this.resolveAbsolute(path);
+      if (!resolvedRes.ok) {
+        return resolvedRes;
+      }
+      const nodeRes = this.getNode(resolvedRes.value);
+      if (!nodeRes.ok) {
+        return nodeRes;
+      }
+      if (nodeRes.value.type === "dir") {
+        return fail("E_IS_A_DIR", "Is a directory", resolvedRes.value.path);
+      }
+      return ok(nodeRes.value.content);
+    });
+  }
+
+  exists(path: string): Promise<Result<boolean>> {
+    return this.safe(() => {
+      const resolvedRes = this.resolveAbsolute(path);
+      if (!resolvedRes.ok) {
+        return resolvedRes;
+      }
+      const nodeRes = this.getNode(resolvedRes.value);
+      if (nodeRes.ok) {
+        return ok(true);
+      }
+      if (
+        nodeRes.error.code === "E_NOT_FOUND" ||
+        nodeRes.error.code === "E_NOT_A_DIR"
+      ) {
+        return ok(false);
+      }
+      return nodeRes;
+    });
+  }
+
+  stat(path: string): Promise<Result<Stat>> {
+    return this.safe(() => {
+      const resolvedRes = this.resolveAbsolute(path);
+      if (!resolvedRes.ok) {
+        return resolvedRes;
+      }
+      const resolved = resolvedRes.value;
+      if (resolved.segments.length === 0) {
+        return ok({
+          type: "dir",
+          name: "c:",
+          size: 0,
+          mtime: this.root.mtime,
+          path: ROOT_PATH,
+        });
+      }
+      const nodeRes = this.getNode(resolved);
+      if (!nodeRes.ok) {
+        return nodeRes;
+      }
+      const node = nodeRes.value;
+      return ok({
+        type: node.type,
+        name: node.name,
+        size: node.type === "file" ? node.size : 0,
+        mtime: node.mtime,
+        path: resolved.path,
+      });
+    });
+  }
+
+  ls(path: string): Promise<Result<DirEntry[]>> {
+    return this.safe(() => {
+      const resolvedRes = this.resolveAbsolute(path);
+      if (!resolvedRes.ok) {
+        return resolvedRes;
+      }
+      const nodeRes = this.getNode(resolvedRes.value);
+      if (!nodeRes.ok) {
+        return nodeRes;
+      }
+      if (nodeRes.value.type === "file") {
+        return fail("E_NOT_A_DIR", "Not a directory", resolvedRes.value.path);
+      }
+
+      const entries: DirEntry[] = Array.from(
+        nodeRes.value.children.values(),
+        (child) => ({
+          name: child.name,
+          type: child.type,
+          size: child.type === "file" ? child.size : 0,
+          mtime: child.mtime,
+        }),
+      );
+      entries.sort((a, b) => {
+        if (a.type !== b.type) {
+          return a.type === "dir" ? -1 : 1;
+        }
+        const aName = a.name.toLowerCase();
+        const bName = b.name.toLowerCase();
+        if (aName < bName) return -1;
+        if (aName > bName) return 1;
+        if (a.name < b.name) return -1;
+        if (a.name > b.name) return 1;
+        return 0;
+      });
+      return ok(entries);
+    });
+  }
+
+  writeFile(path: string, content: string): Promise<Result<void>> {
+    return this.safe(() => {
+      const resolvedRes = this.resolveAbsolute(path);
+      if (!resolvedRes.ok) {
+        return resolvedRes;
+      }
+      const resolved = resolvedRes.value;
+      if (resolved.segments.length === 0) {
+        return fail("E_IS_A_DIR", "Is a directory", resolved.path);
+      }
+      const size = byteLength(content);
+      if (size > MAX_FILE_BYTES) {
+        return fail("E_IO", "File is too large", resolved.path);
+      }
+
+      const parentRes = this.getParent(resolved);
+      if (!parentRes.ok) {
+        return parentRes;
+      }
+      const parentInfo = parentRes.value;
+      const existing = parentInfo.parent.children.get(parentInfo.key);
+      const now = Date.now();
+
+      if (existing) {
+        if (existing.type === "dir") {
+          return fail("E_IS_A_DIR", "Is a directory", resolved.path);
+        }
+        existing.content = content;
+        existing.size = size;
+        existing.mtime = now;
+        parentInfo.parent.mtime = now;
+        this.markChanged();
+        return ok(undefined);
+      }
+
+      if (resolved.segments.length > MAX_DEPTH) {
+        return fail("E_IO", "Maximum depth exceeded", resolved.path);
+      }
+      if (!this.nodeBudgetAllows()) {
+        return fail(
+          "E_IO",
+          "Maximum number of nodes exceeded",
+          resolved.path,
+        );
+      }
+
+      parentInfo.parent.children.set(
+        parentInfo.key,
+        createFileNode(parentInfo.displayName, content, now),
+      );
+      parentInfo.parent.mtime = now;
+      this.markChanged();
+      return ok(undefined);
+    });
+  }
+
+  mkdir(path: string): Promise<Result<void>> {
+    return this.safe(() => {
+      const resolvedRes = this.resolveAbsolute(path);
+      if (!resolvedRes.ok) {
+        return resolvedRes;
+      }
+      const resolved = resolvedRes.value;
+      if (resolved.segments.length === 0) {
+        return fail("E_ALREADY_EXISTS", "Already exists", resolved.path);
+      }
+
+      const parentRes = this.getParent(resolved);
+      if (!parentRes.ok) {
+        return parentRes;
+      }
+      const parentInfo = parentRes.value;
+      if (parentInfo.parent.children.has(parentInfo.key)) {
+        return fail("E_ALREADY_EXISTS", "Already exists", resolved.path);
+      }
+      if (resolved.segments.length > MAX_DEPTH) {
+        return fail("E_IO", "Maximum depth exceeded", resolved.path);
+      }
+      if (!this.nodeBudgetAllows()) {
+        return fail(
+          "E_IO",
+          "Maximum number of nodes exceeded",
+          resolved.path,
+        );
+      }
+
+      const now = Date.now();
+      parentInfo.parent.children.set(
+        parentInfo.key,
+        createDirNode(parentInfo.displayName, now),
+      );
+      parentInfo.parent.mtime = now;
+      this.markChanged();
+      return ok(undefined);
+    });
+  }
+
+  rm(
+    path: string,
+    opts?: { recursive?: boolean },
+  ): Promise<Result<void>> {
+    return this.safe(() => {
+      const resolvedRes = this.resolveAbsolute(path);
+      if (!resolvedRes.ok) {
+        return resolvedRes;
+      }
+      const resolved = resolvedRes.value;
+      if (resolved.segments.length === 0) {
+        return fail("E_READ_ONLY", "Cannot remove root", ROOT_PATH);
+      }
+
+      const nodeRes = this.getNode(resolved);
+      if (!nodeRes.ok) {
+        return nodeRes;
+      }
+      if (
+        nodeRes.value.type === "dir" &&
+        nodeRes.value.children.size > 0 &&
+        !opts?.recursive
+      ) {
+        return fail("E_NOT_EMPTY", "Directory not empty", resolved.path);
+      }
+
+      const parentRes = this.getParent(resolved);
+      if (!parentRes.ok) {
+        return parentRes;
+      }
+      parentRes.value.parent.children.delete(parentRes.value.key);
+      parentRes.value.parent.mtime = Date.now();
+      this.markChanged();
+      return ok(undefined);
+    });
+  }
+
+  copy(src: string, dst: string): Promise<Result<void>> {
+    return this.safe(() => {
+      const srcRes = this.resolveAbsolute(src);
+      if (!srcRes.ok) {
+        return srcRes;
+      }
+      const dstRes = this.resolveAbsolute(dst);
+      if (!dstRes.ok) {
+        return dstRes;
+      }
+
+      const srcNodeRes = this.getNode(srcRes.value);
+      if (!srcNodeRes.ok) {
+        return srcNodeRes;
+      }
+      if (srcNodeRes.value.type === "dir") {
+        return fail(
+          "E_IS_A_DIR",
+          "Copying directories is not supported",
+          srcRes.value.path,
+        );
+      }
+
+      const planRes = this.planTarget(srcNodeRes.value, dstRes.value);
+      if (!planRes.ok) {
+        return planRes;
+      }
+      const plan = planRes.value;
+      if (plan.targetPath === srcRes.value.path) {
+        return ok(undefined);
+      }
+      if (!plan.existing && !this.nodeBudgetAllows()) {
+        return fail(
+          "E_IO",
+          "Maximum number of nodes exceeded",
+          plan.targetPath,
+        );
+      }
+
+      const now = Date.now();
+      plan.parent.children.set(
+        plan.key,
+        createFileNode(plan.displayName, srcNodeRes.value.content, now),
+      );
+      plan.parent.mtime = now;
+      this.markChanged();
+      return ok(undefined);
+    });
+  }
+
+  move(src: string, dst: string): Promise<Result<void>> {
+    return this.safe(() => {
+      const srcRes = this.resolveAbsolute(src);
+      if (!srcRes.ok) {
+        return srcRes;
+      }
+      const dstRes = this.resolveAbsolute(dst);
+      if (!dstRes.ok) {
+        return dstRes;
+      }
+
+      const srcNodeRes = this.getNode(srcRes.value);
+      if (!srcNodeRes.ok) {
+        return srcNodeRes;
+      }
+      if (srcNodeRes.value.type === "dir") {
+        return fail(
+          "E_IS_A_DIR",
+          "Moving directories is not supported",
+          srcRes.value.path,
+        );
+      }
+
+      const planRes = this.planTarget(srcNodeRes.value, dstRes.value);
+      if (!planRes.ok) {
+        return planRes;
+      }
+      const plan = planRes.value;
+      if (plan.targetPath === srcRes.value.path) {
+        return ok(undefined);
+      }
+      if (!plan.existing && !this.nodeBudgetAllows()) {
+        return fail(
+          "E_IO",
+          "Maximum number of nodes exceeded",
+          plan.targetPath,
+        );
+      }
+
+      const now = Date.now();
+      plan.parent.children.set(
+        plan.key,
+        createFileNode(plan.displayName, srcNodeRes.value.content, now),
+      );
+      plan.parent.mtime = now;
+      if (!this.removeFromParent(srcRes.value)) {
+        return fail("E_IO", "Failed to remove source", srcRes.value.path);
+      }
+      this.markChanged();
+      return ok(undefined);
+    });
+  }
+
+  normalize(input: string, cwd: string): Result<string> {
+    try {
+      return normalizePathResult(input, cwd);
+    } catch (error) {
+      return fail(
+        "E_IO",
+        `Path normalization failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+
+  exportJson(): Promise<Result<string>> {
+    return this.safe(() =>
+      ok(JSON.stringify(serializeVfs(this.root), null, 2)),
+    );
+  }
+
+  importJson(json: string): Promise<Result<void>> {
+    return this.safe(() => {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(json);
+      } catch {
+        return fail("E_IO", "Invalid VFS JSON");
+      }
+      const result = deserializeVfs(parsed);
+      if (!result.ok) {
+        return result;
+      }
+      this.root = result.value;
+      this.markChanged();
+      return ok(undefined);
+    });
+  }
+
+  clear(): Promise<Result<void>> {
+    return this.safe(() => {
+      this.root = createDirNode("c:", Date.now());
+      this.markChanged();
+      return ok(undefined);
+    });
+  }
+}
+
+/** Volatile filesystem used for tests and as a fallback when IDB is unavailable. */
+export class MemoryVfs extends BaseVfs {
+  constructor() {
+    super(createSeedTree());
+  }
+}

@@ -1,4 +1,32 @@
-﻿// DeskWeb 0.8 «Beige» — vfs/index.ts
-// Placeholder module: implemented in its corresponding layer step.
-export {};
+/**
+ * Public VFS API: types, path helpers and both backends.
+ */
 
+export {
+  normalizePath,
+  normalizePathResult,
+  MAX_DEPTH,
+  MAX_FILE_BYTES,
+  MAX_NAME_LENGTH,
+  MAX_NODES,
+  ROOT_PATH,
+  VfsOperationError,
+} from "./types";
+export type {
+  DirEntry,
+  Result,
+  SerializedDirNode,
+  SerializedFileNode,
+  SerializedNode,
+  SerializedVfs,
+  Stat,
+  Vfs,
+  VfsDirNode,
+  VfsError,
+  VfsErrorCode,
+  VfsFileNode,
+  VfsNode,
+} from "./types";
+export { MemoryVfs } from "./memory";
+export { IndexedDbVfs } from "./idb";
+export type { IndexedDbVfsOptions } from "./idb";
