@@ -1,4 +1,5 @@
 import type { AppRegistry } from "../kernel/apps";
+import { calcApp } from "./calc";
 import { notepadApp } from "./notepad";
 import { terminalApp } from "./terminal";
 
@@ -6,4 +7,5 @@ import { terminalApp } from "./terminal";
 export function registerApps(apps: AppRegistry): void {
   apps.register(terminalApp);
   apps.register(notepadApp);
+  apps.register(calcApp);
 }

@@ -90,3 +90,60 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.app-calc {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  background: #c0c0c0;
+  color: #000000;
+}
+
+.calc-display {
+  flex: 0 0 44px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 4px 8px;
+  border: 2px solid #808080;
+  background: #ffffff;
+  color: #000000;
+  font-size: 24px;
+  line-height: 32px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.calc-keypad {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-auto-rows: 1fr;
+  gap: 4px;
+}
+
+.calc-key {
+  min-height: 0;
+  padding: 0;
+  border: 2px solid #000000;
+  border-radius: 0;
+  background: #c0c0c0;
+  color: #000000;
+  font-family: "Courier New", monospace;
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.calc-key:hover {
+  background: #e0e0e0;
+}
+
+.calc-key-equals {
+  background: #c3b091;
+}
+
+.calc-key-clear {
+  color: #800000;
+}
