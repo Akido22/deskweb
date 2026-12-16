@@ -1,6 +1,8 @@
 import "./styles/palette.css";
 import "./styles/base.css";
+import "./apps/apps.css";
 import "./wm/styles.css";
+import { registerApps } from "./apps";
 import { runBoot } from "./boot/boot";
 import { APP_OPEN_EVENT, kernelBus, type AppOpenEvent } from "./kernel/bus";
 import { createWindowManager } from "./wm/wm";
@@ -23,6 +25,7 @@ if (root) {
   void runBoot({
     root,
     onReady: (context) => {
+      registerApps(context.apps);
       const wm = createWindowManager({
         vfs: context.vfs,
         shell: context.shell,

@@ -1,4 +1,7 @@
-﻿// DeskWeb 0.8 «Beige» — apps/index.ts
-// Placeholder module: implemented in its corresponding layer step.
-export {};
+import type { AppRegistry } from "../kernel/apps";
+import { terminalApp } from "./terminal";
 
+/** Register all DeskWeb 0.8 applications before wm.mount(). */
+export function registerApps(apps: AppRegistry): void {
+  apps.register(terminalApp);
+}
