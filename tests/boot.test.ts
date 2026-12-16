@@ -1,5 +1,280 @@
-﻿// DeskWeb 0.8 — required test cases from BOOT_SPEC §12 are added in the layer step.
-import { describe } from "vitest";
+import "fake-indexeddb/auto";
+import { deleteDB } from "idb";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  runBoot,
+  type BootContext,
+  type BootError,
+} from "../src/boot/boot";
+import { IndexedDbVfs, MemoryVfs, type Vfs } from "../src/vfs";
 
-describe.todo("boot");
+type DisposableVfs = Vfs & { dispose?: () => Promise<void> };
 
+const readyContexts: BootContext[] = [];
+
+function createRoot(): HTMLElement {
+  const root = document.createElement("div");
+  document.body.append(root);
+  return root;
+}
+
+function tick(ms = 0): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+async function waitFor(
+  condition: () => boolean,
+  timeoutMs = 1000,
+): Promise<void> {
+  const startedAt = Date.now();
+  while (!condition()) {
+    if (Date.now() - startedAt > timeoutMs) {
+      throw new Error("Timed out waiting for boot condition");
+    }
+    await tick(5);
+  }
+}
+
+function rememberContext(context: BootContext): void {
+  readyContexts.push(context);
+}
+
+function bootWithAutoContinue(
+  root: HTMLElement,
+  autoContinueMs = 10,
+): Promise<BootContext> {
+  return new Promise<BootContext>((resolve, reject) => {
+    void runBoot({
+      root,
+      skipDelayMs: 0,
+      autoContinueMs,
+      onReady: (context) => {
+        rememberContext(context);
+        resolve(context);
+      },
+      onError: (error) => {
+        reject(new Error(`${error.code}: ${error.message}`));
+      },
+    }).catch((error: unknown) => {
+      reject(error);
+    });
+  });
+}
+
+beforeEach(() => {
+  localStorage.clear();
+});
+
+afterEach(async () => {
+  for (const context of readyContexts) {
+    const vfs = context.vfs as DisposableVfs;
+    if (vfs.dispose) {
+      await vfs.dispose();
+    }
+  }
+  readyContexts.length = 0;
+  document.body.replaceChildren();
+  localStorage.clear();
+  vi.unstubAllGlobals();
+  try {
+    await deleteDB("deskweb");
+  } catch {
+    // The database may not exist or may still be closing; not a test failure.
+  }
+});
+
+describe("runBoot", () => {
+  it("calls onReady exactly once", async () => {
+    const root = createRoot();
+    let calls = 0;
+    await new Promise<void>((resolve) => {
+      void runBoot({
+        root,
+        skipDelayMs: 0,
+        autoContinueMs: 20,
+        onReady: (context) => {
+          calls += 1;
+          rememberContext(context);
+          resolve();
+        },
+        onError: (error) => {
+          throw new Error(`${error.code}: ${error.message}`);
+        },
+      });
+    });
+    await tick(30);
+    expect(calls).toBe(1);
+  });
+
+  it("uses IndexedDbVfs when IndexedDB is available", async () => {
+    const root = createRoot();
+    const context = await bootWithAutoContinue(root);
+    expect(context.vfs).toBeInstanceOf(IndexedDbVfs);
+    expect(context.vfsBackend).toBe("idb");
+  });
+
+  it("falls back to MemoryVfs when IndexedDB is unavailable", async () => {
+    vi.stubGlobal("indexedDB", undefined);
+    const root = createRoot();
+    const context = await bootWithAutoContinue(root);
+    expect(context.vfs).toBeInstanceOf(MemoryVfs);
+    expect(context.vfsBackend).toBe("memory");
+  });
+
+  it("removes the boot element before calling onReady", async () => {
+    const root = createRoot();
+    let bootPresentInCallback: boolean | null = null;
+    await new Promise<void>((resolve) => {
+      void runBoot({
+        root,
+        skipDelayMs: 0,
+        autoContinueMs: 10,
+        onReady: (context) => {
+          rememberContext(context);
+          bootPresentInCallback = root.querySelector("#boot") !== null;
+          resolve();
+        },
+        onError: (error) => {
+          throw new Error(`${error.code}: ${error.message}`);
+        },
+      });
+    });
+    expect(bootPresentInCallback).toBe(false);
+    expect(document.querySelector("#boot")).toBeNull();
+  });
+
+  it("keeps sequence alive when a key skips stages before ready", async () => {
+    const root = createRoot();
+    const ready = new Promise<BootContext>((resolve) => {
+      void runBoot({
+        root,
+        skipDelayMs: 0,
+        autoContinueMs: 30,
+        onReady: (context) => {
+          rememberContext(context);
+          resolve(context);
+        },
+        onError: (error) => {
+          throw new Error(`${error.code}: ${error.message}`);
+        },
+      });
+    });
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "x" }));
+    const context = await ready;
+    expect(context.vfsBackend).toBe("idb");
+    expect(document.querySelector("#boot")).toBeNull();
+  });
+
+  it("auto-continues after autoContinueMs without input", async () => {
+    const root = createRoot();
+    const startedAt = Date.now();
+    const context = await bootWithAutoContinue(root, 50);
+    const elapsed = Date.now() - startedAt;
+    expect(context.shell).toBeDefined();
+    expect(elapsed).toBeGreaterThanOrEqual(40);
+  });
+
+  it("prints the BIOS POST title and hands off on Enter", async () => {
+    const root = createRoot();
+    let resolveReady: (context: BootContext) => void = () => undefined;
+    let rejectReady: (reason?: unknown) => void = () => undefined;
+    const ready = new Promise<BootContext>((resolve, reject) => {
+      resolveReady = resolve;
+      rejectReady = reject;
+    });
+    const bootPromise = runBoot({
+      root,
+      skipDelayMs: 0,
+      autoContinueMs: 1000,
+      onReady: (context) => {
+        rememberContext(context);
+        resolveReady(context);
+      },
+      onError: (error) => {
+        rejectReady(new Error(`${error.code}: ${error.message}`));
+      },
+    });
+
+    await waitFor(() =>
+      (root.querySelector("#boot-screen")?.textContent ?? "").includes(
+        "Press ENTER to continue...",
+      ),
+    );
+    const screen = root.querySelector("#boot-screen");
+    expect(screen?.textContent ?? "").toContain(
+      "DeskWeb BIOS v0.8.0 «Beige»",
+    );
+    expect(screen?.textContent ?? "").toContain("Press ENTER to continue...");
+
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+    const context = await ready;
+    await bootPromise;
+    expect(context.vfsBackend).toBe("idb");
+    expect(document.querySelector("#boot")).toBeNull();
+  });
+
+  it("reports E_VFS_INIT and does not call onReady when both backends fail", async () => {
+    vi.resetModules();
+    vi.doMock("../src/vfs", async (importOriginal) => {
+      const actual = await importOriginal<typeof import("../src/vfs")>();
+      class FailingIndexedDbVfs {
+        static async create(): Promise<never> {
+          throw new Error("IndexedDB failed");
+        }
+      }
+      class FailingMemoryVfs {
+        constructor() {
+          throw new Error("Memory VFS failed");
+        }
+      }
+      return {
+        ...actual,
+        IndexedDbVfs: FailingIndexedDbVfs as unknown as typeof actual.IndexedDbVfs,
+        MemoryVfs: FailingMemoryVfs as unknown as typeof actual.MemoryVfs,
+      };
+    });
+
+    try {
+      const { runBoot: failingBoot } = await import("../src/boot/boot");
+      const root = createRoot();
+      let onReadyCalled = false;
+      let onError: BootError | undefined;
+      const errors: string[] = [];
+      const errorSpy = vi
+        .spyOn(console, "error")
+        .mockImplementation((...args: unknown[]) => {
+          errors.push(args.map(String).join(" "));
+        });
+      const warnSpy = vi
+        .spyOn(console, "warn")
+        .mockImplementation(() => undefined);
+
+      await failingBoot({
+        root,
+        skipDelayMs: 0,
+        autoContinueMs: 10,
+        onReady: () => {
+          onReadyCalled = true;
+        },
+        onError: (error) => {
+          onError = error;
+        },
+      });
+
+      expect(onReadyCalled).toBe(false);
+      expect(onError?.code).toBe("E_VFS_INIT");
+      expect(root.querySelector("#boot")).not.toBeNull();
+      expect(root.textContent).toContain("Boot halted.");
+      expect(root.textContent).toContain("Reason: E_VFS_INIT");
+      expect(root.textContent).toContain("Press F5 to retry.");
+      expect(errors.length).toBeGreaterThan(0);
+      errorSpy.mockRestore();
+      warnSpy.mockRestore();
+    } finally {
+      vi.doUnmock("../src/vfs");
+      vi.resetModules();
+    }
+  });
+});

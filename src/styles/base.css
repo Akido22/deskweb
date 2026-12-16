@@ -1,3 +1,144 @@
-﻿/* DeskWeb 0.8 «Beige» — styles/base.css
-   Placeholder stylesheet: populated in the corresponding layer step. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
 
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background: #000000;
+  font-family: "Courier New", monospace;
+}
+
+body {
+  overflow: hidden;
+}
+
+#app {
+  width: 100%;
+  height: 100%;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* Boot screen (BOOT_SPEC §10) */
+#boot {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  background: #000000;
+  color: #00aa00;
+  font-family: "Courier New", monospace;
+  font-size: 16px;
+  line-height: 1.2;
+  padding: 16px;
+  overflow: hidden;
+}
+
+#boot-screen {
+  margin: 0;
+  white-space: pre;
+  image-rendering: pixelated;
+}
+
+.boot-cursor::after {
+  content: "_";
+  animation: blink 1s steps(2) infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+.boot-beige {
+  color: #c3b091;
+}
+
+.boot-halted-line {
+  color: #aa0000;
+}
+
+.boot-retry-link {
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.boot-retry {
+  margin-top: 12px;
+  padding: 4px 12px;
+  border: 2px solid #aa0000;
+  border-radius: 0;
+  background: #000000;
+  color: #aa0000;
+  font-family: "Courier New", monospace;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+/* Fullscreen DOS shell and DOM terminals */
+.shell-screen {
+  position: fixed;
+  inset: 0;
+  background: #000000;
+  color: #00aa00;
+  font-family: "Courier New", monospace;
+  font-size: 16px;
+  line-height: 1.2;
+}
+
+.terminal-io {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: 16px;
+  background: #000000;
+  color: #00aa00;
+  font-family: "Courier New", monospace;
+  font-size: 16px;
+  line-height: 1.2;
+}
+
+.terminal-io-window {
+  padding: 8px;
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+.terminal-output {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.terminal-input-line {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
+
+.terminal-prompt {
+  white-space: pre;
+}
+
+.terminal-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
