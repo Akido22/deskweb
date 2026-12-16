@@ -306,3 +306,63 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.app-paint {
+  display: flex;
+  flex-direction: column;
+  background: #c0c0c0;
+  color: #000000;
+}
+
+.paint-toolbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border-bottom: 1px solid #808080;
+}
+
+.paint-label {
+  flex: 0 0 auto;
+  font-size: 12px;
+}
+
+.paint-palette {
+  flex: 1 1 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.paint-swatch {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid #000000;
+  border-radius: 0;
+  cursor: pointer;
+}
+
+.paint-swatch-active {
+  outline: 2px solid #000080;
+  outline-offset: -3px;
+}
+
+.paint-canvas-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  overflow: auto;
+  background: #808080;
+}
+
+.paint-canvas {
+  flex: 0 0 auto;
+  background: #ffffff;
+  image-rendering: pixelated;
+  cursor: crosshair;
+}
