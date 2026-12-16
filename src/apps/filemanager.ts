@@ -300,7 +300,10 @@ export const fileManagerApp: AppDefinition = {
         setStatus(formatVfsError(pathResult.error));
         return;
       }
-      const result = await ctx.vfs.mkdir(pathResult.value);
+      const rawTarget = /^[cC]:\\/.test(name)
+        ? name
+        : childPath(currentPath, name);
+      const result = await ctx.vfs.mkdir(rawTarget);
       if (!result.ok) {
         setStatus(formatVfsError(result.error));
         return;
