@@ -366,3 +366,31 @@
   image-rendering: pixelated;
   cursor: crosshair;
 }
+
+.app-about {
+  padding: 14px 16px;
+  background: #ffffff;
+  color: #000000;
+  overflow: auto;
+}
+
+.about-heading {
+  margin: 0 0 10px;
+  padding: 6px 8px;
+  background: #000080;
+  color: #ffffff;
+  font-size: 18px;
+  line-height: 22px;
+}
+
+.about-text {
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.about-copyright {
+  margin: 12px 0 0;
+  color: #800000;
+  font-size: 12px;
+}
