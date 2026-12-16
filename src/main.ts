@@ -5,6 +5,7 @@ import "./wm/styles.css";
 import { registerApps } from "./apps";
 import { runBoot } from "./boot/boot";
 import { APP_OPEN_EVENT, kernelBus, type AppOpenEvent } from "./kernel/bus";
+import { initPersistence } from "./persistence/desktop";
 import { createWindowManager } from "./wm/wm";
 
 function isAppOpenEvent(payload: unknown): payload is AppOpenEvent {
@@ -32,6 +33,7 @@ if (root) {
         apps: context.apps,
       });
       wm.mount(root);
+      initPersistence({ vfs: context.vfs, wm, window });
 
       const shellHost = root.querySelector<HTMLElement>("#shell-host");
       const wmRoot = root.querySelector<HTMLElement>("#wm");
