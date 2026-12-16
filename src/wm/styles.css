@@ -1,3 +1,323 @@
-﻿/* DeskWeb 0.8 «Beige» — wm/styles.css
-   Placeholder stylesheet: populated in the corresponding layer step. */
+.wm-root {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  font-family: "Courier New", monospace;
+  font-size: 12px;
+  color: #000000;
+}
 
+.wm-desktop {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 32px;
+  z-index: 0;
+  overflow: hidden;
+  background: var(--color-desktop-bg);
+}
+
+.desktop-icons {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.desktop-icon {
+  width: 72px;
+  height: 80px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border: 1px solid transparent;
+  cursor: default;
+  outline: none;
+}
+
+.desktop-icon-selected {
+  border-color: var(--color-icon-selected);
+}
+
+.desktop-icon-glyph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  font-size: 38px;
+  line-height: 1;
+  image-rendering: pixelated;
+}
+
+.desktop-icon-glyph img {
+  width: 64px;
+  height: 64px;
+  image-rendering: pixelated;
+}
+
+.desktop-icon-label {
+  width: 72px;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 14px;
+  color: #000000;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wm-taskbar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  background: var(--color-taskbar-bg);
+  border-top: 1px solid var(--color-taskbar-border);
+  font-family: "Courier New", monospace;
+}
+
+.taskbar-start {
+  width: 64px;
+  height: 24px;
+  flex: 0 0 64px;
+  padding: 0;
+  border: 2px solid #000000;
+  border-radius: 0;
+  background: var(--color-button-bg);
+  color: #000000;
+  font-family: "Courier New", monospace;
+  font-size: 12px;
+  line-height: 16px;
+  cursor: pointer;
+}
+
+.taskbar-windows {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  overflow: hidden;
+}
+
+.taskbar-window-button {
+  width: 120px;
+  height: 24px;
+  flex: 0 0 120px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px;
+  border: 1px solid #000000;
+  border-radius: 0;
+  background: var(--color-taskbar-bg);
+  color: #000000;
+  font-family: "Courier New", monospace;
+  font-size: 12px;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.taskbar-window-button.taskbar-window-active {
+  background: var(--deskweb-beige);
+}
+
+.taskbar-window-icon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  overflow: hidden;
+  image-rendering: pixelated;
+}
+
+.taskbar-window-icon img {
+  width: 16px;
+  height: 16px;
+  image-rendering: pixelated;
+}
+
+.taskbar-window-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.taskbar-clock {
+  flex: 0 0 auto;
+  padding-right: 8px;
+  font-family: "Courier New", monospace;
+  font-size: 14px;
+  line-height: 24px;
+  white-space: nowrap;
+}
+
+.start-menu {
+  position: absolute;
+  left: 0;
+  bottom: 32px;
+  z-index: 30;
+  width: 200px;
+  padding: 2px 0;
+  background: var(--color-taskbar-bg);
+  border: 2px solid var(--color-taskbar-border);
+  border-radius: 0;
+  box-shadow: 2px 2px 0 #000000;
+}
+
+.start-menu-item {
+  display: block;
+  width: 100%;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #000000;
+  font-family: "Courier New", monospace;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.start-menu-item:hover {
+  background: var(--ega-blue);
+  color: var(--ega-white);
+}
+
+.start-menu-separator {
+  height: 2px;
+  margin: 2px 0;
+  background: var(--color-taskbar-border);
+}
+
+.wm-window {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  border: 2px solid var(--color-window-border);
+  border-radius: 0;
+  background: var(--color-window-bg);
+  box-shadow: 1px 1px 0 var(--color-window-shadow);
+  font-family: "Courier New", monospace;
+  font-size: 12px;
+}
+
+.wm-titlebar {
+  flex: 0 0 20px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 0 0 4px;
+  background: var(--color-window-inactive-bg);
+  color: var(--color-window-inactive-fg);
+  cursor: default;
+  user-select: none;
+  overflow: hidden;
+}
+
+.wm-window-active .wm-titlebar {
+  background: var(--color-window-active-bg);
+  color: var(--color-window-active-fg);
+}
+
+.wm-title-icon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  image-rendering: pixelated;
+}
+
+.wm-title-icon img {
+  width: 16px;
+  height: 16px;
+  image-rendering: pixelated;
+}
+
+.wm-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: "Courier New", monospace;
+  font-size: 12px;
+  line-height: 20px;
+  text-align: left;
+}
+
+.wm-controls {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 2px;
+}
+
+.wm-btn {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid #000000;
+  border-radius: 0;
+  background: var(--color-button-bg);
+  color: #000000;
+  font-family: "Courier New", monospace;
+  font-size: 10px;
+  line-height: 12px;
+  cursor: pointer;
+}
+
+.wm-btn:hover {
+  background: var(--color-button-hover);
+}
+
+.wm-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  background: var(--color-window-content-bg);
+  position: relative;
+}
+
+.wm-resize-handle {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 16px;
+  height: 16px;
+  cursor: nwse-resize;
+  border-right: 2px solid var(--color-taskbar-border);
+  border-bottom: 2px solid var(--color-taskbar-border);
+}
+
+.wm-window-tiled .wm-titlebar {
+  cursor: default;
+}
+
+.wm-window-tiled {
+  box-shadow: none;
+}

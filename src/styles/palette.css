@@ -1,3 +1,37 @@
-﻿/* DeskWeb 0.8 «Beige» — styles/palette.css
-   Placeholder stylesheet: populated in the corresponding layer step. */
+:root {
+  /* 16-color EGA/VGA palette */
+  --ega-black: #000000;
+  --ega-blue: #000080;
+  --ega-green: #008000;
+  --ega-cyan: #008080;
+  --ega-red: #800000;
+  --ega-magenta: #800080;
+  --ega-brown: #808000;
+  --ega-lightgray: #c0c0c0;
+  --ega-darkgray: #808080;
+  --ega-lightblue: #0000ff;
+  --ega-lightgreen: #00ff00;
+  --ega-lightcyan: #00ffff;
+  --ega-lightred: #ff0000;
+  --ega-lightmagenta: #ff00ff;
+  --ega-yellow: #ffff00;
+  --ega-white: #ffffff;
 
+  /* DeskWeb 0.8 «Beige» */
+  --deskweb-beige: #c3b091;
+  --color-beige: var(--deskweb-beige);
+  --color-desktop-bg: var(--deskweb-beige);
+  --color-taskbar-bg: var(--ega-lightgray);
+  --color-taskbar-border: var(--ega-darkgray);
+  --color-window-border: var(--ega-black);
+  --color-window-shadow: var(--ega-darkgray);
+  --color-window-bg: var(--ega-lightgray);
+  --color-window-content-bg: var(--ega-white);
+  --color-window-active-bg: var(--ega-blue);
+  --color-window-active-fg: var(--ega-white);
+  --color-window-inactive-bg: var(--deskweb-beige);
+  --color-window-inactive-fg: var(--ega-black);
+  --color-button-bg: var(--ega-lightgray);
+  --color-button-hover: #e0e0e0;
+  --color-icon-selected: var(--ega-blue);
+}

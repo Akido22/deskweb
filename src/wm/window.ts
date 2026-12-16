@@ -1,4 +1,175 @@
-﻿// DeskWeb 0.8 «Beige» — wm/window.ts
-// Placeholder module: implemented in its corresponding layer step.
-export {};
+import type { AppDefinition } from "../kernel/apps";
+import type { WindowState } from "./wm";
 
+/** Render an emoji/text icon or a data-URL image. */
+export function createIconElement(
+  doc: Document,
+  icon: string,
+  className: string,
+): HTMLElement {
+  const element = doc.createElement("span");
+  element.className = className;
+  if (icon.startsWith("data:")) {
+    const image = doc.createElement("img");
+    image.src = icon;
+    image.alt = "";
+    image.draggable = false;
+    element.append(image);
+  } else {
+    element.textContent = icon;
+  }
+  return element;
+}
+
+export interface WindowViewCallbacks {
+  onFocus(): void;
+  onMinimize(): void;
+  onMaximizeToggle(): void;
+  onClose(): void;
+  onDragStart(event: PointerEvent): void;
+  onResizeStart(event: PointerEvent): void;
+}
+
+export interface WindowViewStateOptions {
+  active: boolean;
+  tiled: boolean;
+  resizable: boolean;
+}
+
+function isControlTarget(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest(".wm-btn") !== null;
+}
+
+/**
+ * DOM view for one managed window: titlebar, controls, content area, and
+ * resize handle. Window state and app lifecycle stay in WindowManager.
+ */
+export class WindowView {
+  readonly element: HTMLDivElement;
+  readonly contentEl: HTMLDivElement;
+  private readonly titleElement: HTMLSpanElement;
+  private readonly minButton: HTMLButtonElement;
+  private readonly maxButton: HTMLButtonElement;
+  private readonly resizeHandle: HTMLDivElement;
+
+  constructor(
+    doc: Document,
+    state: WindowState,
+    def: AppDefinition,
+    callbacks: WindowViewCallbacks,
+  ) {
+    this.element = doc.createElement("div");
+    this.element.className = "wm-window";
+    this.element.dataset["windowId"] = state.id;
+
+    const titlebar = doc.createElement("div");
+    titlebar.className = "wm-titlebar";
+
+    const icon = createIconElement(doc, def.icon, "wm-title-icon");
+    this.titleElement = doc.createElement("span");
+    this.titleElement.className = "wm-title";
+    this.titleElement.textContent = state.title;
+
+    const controls = doc.createElement("div");
+    controls.className = "wm-controls";
+
+    this.minButton = this.createButton(doc, "minimize", "_", "Minimize");
+    this.maxButton = this.createButton(doc, "maximize", "□", "Maximize");
+    const closeButton = this.createButton(doc, "close", "X", "Close");
+    controls.append(this.minButton, this.maxButton, closeButton);
+    titlebar.append(icon, this.titleElement, controls);
+
+    this.contentEl = doc.createElement("div");
+    this.contentEl.className = "wm-content";
+
+    this.resizeHandle = doc.createElement("div");
+    this.resizeHandle.className = "wm-resize-handle";
+    this.resizeHandle.title = "Resize";
+
+    this.element.append(titlebar, this.contentEl, this.resizeHandle);
+
+    this.element.addEventListener("pointerdown", () => {
+      callbacks.onFocus();
+    });
+    this.element.addEventListener("mousedown", () => {
+      callbacks.onFocus();
+    });
+    this.element.addEventListener("click", (event) => {
+      if (isControlTarget(event.target)) {
+        return;
+      }
+      callbacks.onFocus();
+    });
+    titlebar.addEventListener("pointerdown", (event) => {
+      if (isControlTarget(event.target)) {
+        return;
+      }
+      callbacks.onDragStart(event);
+    });
+    titlebar.addEventListener("dblclick", (event) => {
+      if (isControlTarget(event.target)) {
+        return;
+      }
+      callbacks.onMaximizeToggle();
+    });
+    this.minButton.addEventListener("click", () => {
+      callbacks.onMinimize();
+    });
+    this.maxButton.addEventListener("click", () => {
+      callbacks.onMaximizeToggle();
+    });
+    closeButton.addEventListener("click", () => {
+      callbacks.onClose();
+    });
+    this.resizeHandle.addEventListener("pointerdown", (event) => {
+      callbacks.onResizeStart(event);
+    });
+  }
+
+  setTitle(title: string): void {
+    this.titleElement.textContent = title;
+    this.element.setAttribute("aria-label", title);
+  }
+
+  applyState(state: WindowState, options: WindowViewStateOptions): void {
+    this.element.hidden = state.minimized;
+    this.element.style.left = `${state.x}px`;
+    this.element.style.top = `${state.y}px`;
+    this.element.style.width = `${state.w}px`;
+    this.element.style.height = `${state.h}px`;
+    this.element.style.zIndex = String(1000 + state.z);
+
+    this.element.classList.toggle("wm-window-active", options.active);
+    this.element.classList.toggle("wm-window-tiled", options.tiled);
+    this.element.classList.toggle("wm-window-maximized", state.maximized);
+
+    this.maxButton.hidden = options.tiled;
+    const maxLabel = state.maximized ? "Restore" : "Maximize";
+    this.maxButton.title = maxLabel;
+    this.maxButton.setAttribute("aria-label", maxLabel);
+    this.resizeHandle.hidden =
+      options.tiled || !options.resizable || state.maximized;
+  }
+
+  dispose(): void {
+    this.element.remove();
+  }
+
+  private createButton(
+    doc: Document,
+    action: string,
+    label: string,
+    title: string,
+  ): HTMLButtonElement {
+    const button = doc.createElement("button");
+    button.type = "button";
+    const shortAction =
+      action === "minimize" ? "min" : action === "maximize" ? "max" : "close";
+    button.className = `wm-btn wm-btn-${shortAction}`;
+    button.dataset["windowAction"] = action;
+    button.textContent = label;
+    button.title = title;
+    button.setAttribute("aria-label", title);
+    return button;
+  }
+}
