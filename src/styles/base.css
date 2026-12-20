@@ -142,3 +142,36 @@ body {
   color: inherit;
   font: inherit;
 }
+
+/* Fullscreen shell power-off state */
+.halt-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 20000;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 16px;
+  background: #000000;
+  color: #00aa00;
+  font-family: "Courier New", monospace;
+  font-size: 16px;
+  line-height: 1.2;
+}
+
+.halt-screen-text {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.halt-screen-button {
+  padding: 4px 12px;
+  border: 2px solid #00aa00;
+  border-radius: 0;
+  background: #000000;
+  color: #00aa00;
+  font-family: "Courier New", monospace;
+  font-size: 16px;
+  cursor: pointer;
+}

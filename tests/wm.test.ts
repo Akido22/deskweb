@@ -18,6 +18,7 @@ interface AppCounters {
   disposed: number;
   focused: number;
   blurred: number;
+  args: unknown[];
 }
 
 interface Environment {
@@ -69,6 +70,7 @@ function registerTestApps(
       disposed: 0,
       focused: 0,
       blurred: 0,
+      args: [],
     };
     counters.set(item.id, counter);
     const definition: AppDefinition = {
@@ -93,6 +95,9 @@ function registerTestApps(
           },
           onBlur: () => {
             counter.blurred += 1;
+          },
+          onArgs: (args) => {
+            counter.args.push(args);
           },
         };
       },
@@ -271,6 +276,17 @@ describe("WindowManager windows", () => {
     expect(second.id).toBe(first.id);
     expect(env.wm.list()).toHaveLength(1);
     expect(env.counters.get("notepad")?.created).toBe(1);
+  });
+
+  it("passes open arguments to new and existing singleton instances", () => {
+    const env = setupEnvironment();
+    const first = env.wm.open("notepad", { path: "C:\\a.txt" });
+    const second = env.wm.open("notepad", { path: "C:\\b.txt" });
+    expect(second.id).toBe(first.id);
+    expect(env.counters.get("notepad")?.args).toEqual([
+      { path: "C:\\a.txt" },
+      { path: "C:\\b.txt" },
+    ]);
   });
 
   it("minimize hides the window but keeps its taskbar button; clicking the button restores it", () => {

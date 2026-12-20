@@ -6,6 +6,7 @@ import {
   type BootContext,
   type BootError,
 } from "../src/boot/boot";
+import { BIOS_LOGO } from "../src/boot/post";
 import { IndexedDbVfs, MemoryVfs, type Vfs } from "../src/vfs";
 
 type DisposableVfs = Vfs & { dispose?: () => Promise<void> };
@@ -86,6 +87,15 @@ afterEach(async () => {
 });
 
 describe("runBoot", () => {
+  it("uses a four-line ASCII logo within 50 columns", () => {
+    expect(BIOS_LOGO).toHaveLength(4);
+    expect(
+      BIOS_LOGO.every(
+        (line) => line.length <= 50 && line.trim().length > 0,
+      ),
+    ).toBe(true);
+  });
+
   it("calls onReady exactly once", async () => {
     const root = createRoot();
     let calls = 0;

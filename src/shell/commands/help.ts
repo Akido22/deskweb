@@ -6,7 +6,7 @@ const HELP_LINES = [
   "  cls                  Clear the screen",
   "  ver                  Show the DeskWeb version",
   "  about                About DeskWeb and README.TXT",
-  "  exit                 Exit the GUI Terminal back to the shell",
+  "  exit                 Close Terminal, or power off the fullscreen shell",
   "  dir [path]           List directory contents",
   "  cd [path]            Change or print the current directory",
   "  mkdir <path>         Create a directory",

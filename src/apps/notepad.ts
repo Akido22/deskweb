@@ -1,6 +1,23 @@
 import type { AppDefinition } from "../kernel/apps";
 import { formatVfsError } from "../shell/format";
 
+function filePathFromArgs(args: unknown): string | null {
+  if (typeof args === "string") {
+    return args;
+  }
+  if (Array.isArray(args)) {
+    const first = (args as unknown[]).find(
+      (value): value is string => typeof value === "string",
+    );
+    return first ?? null;
+  }
+  if (typeof args === "object" && args !== null) {
+    const path = (args as { path?: unknown }).path;
+    return typeof path === "string" ? path : null;
+  }
+  return null;
+}
+
 /** Notepad: open and save UTF-8 text files through the VFS. */
 export const notepadApp: AppDefinition = {
   id: "notepad",
@@ -55,8 +72,9 @@ export const notepadApp: AppDefinition = {
       status.textContent = message;
     };
 
-    const openFile = async (): Promise<void> => {
-      const pathResult = ctx.vfs.normalize(pathInput.value, "c:\\");
+    const openPath = async (rawPath: string): Promise<void> => {
+      pathInput.value = rawPath;
+      const pathResult = ctx.vfs.normalize(rawPath, "c:\\");
       if (!pathResult.ok) {
         setStatus(formatVfsError(pathResult.error));
         return;
@@ -68,6 +86,10 @@ export const notepadApp: AppDefinition = {
       }
       editor.value = contentResult.value;
       setStatus(`Opened ${pathResult.value.toUpperCase()}`);
+    };
+
+    const openFile = async (): Promise<void> => {
+      await openPath(pathInput.value);
     };
 
     const saveFile = async (): Promise<void> => {
@@ -110,6 +132,12 @@ export const notepadApp: AppDefinition = {
       root,
       onFocus: () => {
         editor.focus();
+      },
+      onArgs: (args) => {
+        const path = filePathFromArgs(args);
+        if (path) {
+          void openPath(path);
+        }
       },
     };
   },

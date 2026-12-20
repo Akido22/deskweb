@@ -4,7 +4,14 @@ import "./apps/apps.css";
 import "./wm/styles.css";
 import { registerApps } from "./apps";
 import { runBoot } from "./boot/boot";
-import { APP_OPEN_EVENT, kernelBus, type AppOpenEvent } from "./kernel/bus";
+import {
+  APP_OPEN_EVENT,
+  FILE_OPEN_EVENT,
+  POWER_OFF_EVENT,
+  kernelBus,
+  type AppOpenEvent,
+  type FileOpenEvent,
+} from "./kernel/bus";
 import { initPersistence } from "./persistence/desktop";
 import { createWindowManager } from "./wm/wm";
 
@@ -17,6 +24,14 @@ function isAppOpenEvent(payload: unknown): payload is AppOpenEvent {
     (payload as { args: unknown[] }).args.every(
       (arg) => typeof arg === "string",
     )
+  );
+}
+
+function isFileOpenEvent(payload: unknown): payload is FileOpenEvent {
+  return (
+    typeof payload === "object" &&
+    payload !== null &&
+    typeof (payload as { path?: unknown }).path === "string"
   );
 }
 
@@ -50,6 +65,9 @@ if (root) {
           shellHost.hidden = false;
           shellHost.querySelector<HTMLInputElement>(".terminal-input")?.focus();
         }
+        context.shell.context.io.writeLine(
+          "Type 'exit' to power off DeskWeb.",
+        );
       };
 
       const showWindowManager = (): void => {
@@ -59,6 +77,38 @@ if (root) {
         if (wmRoot) {
           wmRoot.hidden = false;
         }
+      };
+
+      const showPowerOff = (): void => {
+        if (document.getElementById("halt")) {
+          return;
+        }
+        if (shellHost) {
+          shellHost.hidden = true;
+        }
+        if (wmRoot) {
+          wmRoot.hidden = true;
+        }
+
+        const halt = document.createElement("div");
+        halt.id = "halt";
+        halt.className = "halt-screen";
+
+        const screen = document.createElement("pre");
+        screen.className = "halt-screen-text";
+        screen.textContent =
+          "DeskWeb 0.8.0 «Beige»\n\nSystem halted.\nIt is now safe to close this tab.";
+
+        const powerOnButton = document.createElement("button");
+        powerOnButton.type = "button";
+        powerOnButton.className = "halt-screen-button";
+        powerOnButton.textContent = "Power on";
+        powerOnButton.addEventListener("click", () => {
+          window.location.reload();
+        });
+
+        halt.append(screen, powerOnButton);
+        root.append(halt);
       };
 
       context.shell.context.requestWinMode = showWindowManager;
@@ -74,6 +124,26 @@ if (root) {
         } catch (error) {
           console.error(
             `DeskWeb: could not open ${payload.appId}: ${
+              error instanceof Error ? error.message : String(error)
+            }`,
+          );
+        }
+      });
+
+      kernelBus.on(POWER_OFF_EVENT, () => {
+        showPowerOff();
+      });
+
+      kernelBus.on(FILE_OPEN_EVENT, (payload) => {
+        if (!isFileOpenEvent(payload)) {
+          return;
+        }
+        showWindowManager();
+        try {
+          wm.open("notepad", { path: payload.path });
+        } catch (error) {
+          console.error(
+            `DeskWeb: could not open ${payload.path}: ${
               error instanceof Error ? error.message : String(error)
             }`,
           );

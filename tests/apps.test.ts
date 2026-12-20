@@ -6,6 +6,7 @@ import {
   type AppInstance,
   type WindowHandle,
 } from "../src/kernel/apps";
+import { FILE_OPEN_EVENT, kernelBus } from "../src/kernel/bus";
 import { Shell } from "../src/shell/shell";
 import type { TerminalIO } from "../src/shell/terminalio";
 import { MemoryVfs } from "../src/vfs";
@@ -159,6 +160,20 @@ describe("Notepad app", () => {
     });
     expect(status?.textContent).toContain("Saved");
   });
+
+  it("opens a file passed through onArgs", async () => {
+    const { ctx, vfs } = createContext();
+    await vfs.writeFile("C:\\opened.txt", "opened by argument");
+    const instance = createInstance(ctx, "notepad");
+    instance.onArgs?.({ path: "C:\\opened.txt" });
+    await tick();
+    expect(
+      instance.root.querySelector<HTMLTextAreaElement>(".notepad-editor")?.value,
+    ).toBe("opened by argument");
+    expect(
+      instance.root.querySelector<HTMLInputElement>(".notepad-path")?.value,
+    ).toBe("C:\\opened.txt");
+  });
 });
 
 describe("Calculator app", () => {
@@ -257,6 +272,26 @@ describe("File Manager app", () => {
     expect(
       instance.root.querySelector<HTMLElement>(".fm-preview")?.textContent,
     ).toContain("@echo off");
+  });
+
+  it("double-clicking a file requests that it be opened", async () => {
+    const { ctx } = createContext();
+    const received: unknown[] = [];
+    const off = kernelBus.on(FILE_OPEN_EVENT, (payload) => {
+      received.push(payload);
+    });
+    try {
+      const instance = createInstance(ctx, "fm");
+      await tick();
+      instance.root
+        .querySelector<HTMLButtonElement>(
+          '.fm-entry[data-name="AUTOEXEC.BAT"]',
+        )
+        ?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+      expect(received).toEqual([{ path: "c:\\autoexec.bat" }]);
+    } finally {
+      off();
+    }
   });
 });
 

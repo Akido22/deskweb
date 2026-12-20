@@ -26,10 +26,10 @@ export const VERSION_LINE =
 export const READY_PROMPT = "Press ENTER to continue...";
 
 export const BIOS_LOGO = [
-  "| \\ | | ___ ___ | | /\\ \\ / / ___",
-  "| |\\ | |_ / _ / || |/ \\ \\ /\\ / / _ / _",
-  "| | | || /_ | < \\ V V / __/ __/",
-  "|| _/ _||/||_\\ _/_/ _|___|",
+  "  ___  ___ ___ _  ____      _____ ___",
+  " |   \\| __/ __| |/ /\\ \\    / / __| _ )",
+  " | |) | _|\\__ \\ ' <  \\ \\/\\/ /| _|| _ \\",
+  " |___/|___|___/_|\\_\\  \\_/\\_/ |___|___/",
 ];
 
 export function vfsPostLine(status: VfsPostStatus): {

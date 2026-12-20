@@ -29,6 +29,8 @@ export interface AppInstance {
   dispose?(): void;
   onFocus?(): void;
   onBlur?(): void;
+  /** Optional launch arguments (or a later singleton open) handler. */
+  onArgs?(args: unknown): void;
 }
 
 export interface AppDefinition {

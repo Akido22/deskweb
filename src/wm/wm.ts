@@ -198,7 +198,7 @@ export class WindowManagerImpl implements WindowManager {
     void this.restoreLayout();
   }
 
-  open(appId: string, _args?: unknown): WindowHandle {
+  open(appId: string, args?: unknown): WindowHandle {
     if (this.disposed || !this.mounted || !this.doc || !this.desktop || !this.taskbar) {
       throw new Error("WindowManager is not mounted");
     }
@@ -212,6 +212,12 @@ export class WindowManagerImpl implements WindowManager {
       for (const existing of this.windows.values()) {
         if (existing.state.appId === appId) {
           this.focus(existing.state.id);
+          if (args !== undefined) {
+            this.runCallback(
+              () => existing.instance.onArgs?.(args),
+              "onArgs",
+            );
+          }
           return existing.handle;
         }
       }
@@ -316,6 +322,9 @@ export class WindowManagerImpl implements WindowManager {
     this.windows.set(id, managed);
     this.desktop.element.append(view.element);
     this.taskbar.addWindow(id, state.title, def.icon);
+    if (args !== undefined) {
+      this.runCallback(() => instance.onArgs?.(args), "onArgs");
+    }
 
     if (this.mode === "tiled") {
       this.floatingStates.set(id, {

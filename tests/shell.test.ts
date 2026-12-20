@@ -3,7 +3,11 @@ import {
   AppRegistryImpl,
   type AppDefinition,
 } from "../src/kernel/apps";
-import { APP_OPEN_EVENT, kernelBus } from "../src/kernel/bus";
+import {
+  APP_OPEN_EVENT,
+  POWER_OFF_EVENT,
+  kernelBus,
+} from "../src/kernel/bus";
 import { CommandHistory } from "../src/shell/history";
 import {
   Shell,
@@ -268,6 +272,21 @@ describe("Shell commands", () => {
     await shell.executeLine("exit");
     expect(wins).toBe(1);
     expect(exits).toBe(1);
+  });
+
+  it("fullscreen exit requests a power-off", async () => {
+    const { shell, io } = makeHarness();
+    let powerOffs = 0;
+    const off = kernelBus.on(POWER_OFF_EVENT, () => {
+      powerOffs += 1;
+    });
+    try {
+      await shell.executeLine("exit");
+      expect(io.output).toContain("Shutting down DeskWeb...");
+      expect(powerOffs).toBe(1);
+    } finally {
+      off();
+    }
   });
 
   it("exportfs and importfs round-trip the VFS", async () => {

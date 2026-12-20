@@ -5,10 +5,16 @@
 export type EventHandler = (payload: unknown) => void;
 
 export const APP_OPEN_EVENT = "app:open";
+export const FILE_OPEN_EVENT = "file:open";
+export const POWER_OFF_EVENT = "system:power-off";
 
 export interface AppOpenEvent {
   appId: string;
   args: string[];
+}
+
+export interface FileOpenEvent {
+  path: string;
 }
 
 export class EventBus {

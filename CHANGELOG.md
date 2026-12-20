@@ -24,6 +24,8 @@ All notable changes to DeskWeb are documented in this file.
   installable standalone metadata.
 - Verification tooling: `verify:offline` and `verify:acceptance` browser
   scripts using Playwright Core.
+- Applications can receive launch arguments; `File Manager` opens text files
+  in `Notepad` on double-click.
 
 ### Fixed
 
@@ -31,11 +33,14 @@ All notable changes to DeskWeb are documented in this file.
   Terminal window.
 - Desktop icon labels are wide enough to show `File Manager` without
   truncation.
+- The BIOS logo is now clean four-line ASCII artwork.
+- `exit` in the fullscreen shell now powers off the emulated system with a
+  halt screen; `Shutdown` still returns from the GUI to the DOS shell.
 - Development tooling supports Node 20.19+ (`vitest` 4.1.12, `jsdom` 28.1.0).
 
 ### Verification
 
-- `pnpm test`: 125 tests across 7 files.
+- `pnpm test`: 130 tests across 7 files.
 - `pnpm typecheck` and `pnpm build`: successful.
 - `pnpm verify:offline`: service-worker offline reload passed.
-- `pnpm verify:acceptance`: 63 browser checks passed with no console errors.
+- `pnpm verify:acceptance`: 67 browser checks passed with no console errors.

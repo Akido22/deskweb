@@ -167,6 +167,15 @@ try {
   await page.goto(BASE_URL, { waitUntil: "load" });
   check((await page.title()) === "DeskWeb 0.8 «Beige»", "browser tab title");
   await page.waitForSelector("#boot-screen");
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector("#boot-screen")
+        ?.textContent?.includes("|___/|___|___/_|") ?? false,
+    undefined,
+    { timeout: 10_000 },
+  );
+  pass("BIOS logo uses the clean four-line artwork");
   await skipBootToShell();
   check(
     await page.evaluate(
@@ -221,7 +230,6 @@ try {
     "Application can only run in GUI mode. Type 'win' first.",
   );
   await runShellCommand("run unknown", "Unknown application: unknown");
-  await runShellCommand("exit", "Exit is only available in GUI mode.");
   await runShellCommand("echo snapshot > keep.txt");
   await runShellCommand("exportfs snapshot.json", "VFS exported");
   await runShellCommand("del keep.txt");
@@ -283,6 +291,29 @@ try {
       (await page.locator(".taskbar-window-button").count()) === 0,
     "all windows close and taskbar buttons disappear",
   );
+
+  await openViaStart("fm");
+  const fileManagerWindow = windowByTitle("File Manager");
+  await fileManagerWindow
+    .locator('.fm-entry[data-name="persist.txt"]')
+    .waitFor({ timeout: 5_000 });
+  await fileManagerWindow
+    .locator('.fm-entry[data-name="persist.txt"]')
+    .dblclick();
+  await page.waitForFunction(
+    () =>
+      [...document.querySelectorAll(".wm-window .wm-title")].some(
+        (element) => element.textContent === "Notepad",
+      ),
+    undefined,
+    { timeout: 5_000 },
+  );
+  await page.waitForFunction(() => {
+    const editor = document.querySelector(".wm-window .notepad-editor");
+    return editor?.value === "persisted";
+  });
+  pass("File Manager opens a txt file in Notepad");
+  await closeAllWindows();
 
   await openViaStart("terminal");
   const terminalWindow = windowByTitle("Terminal");
@@ -578,12 +609,30 @@ try {
     ),
     "shell input is focused after Shutdown",
   );
+  check(
+    ((await shellOutput.textContent()) ?? "").includes(
+      "Type 'exit' to power off DeskWeb.",
+    ),
+    "DOS shell explains how to power off",
+  );
   await page.keyboard.type("ver; echo __AFTER_SHUTDOWN__");
   await page.keyboard.press("Enter");
   await waitForMarker("__AFTER_SHUTDOWN__", 2);
   check(
     ((await shellOutput.textContent()) ?? "").includes("DeskWeb 0.8.0 «Beige»"),
     "fullscreen shell works again after Shutdown",
+  );
+  await page.keyboard.type("exit");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector("#halt", { timeout: 5_000 });
+  check(
+    (await page.locator("#halt").textContent())?.includes("System halted.") ??
+      false,
+    "fullscreen exit powers off the emulated system",
+  );
+  check(
+    await page.locator("#shell-host").isHidden(),
+    "fullscreen shell is hidden after power off",
   );
 
   await sleep(150);

@@ -1,4 +1,5 @@
 import type { AppDefinition } from "../kernel/apps";
+import { FILE_OPEN_EVENT, kernelBus } from "../kernel/bus";
 import { formatVfsError } from "../shell/format";
 import type { DirEntry } from "../vfs";
 
@@ -237,7 +238,9 @@ export const fileManagerApp: AppDefinition = {
           if (entry.type === "dir") {
             void navigate(resolveEntry(entry));
           } else {
-            void showPreview(entry);
+            kernelBus.emit(FILE_OPEN_EVENT, {
+              path: resolveEntry(entry),
+            });
           }
         });
         list.append(row);
