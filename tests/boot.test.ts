@@ -64,6 +64,30 @@ function bootWithAutoContinue(
   });
 }
 
+/** Capture the boot screen once `ready` is reached, then press Enter. */
+async function screenAtReady(root: HTMLElement): Promise<string> {
+  const bootPromise = runBoot({
+    root,
+    skipDelayMs: 0,
+    autoContinueMs: 1000,
+    onReady: (context) => {
+      rememberContext(context);
+    },
+    onError: (error) => {
+      throw new Error(`${error.code}: ${error.message}`);
+    },
+  });
+  await waitFor(() =>
+    (root.querySelector("#boot-screen")?.textContent ?? "").includes(
+      "Press ENTER to continue...",
+    ),
+  );
+  const text = root.querySelector("#boot-screen")?.textContent ?? "";
+  window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+  await bootPromise;
+  return text;
+}
+
 beforeEach(() => {
   localStorage.clear();
 });
@@ -216,6 +240,7 @@ describe("runBoot", () => {
     expect(screen?.textContent ?? "").toContain(
       "DeskWeb BIOS v0.8.0 «Beige»",
     );
+    expect(screen?.textContent ?? "").toContain("BIOS Version : 0.5.3");
     expect(screen?.textContent ?? "").toContain("Press ENTER to continue...");
 
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
@@ -223,6 +248,49 @@ describe("runBoot", () => {
     await bootPromise;
     expect(context.vfsBackend).toBe("idb");
     expect(document.querySelector("#boot")).toBeNull();
+  });
+
+  it("shows navigator CPU and memory hints in the POST lines", async () => {
+    vi.stubGlobal("navigator", {
+      hardwareConcurrency: 8,
+      deviceMemory: 8,
+    });
+    const root = createRoot();
+    const text = await screenAtReady(root);
+
+    expect(text).toContain("DeskWeb BIOS v0.8.0 «Beige»");
+    expect(text).toContain("BIOS Version : 0.5.3");
+    expect(text).toContain(
+      "Main Processor : Web CPU @ 60 Hz (logical cores: 8)",
+    );
+    expect(text).toContain(
+      "Memory Test : 640K OK (system RAM: 8 GB approx.)",
+    );
+  });
+
+  it("falls back to unavailable when navigator hardware hints are missing", async () => {
+    vi.stubGlobal("navigator", {});
+    const root = createRoot();
+    const text = await screenAtReady(root);
+
+    expect(text).toContain(
+      "Main Processor : Web CPU @ 60 Hz (logical cores: unavailable)",
+    );
+    expect(text).toContain(
+      "Memory Test : 640K OK (system RAM: unavailable)",
+    );
+  });
+
+  it("treats invalid navigator hardware hints as unavailable", async () => {
+    vi.stubGlobal("navigator", {
+      hardwareConcurrency: 0,
+      deviceMemory: Number.NaN,
+    });
+    const root = createRoot();
+    const text = await screenAtReady(root);
+
+    expect(text).toContain("(logical cores: unavailable)");
+    expect(text).toContain("(system RAM: unavailable)");
   });
 
   it("reports E_VFS_INIT and does not call onReady when both backends fail", async () => {

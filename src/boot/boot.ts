@@ -7,6 +7,7 @@ import {
   READY_PROMPT,
   VERSION_LINE,
   buildBiosLines,
+  readHardwareInfo,
   vfsPostLine,
   type PostLine,
   type VfsPostStatus,
@@ -188,7 +189,7 @@ class BootSession {
     const started = Date.now();
     const status: VfsPostStatus =
       typeof indexedDB === "undefined" ? "memory" : "idb";
-    const lines = buildBiosLines(status);
+    const lines = buildBiosLines(status, readHardwareInfo());
 
     for (const line of lines) {
       if (this.skipped) {

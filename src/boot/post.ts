@@ -21,9 +21,86 @@ export interface PostLine {
 
 export const BIOS_TITLE = "DeskWeb BIOS v0.8.0 «Beige»";
 export const BIOS_COPYRIGHT = "Copyright (c) 2026 DeskWeb Project";
+export const BIOS_VERSION = "0.5.3";
+export const BIOS_VERSION_LINE = `BIOS Version : ${BIOS_VERSION}`;
 export const VERSION_LINE =
   "DeskWeb 0.8.0 «Beige» — (c) 2026 DeskWeb Project";
 export const READY_PROMPT = "Press ENTER to continue...";
+
+/** Value printed when a browser hardware hint is missing or invalid. */
+export const HARDWARE_UNAVAILABLE = "unavailable";
+
+/**
+ * Runtime hardware hints exposed by browsers. Both fields are optional and
+ * may be missing or unreliable, so every consumer must tolerate null values.
+ */
+export interface HardwareInfo {
+  /** Logical processor count (`navigator.hardwareConcurrency`), or null. */
+  logicalProcessors: number | null;
+  /** Approximate system memory in GB (`navigator.deviceMemory`), or null. */
+  systemMemoryGb: number | null;
+}
+
+const UNKNOWN_HARDWARE: HardwareInfo = {
+  logicalProcessors: null,
+  systemMemoryGb: null,
+};
+
+interface NavigatorHardwareLike {
+  hardwareConcurrency?: unknown;
+  deviceMemory?: unknown;
+}
+
+function positiveInteger(value: unknown): number | null {
+  return typeof value === "number" &&
+    Number.isFinite(value) &&
+    Number.isInteger(value) &&
+    value > 0
+    ? value
+    : null;
+}
+
+function positiveNumber(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) && value > 0
+    ? value
+    : null;
+}
+
+/**
+ * Read hardware hints from the given navigator-like object (the runtime
+ * `navigator` by default). Invalid, zero, negative, non-numeric, or missing
+ * values are reported as null instead of being guessed.
+ */
+export function readHardwareInfo(navigatorLike?: unknown): HardwareInfo {
+  const source: unknown =
+    navigatorLike === undefined && typeof navigator !== "undefined"
+      ? navigator
+      : navigatorLike;
+  if (source === null || typeof source !== "object") {
+    return { ...UNKNOWN_HARDWARE };
+  }
+  const hardware = source as NavigatorHardwareLike;
+  return {
+    logicalProcessors: positiveInteger(hardware.hardwareConcurrency),
+    systemMemoryGb: positiveNumber(hardware.deviceMemory),
+  };
+}
+
+export function cpuPostLine(hardware: HardwareInfo): string {
+  const cores =
+    hardware.logicalProcessors === null
+      ? HARDWARE_UNAVAILABLE
+      : String(hardware.logicalProcessors);
+  return `Main Processor : Web CPU @ 60 Hz (logical cores: ${cores})`;
+}
+
+export function memoryPostLine(hardware: HardwareInfo): string {
+  const memory =
+    hardware.systemMemoryGb === null
+      ? HARDWARE_UNAVAILABLE
+      : `${hardware.systemMemoryGb} GB approx.`;
+  return `Memory Test : 640K OK (system RAM: ${memory})`;
+}
 
 export const BIOS_LOGO = [
   "  ___  ___ ___ _  ____      _____ ___",
@@ -51,7 +128,10 @@ export function vfsPostLine(status: VfsPostStatus): {
   return { text: "Detecting VFS : IndexedDB OK" };
 }
 
-export function buildBiosLines(status: VfsPostStatus): PostLine[] {
+export function buildBiosLines(
+  status: VfsPostStatus,
+  hardware: HardwareInfo = readHardwareInfo(),
+): PostLine[] {
   const vfsLine = vfsPostLine(status);
 
   return [
@@ -69,11 +149,15 @@ export function buildBiosLines(status: VfsPostStatus): PostLine[] {
       delayAfter: 200,
     },
     {
-      text: "Main Processor : Web CPU @ 60 Hz",
+      text: BIOS_VERSION_LINE,
       delayAfter: 80,
     },
     {
-      text: "Memory Test : 640K OK",
+      text: cpuPostLine(hardware),
+      delayAfter: 80,
+    },
+    {
+      text: memoryPostLine(hardware),
       delayAfter: 80,
     },
     {

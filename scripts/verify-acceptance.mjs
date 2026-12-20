@@ -176,6 +176,21 @@ try {
     { timeout: 10_000 },
   );
   pass("BIOS logo uses the clean four-line artwork");
+  const bootScreenText =
+    (await page.locator("#boot-screen").textContent()) ?? "";
+  check(
+    bootScreenText.includes("BIOS Version : 0.5.3"),
+    "BIOS 0.5.3 version line shown in POST",
+  );
+  check(
+    /Main Processor : Web CPU @ 60 Hz \(logical cores: (unavailable|\d+)\)/.test(
+      bootScreenText,
+    ) &&
+      /Memory Test : 640K OK \(system RAM: (unavailable|\d+(?:\.\d+)? GB approx\.)\)/.test(
+        bootScreenText,
+      ),
+    "POST shows CPU and system RAM hints",
+  );
   await skipBootToShell();
   check(
     await page.evaluate(

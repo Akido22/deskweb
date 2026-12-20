@@ -9,6 +9,10 @@ All notable changes to DeskWeb are documented in this file.
 - Boot layer with six stages (`power-on`, `bios-post`, `logo`, `detect`,
   `ready`, `handoff`), BIOS POST lines, ASCII logo, skip handling,
   auto-continue, and the `Boot halted` screen.
+- BIOS POST prints the `BIOS Version : 0.5.3` line and reports logical CPU
+  cores and approximate system RAM from `navigator.hardwareConcurrency` /
+  `navigator.deviceMemory`, showing `unavailable` when the browser does not
+  expose a valid value.
 - VFS with DOS-style paths, case-insensitive names, `Result`-based errors,
   seed tree, limits, JSON export/import, `MemoryVfs`, and persistent
   `IndexedDbVfs` with a 200 ms debounce.
@@ -40,7 +44,7 @@ All notable changes to DeskWeb are documented in this file.
 
 ### Verification
 
-- `pnpm test`: 130 tests across 7 files.
+- `pnpm test`: 133 tests across 7 files.
 - `pnpm typecheck` and `pnpm build`: successful.
 - `pnpm verify:offline`: service-worker offline reload passed.
-- `pnpm verify:acceptance`: 67 browser checks passed with no console errors.
+- `pnpm verify:acceptance`: 69 browser checks passed with no console errors.
