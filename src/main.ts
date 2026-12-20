@@ -35,6 +35,10 @@ function isFileOpenEvent(payload: unknown): payload is FileOpenEvent {
   );
 }
 
+function isPngPath(path: string): boolean {
+  return /\.png$/i.test(path.trim());
+}
+
 const root = document.querySelector<HTMLElement>("#app");
 
 if (root) {
@@ -139,8 +143,9 @@ if (root) {
           return;
         }
         showWindowManager();
+        const appId = isPngPath(payload.path) ? "paint" : "notepad";
         try {
-          wm.open("notepad", { path: payload.path });
+          wm.open(appId, { path: payload.path });
         } catch (error) {
           console.error(
             `DeskWeb: could not open ${payload.path}: ${

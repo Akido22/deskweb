@@ -1,4 +1,5 @@
 import type { AppDefinition } from "../kernel/apps";
+import { formatVfsError } from "../shell/format";
 
 const EGA_COLORS = [
   "#000000",
@@ -21,8 +22,41 @@ const EGA_COLORS = [
 
 const CANVAS_WIDTH = 320;
 const CANVAS_HEIGHT = 200;
+const DEFAULT_PNG_PATH = "C:\\DESKWEB\\DOCS\\PAINT.PNG";
+const PNG_DATA_URL = /^data:image\/png;base64,[A-Za-z0-9+/=\s]+$/;
+const PNG_EXTENSION = /\.png$/i;
 
-/** Paint: 320×200 canvas with the 16-color EGA palette. */
+function filePathFromArgs(args: unknown): string | null {
+  if (typeof args === "string") {
+    return args;
+  }
+  if (Array.isArray(args)) {
+    const first = (args as unknown[]).find(
+      (value): value is string => typeof value === "string",
+    );
+    return first ?? null;
+  }
+  if (typeof args === "object" && args !== null) {
+    const path = (args as { path?: unknown }).path;
+    return typeof path === "string" ? path : null;
+  }
+  return null;
+}
+
+function isPngDataUrl(value: string): boolean {
+  return PNG_DATA_URL.test(value.trim());
+}
+
+function withPngExtension(path: string): string {
+  return PNG_EXTENSION.test(path) ? path : `${path}.PNG`;
+}
+
+function fileNameFromPath(path: string): string {
+  const name = path.split("\\").pop() ?? "";
+  return name.length > 0 ? name : "PAINT.PNG";
+}
+
+/** Paint: 320×200 canvas with the 16-color EGA palette and PNG VFS support. */
 export const paintApp: AppDefinition = {
   id: "paint",
   title: "Paint",
@@ -31,12 +65,58 @@ export const paintApp: AppDefinition = {
   minSize: { w: 380, h: 300 },
   resizable: true,
   singleton: true,
-  create() {
+  create(ctx) {
     const root = document.createElement("div");
     root.className = "app-root app-paint";
 
     const toolbar = document.createElement("div");
     toolbar.className = "paint-toolbar";
+
+    const actions = document.createElement("div");
+    actions.className = "paint-actions";
+
+    const pathLabel = document.createElement("span");
+    pathLabel.className = "paint-label";
+    pathLabel.textContent = "File:";
+
+    const pathInput = document.createElement("input");
+    pathInput.className = "paint-path";
+    pathInput.type = "text";
+    pathInput.value = DEFAULT_PNG_PATH;
+    pathInput.spellcheck = false;
+    pathInput.setAttribute("aria-label", "Image path");
+
+    const saveButton = document.createElement("button");
+    saveButton.type = "button";
+    saveButton.className = "app-button paint-save";
+    saveButton.textContent = "Save";
+
+    const openButton = document.createElement("button");
+    openButton.type = "button";
+    openButton.className = "app-button paint-open";
+    openButton.textContent = "Open";
+
+    const downloadButton = document.createElement("button");
+    downloadButton.type = "button";
+    downloadButton.className = "app-button paint-download";
+    downloadButton.textContent = "Download";
+
+    const clearButton = document.createElement("button");
+    clearButton.type = "button";
+    clearButton.className = "app-button paint-clear";
+    clearButton.textContent = "Clear";
+
+    actions.append(
+      pathLabel,
+      pathInput,
+      saveButton,
+      openButton,
+      downloadButton,
+      clearButton,
+    );
+
+    const colors = document.createElement("div");
+    colors.className = "paint-colors";
 
     const label = document.createElement("span");
     label.className = "paint-label";
@@ -45,12 +125,8 @@ export const paintApp: AppDefinition = {
     const palette = document.createElement("div");
     palette.className = "paint-palette";
 
-    const clearButton = document.createElement("button");
-    clearButton.type = "button";
-    clearButton.className = "app-button paint-clear";
-    clearButton.textContent = "Clear";
-
-    toolbar.append(label, palette, clearButton);
+    colors.append(label, palette);
+    toolbar.append(actions, colors);
 
     const canvasWrap = document.createElement("div");
     canvasWrap.className = "paint-canvas-wrap";
@@ -63,13 +139,21 @@ export const paintApp: AppDefinition = {
     canvas.setAttribute("aria-label", "Paint canvas");
     canvasWrap.append(canvas);
 
-    root.append(toolbar, canvasWrap);
+    const status = document.createElement("div");
+    status.className = "paint-status";
+    status.textContent = "Ready";
+
+    root.append(toolbar, canvasWrap, status);
 
     let currentColor = "#000000";
     let drawing = false;
     let lastX = 0;
     let lastY = 0;
     let cachedContext: CanvasRenderingContext2D | null | undefined;
+
+    const setStatus = (message: string): void => {
+      status.textContent = message;
+    };
 
     const getContext = (): CanvasRenderingContext2D | null => {
       if (cachedContext !== undefined) {
@@ -211,6 +295,116 @@ export const paintApp: AppDefinition = {
       palette.append(swatch);
     }
 
+    const encodePng = (): string | null => {
+      try {
+        const dataUrl = canvas.toDataURL("image/png");
+        return isPngDataUrl(dataUrl) ? dataUrl : null;
+      } catch {
+        return null;
+      }
+    };
+
+    const saveFile = async (): Promise<void> => {
+      const pathResult = ctx.vfs.normalize(pathInput.value, "c:\\");
+      if (!pathResult.ok) {
+        setStatus(formatVfsError(pathResult.error));
+        return;
+      }
+      const target = withPngExtension(pathResult.value);
+      const writePath = target.toUpperCase();
+      if (target !== pathResult.value) {
+        pathInput.value = writePath;
+      }
+      const dataUrl = encodePng();
+      if (!dataUrl) {
+        setStatus("Could not encode the canvas as PNG");
+        return;
+      }
+      const writeResult = await ctx.vfs.writeFile(writePath, dataUrl);
+      if (!writeResult.ok) {
+        setStatus(formatVfsError(writeResult.error));
+        return;
+      }
+      setStatus(`Saved ${writePath}`);
+    };
+
+    const loadPng = (dataUrl: string): Promise<void> =>
+      new Promise((resolve, reject) => {
+        const context = getContext();
+        if (!context) {
+          reject(new Error("Canvas is not available"));
+          return;
+        }
+        const image = new Image();
+        image.onload = () => {
+          try {
+            context.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+            context.drawImage(image, 0, 0);
+            resolve();
+          } catch (error) {
+            reject(
+              error instanceof Error
+                ? error
+                : new Error("Could not draw the PNG image"),
+            );
+          }
+        };
+        image.onerror = () => {
+          reject(new Error("Could not decode the PNG image"));
+        };
+        image.src = dataUrl;
+      });
+
+    const openPath = async (rawPath?: string): Promise<void> => {
+      if (typeof rawPath === "string") {
+        pathInput.value = rawPath;
+      }
+      const pathResult = ctx.vfs.normalize(pathInput.value, "c:\\");
+      if (!pathResult.ok) {
+        setStatus(formatVfsError(pathResult.error));
+        return;
+      }
+      const contentResult = await ctx.vfs.readFile(pathResult.value);
+      if (!contentResult.ok) {
+        setStatus(formatVfsError(contentResult.error));
+        return;
+      }
+      if (!isPngDataUrl(contentResult.value)) {
+        setStatus(
+          `Invalid image: ${pathResult.value.toUpperCase()} is not a PNG data URL`,
+        );
+        return;
+      }
+      try {
+        await loadPng(contentResult.value);
+        setStatus(`Opened ${pathResult.value.toUpperCase()}`);
+      } catch (error) {
+        setStatus(
+          error instanceof Error ? error.message : "Could not open the image",
+        );
+      }
+    };
+
+    const downloadFile = (): void => {
+      const dataUrl = encodePng();
+      if (!dataUrl) {
+        setStatus("Could not encode the canvas as PNG");
+        return;
+      }
+      const pathResult = ctx.vfs.normalize(pathInput.value, "c:\\");
+      const fileName = fileNameFromPath(
+        pathResult.ok ? pathResult.value : DEFAULT_PNG_PATH,
+      );
+      const anchor = document.createElement("a");
+      anchor.href = dataUrl;
+      anchor.download = fileName;
+      anchor.style.display = "none";
+      document.body.append(anchor);
+      anchor.click();
+      anchor.remove();
+      setStatus(`Downloaded ${fileName}`);
+    };
+
     clearButton.addEventListener("click", () => {
       const context = getContext();
       if (!context) {
@@ -218,8 +412,30 @@ export const paintApp: AppDefinition = {
       }
       context.fillStyle = "#ffffff";
       context.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+      setStatus("Cleared");
+    });
+    saveButton.addEventListener("click", () => {
+      void saveFile();
+    });
+    openButton.addEventListener("click", () => {
+      void openPath();
+    });
+    downloadButton.addEventListener("click", downloadFile);
+    pathInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        void openPath();
+      }
     });
 
-    return { root };
+    return {
+      root,
+      onArgs: (args) => {
+        const path = filePathFromArgs(args);
+        if (path) {
+          void openPath(path);
+        }
+      },
+    };
   },
 };

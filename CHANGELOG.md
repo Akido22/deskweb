@@ -29,7 +29,10 @@ All notable changes to DeskWeb are documented in this file.
 - Verification tooling: `verify:offline` and `verify:acceptance` browser
   scripts using Playwright Core.
 - Applications can receive launch arguments; `File Manager` opens text files
-  in `Notepad` on double-click.
+  in `Notepad` and PNG images in `Paint` on double-click.
+- Paint saves the 320×200 canvas to the VFS as a PNG data-URL string, opens
+  saved PNG images back into the canvas, and downloads a real PNG file to the
+  computer.
 
 ### Fixed
 
@@ -44,7 +47,7 @@ All notable changes to DeskWeb are documented in this file.
 
 ### Verification
 
-- `pnpm test`: 133 tests across 7 files.
+- `pnpm test`: 136 tests across 7 files.
 - `pnpm typecheck` and `pnpm build`: successful.
 - `pnpm verify:offline`: service-worker offline reload passed.
-- `pnpm verify:acceptance`: 69 browser checks passed with no console errors.
+- `pnpm verify:acceptance`: 79 browser checks passed with no console errors.

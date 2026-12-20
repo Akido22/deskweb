@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { registerApps } from "../src/apps";
 import {
   AppRegistryImpl,
@@ -77,6 +77,8 @@ afterEach(() => {
     instance.dispose?.();
     instance.root.remove();
   }
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   document.body.replaceChildren();
   localStorage.clear();
 });
@@ -311,6 +313,114 @@ describe("Paint app", () => {
     );
     red?.click();
     expect(red?.classList.contains("paint-swatch-active")).toBe(true);
+  });
+
+  it("saves the canvas as a PNG data URL in the VFS", async () => {
+    const { ctx, vfs } = createContext();
+    vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue(
+      "data:image/png;base64,AAAA",
+    );
+    const instance = createInstance(ctx, "paint");
+    const pathInput = instance.root.querySelector<HTMLInputElement>(
+      ".paint-path",
+    );
+    const saveButton = instance.root.querySelector<HTMLButtonElement>(
+      ".paint-save",
+    );
+    const status = instance.root.querySelector<HTMLElement>(".paint-status");
+    if (!pathInput || !saveButton) {
+      throw new Error("Paint controls missing");
+    }
+
+    pathInput.value = "C:\\DESKWEB\\DOCS\\DRAWING.PNG";
+    saveButton.click();
+    await tick();
+    expect(await vfs.readFile("C:\\DESKWEB\\DOCS\\DRAWING.PNG")).toEqual({
+      ok: true,
+      value: "data:image/png;base64,AAAA",
+    });
+    expect(status?.textContent).toContain("Saved");
+
+    pathInput.value = "C:\\DESKWEB\\DOCS\\NOEXT";
+    saveButton.click();
+    await tick();
+    expect(await vfs.readFile("C:\\DESKWEB\\DOCS\\NOEXT.PNG")).toEqual({
+      ok: true,
+      value: "data:image/png;base64,AAAA",
+    });
+    expect(pathInput.value).toBe("C:\\DESKWEB\\DOCS\\NOEXT.PNG");
+  });
+
+  it("opens a saved PNG and loads it into the canvas", async () => {
+    const { ctx, vfs } = createContext();
+    await vfs.writeFile(
+      "C:\\DESKWEB\\DOCS\\DRAWING.PNG",
+      "data:image/png;base64,AAAA",
+    );
+    const context = {
+      imageSmoothingEnabled: true,
+      fillStyle: "#000000",
+      fillRect: vi.fn(),
+      clearRect: vi.fn(),
+      drawImage: vi.fn(),
+    } as unknown as CanvasRenderingContext2D;
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
+      context,
+    );
+    const imageInstances: Array<{ src: string; onload: (() => void) | null }> =
+      [];
+    class FakeImage {
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      private source = "";
+      constructor() {
+        imageInstances.push(this);
+      }
+      get src(): string {
+        return this.source;
+      }
+      set src(value: string) {
+        this.source = value;
+        this.onload?.();
+      }
+    }
+    vi.stubGlobal("Image", FakeImage);
+
+    const instance = createInstance(ctx, "paint");
+    instance.onArgs?.({ path: "C:\\DESKWEB\\DOCS\\DRAWING.PNG" });
+    await tick();
+
+    expect(imageInstances).toHaveLength(1);
+    expect(imageInstances[0]?.src).toBe("data:image/png;base64,AAAA");
+    expect(context.drawImage).toHaveBeenCalledTimes(1);
+    expect(context.clearRect).toHaveBeenCalledWith(0, 0, 320, 200);
+    expect(
+      instance.root.querySelector<HTMLInputElement>(".paint-path")?.value,
+    ).toBe("C:\\DESKWEB\\DOCS\\DRAWING.PNG");
+    expect(
+      instance.root.querySelector<HTMLElement>(".paint-status")?.textContent,
+    ).toContain("Opened");
+  });
+
+  it("rejects a VFS file that is not a PNG data URL", async () => {
+    const { ctx, vfs } = createContext();
+    await vfs.writeFile("C:\\DESKWEB\\DOCS\\BROKEN.PNG", "not an image");
+    const instance = createInstance(ctx, "paint");
+    const pathInput = instance.root.querySelector<HTMLInputElement>(
+      ".paint-path",
+    );
+    const openButton = instance.root.querySelector<HTMLButtonElement>(
+      ".paint-open",
+    );
+    const status = instance.root.querySelector<HTMLElement>(".paint-status");
+    if (!pathInput || !openButton) {
+      throw new Error("Paint controls missing");
+    }
+
+    pathInput.value = "C:\\DESKWEB\\DOCS\\BROKEN.PNG";
+    openButton.click();
+    await tick();
+    expect(status?.textContent).toContain("Invalid image");
   });
 });
 

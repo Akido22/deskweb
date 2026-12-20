@@ -317,10 +317,32 @@
 .paint-toolbar {
   flex: 0 0 auto;
   display: flex;
-  align-items: center;
-  gap: 6px;
+  flex-direction: column;
+  gap: 4px;
   padding: 4px;
   border-bottom: 1px solid #808080;
+}
+
+.paint-actions,
+.paint-colors {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+
+.paint-path {
+  flex: 1 1 160px;
+  min-width: 120px;
+  height: 22px;
+  padding: 1px 4px;
+  border: 2px solid #808080;
+  border-radius: 0;
+  background: #ffffff;
+  color: #000000;
+  font-family: "Courier New", monospace;
+  font-size: 12px;
 }
 
 .paint-label {
@@ -365,6 +387,19 @@
   background: #ffffff;
   image-rendering: pixelated;
   cursor: crosshair;
+}
+
+.paint-status {
+  flex: 0 0 auto;
+  min-height: 22px;
+  padding: 3px 6px;
+  border-top: 1px solid #808080;
+  background: #c0c0c0;
+  color: #000000;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .app-about {

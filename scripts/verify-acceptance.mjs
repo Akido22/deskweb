@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -328,6 +329,166 @@ try {
     return editor?.value === "persisted";
   });
   pass("File Manager opens a txt file in Notepad");
+  await closeAllWindows();
+
+  await openViaStart("paint");
+  const paintWindow = windowByTitle("Paint");
+  const paintCanvas = paintWindow.locator(".paint-canvas");
+  await paintCanvas.waitFor();
+  const paintBox = await paintCanvas.boundingBox();
+  if (!paintBox) {
+    throw new Error("Paint canvas has no layout box");
+  }
+  await page.mouse.move(paintBox.x + 12, paintBox.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(paintBox.x + 120, paintBox.y + 80, { steps: 8 });
+  await page.mouse.up();
+  const paintedPixels = await paintCanvas.evaluate((element) => {
+    const context = element.getContext("2d");
+    if (!context) {
+      return -1;
+    }
+    const data = context.getImageData(0, 0, element.width, element.height).data;
+    let count = 0;
+    for (let index = 0; index < data.length; index += 4) {
+      if (data[index + 3] > 0) {
+        count += 1;
+      }
+    }
+    return count;
+  });
+  check(
+    paintedPixels > 0,
+    "Paint draws pixels with the brush",
+    String(paintedPixels),
+  );
+  check(
+    (await paintWindow.locator(".paint-path").inputValue()) ===
+      "C:\\DESKWEB\\DOCS\\PAINT.PNG",
+    "Paint uses C:\\DESKWEB\\DOCS\\PAINT.PNG by default",
+  );
+  const savedPaintDataUrl = await paintCanvas.evaluate((element) =>
+    element.toDataURL("image/png"),
+  );
+  await paintWindow.locator(".paint-save").click();
+  await page.waitForFunction(
+    () =>
+      (
+        document.querySelector(".wm-window .paint-status")?.textContent ?? ""
+      ).includes("Saved"),
+    undefined,
+    { timeout: 5_000 },
+  );
+  check(
+    (
+      (await paintWindow.locator(".paint-status").textContent()) ?? ""
+    ).includes("PAINT.PNG"),
+    "Paint Save reports success with the target path",
+  );
+
+  await openViaStart("fm");
+  const paintFileManager = windowByTitle("File Manager");
+  await paintFileManager
+    .locator('.fm-entry[data-name="DESKWEB"]')
+    .waitFor({ timeout: 5_000 });
+  await paintFileManager.locator('.fm-entry[data-name="DESKWEB"]').dblclick();
+  await paintFileManager
+    .locator('.fm-entry[data-name="DOCS"]')
+    .waitFor({ timeout: 5_000 });
+  await paintFileManager.locator('.fm-entry[data-name="DOCS"]').dblclick();
+  await paintFileManager
+    .locator('.fm-entry[data-name="PAINT.PNG"]')
+    .waitFor({ timeout: 5_000 });
+  pass("Paint saved PAINT.PNG into the VFS");
+  await paintFileManager.locator('.fm-entry[data-name="PAINT.PNG"]').click();
+  await page.waitForFunction(
+    () =>
+      (
+        document.querySelector(".wm-window .fm-preview")?.textContent ?? ""
+      ).startsWith("data:image/png;base64,"),
+    undefined,
+    { timeout: 5_000 },
+  );
+  pass("Paint stores the image as a PNG data URL string");
+
+  await page
+    .locator(".taskbar-window-button")
+    .filter({ hasText: "Paint" })
+    .click();
+  const paintDownloadPromise = page.waitForEvent("download", {
+    timeout: 5_000,
+  });
+  await paintWindow.locator(".paint-download").click();
+  const paintDownload = await paintDownloadPromise;
+  check(
+    paintDownload.suggestedFilename().toUpperCase() === "PAINT.PNG",
+    "Paint Download suggests PAINT.PNG",
+    paintDownload.suggestedFilename(),
+  );
+  const paintDownloadPath = await paintDownload.path();
+  let paintPngSignature = "";
+  if (paintDownloadPath) {
+    paintPngSignature = readFileSync(paintDownloadPath)
+      .subarray(0, 8)
+      .toString("hex");
+  }
+  check(
+    paintPngSignature === "89504e470d0a1a0a",
+    "Paint Download writes a real PNG file",
+    paintPngSignature,
+  );
+
+  await paintWindow.locator(".paint-clear").click();
+  const nonWhitePixels = await paintCanvas.evaluate((element) => {
+    const context = element.getContext("2d");
+    if (!context) {
+      return -1;
+    }
+    const data = context.getImageData(0, 0, element.width, element.height).data;
+    let count = 0;
+    for (let index = 0; index < data.length; index += 4) {
+      if (
+        data[index] !== 255 ||
+        data[index + 1] !== 255 ||
+        data[index + 2] !== 255 ||
+        data[index + 3] !== 255
+      ) {
+        count += 1;
+      }
+    }
+    return count;
+  });
+  check(
+    nonWhitePixels === 0,
+    "Paint Clear fills the canvas with white",
+    String(nonWhitePixels),
+  );
+
+  await page
+    .locator(".taskbar-window-button")
+    .filter({ hasText: "File Manager" })
+    .click();
+  await paintFileManager.locator('.fm-entry[data-name="PAINT.PNG"]').dblclick();
+  await page.waitForFunction(
+    () =>
+      (
+        document.querySelector(".wm-window .paint-status")?.textContent ?? ""
+      ).includes("Opened"),
+    undefined,
+    { timeout: 5_000 },
+  );
+  const reopenedPaintDataUrl = await paintCanvas.evaluate((element) =>
+    element.toDataURL("image/png"),
+  );
+  check(
+    reopenedPaintDataUrl === savedPaintDataUrl,
+    "File Manager reopens PAINT.PNG in Paint",
+    `${savedPaintDataUrl.length} vs ${reopenedPaintDataUrl.length}`,
+  );
+  check(
+    (await windowByTitle("Paint").count()) === 1,
+    "Paint stays a singleton when reopened from File Manager",
+  );
   await closeAllWindows();
 
   await openViaStart("terminal");
