@@ -1,4 +1,4 @@
-# AI Handoff — DeskWeb 0.9.0 «Beige»
+# AI Handoff — DeskWeb 0.9.1 «Beige»
 
 Ты — ИИ-разработчик, который продолжает проект DeskWeb. Этот файл можно
 использовать как готовый промт: он описывает, что уже сделано, как устроен
@@ -15,10 +15,10 @@ DeskWeb — локальное ретро-«ОС» в браузере: BIOS-з�
 на VFS (IndexedDB, с fallback на память).
 
 - Репозиторий: `D:\ProgramFiles\ProjectDir\LLMProjectDir\deskweb-os\deskweb`
-- Текущая ветка: `release/0.9.0-beige`
-- Последний коммит: `851d136 chore(release): 0.9.0 «Beige»`
-- Версия: `0.9.0`; кодовое имя: `«Beige»`
-- Ветка `main`: `4d37310` — это ещё 0.8.0; актуальная работа в `release/0.9.0-beige`
+- Текущая ветка: `release/0.9.1-beige`
+- Последний релиз: тег `v0.9.1` (предыдущий — `v0.9.0`)
+- Версия: `0.9.1`; кодовое имя: `«Beige»`
+- Ветка `main`: `4d37310` — это ещё 0.8.0; актуальная работа в `release/0.9.1-beige`
 - Remote/PR пока не настроены.
 
 ## 2. Быстрый старт и проверки
@@ -45,8 +45,8 @@ pnpm verify:acceptance
 
 Последний известный результат: 259 unit-тестов (11 файлов), 284 браузерные
 проверки в Chromium, `lint`/`format:check`/`typecheck`/`build`/`verify:offline`
-проходят. Браузерные скрипты ищут локальный Chromium/Chrome/Edge; путь можно
-задать через `CHROME_PATH`.
+проходят. Браузерные скрипты ищут Chromium/Chrome/Edge в системе и в кэше
+Playwright (Windows/Linux/macOS); путь можно задать через `CHROME_PATH`.
 
 Production/PWA:
 
@@ -81,11 +81,13 @@ service worker; offline-режим после первой загрузки по
   12/24-часовой формат, язык EN/RU, сброс VFS/раскладки, VFS backup/restore.
 - PWA: manifest, иконки, service worker в prompt-режиме, баннер обновления
   Reload/Later, offline-ready уведомление, install prompt в Settings.
-- Качество: ESLint flat config, Prettier, CI workflow, unit-тесты,
-  Playwright-проверки, доступность (ARIA, focus-visible, клавиатура), EN/RU.
-- Version 0.9.0 обновлена в `package.json`, `index.html`, BIOS/`ver`,
+- Качество: ESLint flat config, Prettier, CI workflow (браузерные проверки в
+  Chromium), unit-тесты, Playwright-проверки, доступность (ARIA,
+  focus-visible, клавиатура), EN/RU.
+- Version 0.9.1 обновлена в `package.json`, `index.html`, BIOS/`ver`,
   About, Terminal, i18n, seed README, тестах и verification-скриптах.
-- `CHANGELOG.md`: отдельные записи 0.9.0 (2026-12-22) и 0.8.0 (2026-12-16).
+- README со скриншотами и команда `pnpm screenshots` для их пересъёмки.
+- `CHANGELOG.md`: отдельные записи 0.9.1, 0.9.0 (обе 2026-12-22) и 0.8.0.
 
 ## 4. Архитектурная карта
 
@@ -103,13 +105,16 @@ service worker; offline-режим после первой загрузки по
 - `src/pwa/` — install prompt и update/offline баннеры.
 - `scripts/verify-acceptance.mjs` — большой сквозной сценарий в Chromium.
 - `scripts/verify-offline.mjs` — offline reload + update banner flow.
+- `scripts/capture-screenshots.mjs` — README-скриншоты и дымовая проверка
+  запуска/переключения shell → GUI.
+- `docs/screenshots/` — PNG для README.
 - `tests/*.test.ts` — Vitest + jsdom; `tests/i18n.test.ts`,
   `tests/system-apps.test.ts`, `tests/pwa.test.ts`.
 
 ## 5. Важные решения и ловушки
 
 - Спецификации (`HARNESS_PROMPT.md`, `*_SPEC.md`) описывают исходные 0.8.0.
-  Не переписывай их при обычных изменениях; текущий продукт уже 0.9.0.
+  Не переписывай их при обычных изменениях; текущий продукт уже 0.9.1.
 - Версия в коде размазана по многим файлам. При следующем бампе проверяй
   `rg "0\\.8\\.0|DeskWeb 0\\.8|v0\\.8"` (и аналогично для новой версии);
   обновляй `package.json`, `index.html`, `src/boot/post.ts`, `src/i18n.ts`,
@@ -134,14 +139,16 @@ service worker; offline-режим после первой загрузки по
   переносах; при >2000 строк используется fallback по логическим строкам.
 - PWA: `registerType: "prompt"`, `injectRegister: false`. Не возвращай
   autoUpdate без проверки `verify:offline`.
-- В jsdom-тестах возможны безвредные предупреждения
-  `HTMLCanvasElement.getContext is not implemented`; не путай их с падением.
+- Пустой canvas-backend jsdom заглушен в `tests/setup.ts` (возвращает `null`),
+  чтобы тесты не печатали предупреждения `getContext is not implemented`.
 - `verify:acceptance` должен оставаться зелёным; при добавлении приложений
   обновляй списки appIds, desktop/start menu, ожидания заголовков и i18n.
 
 ## 6. Известные ограничения / кандидаты на доработку
 
-- Нет remote и PR-процесса; CI с Chromium не запускается в `.github`.
+- Нет remote и PR-процесса; демо-деплой не выполнен. CI запускает браузерные
+  проверки в Chromium; ручной прогон Chrome/Edge/Firefox на реальных ОС не
+  проводился (локально доступен только Playwright Chromium).
 - Точную модель CPU браузер не отдаёт: только `hardwareConcurrency` и
   приблизительный `deviceMemory`.
 - Полноценная локализация только статического UI; ошибки VFS/shell — English.
@@ -176,9 +183,10 @@ service worker; offline-режим после первой загрузки по
 
 ## 8. Рекомендуемые следующие шаги
 
-1. **0.9.1 — стабилизация:** remote/PR, тег `v0.9.0`, README со скриншотами,
-   демо-деплой, браузерные E2E в CI, ручной прогон Chrome/Edge/Firefox,
-   исправление jsdom-предупреждений.
+1. **0.9.1 — стабилизация (сделано локально):** теги `v0.9.0`/`v0.9.1`, README
+   со скриншотами, браузерные E2E в CI, переносимый поиск браузера, исправление
+   jsdom-предупреждений. Осталось из-за отсутствия remote: remote/PR,
+   демо-деплой и ручной прогон Chrome/Edge/Firefox на реальных ОС.
 2. **0.10 — рабочая среда:** поиск в Start menu/command palette, закрепление
    приложений на taskbar, live-переключение языка, сохранение shell env/aliases,
    recycle bin для `del`, file associations/Open with, импорт файлов с хоста,
@@ -204,6 +212,9 @@ pnpm verify:offline
 
 # большой браузерный сценарий
 pnpm verify:acceptance
+
+# пересъёмка README-скриншотов
+pnpm screenshots
 
 # состояние репозитория
 git status --short --branch

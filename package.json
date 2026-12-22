@@ -1,7 +1,7 @@
 {
   "name": "deskweb",
   "private": true,
-  "version": "0.9.0",
+  "version": "0.9.1",
   "type": "module",
   "description": "Retro browser OS with DOS shell and Windows-like WM",
   "engines": {
@@ -19,6 +19,7 @@
     "format:check": "node node_modules/prettier/bin/prettier.cjs --check .",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test",
     "generate:icons": "node scripts/generate-pwa-icons.mjs",
+    "screenshots": "node scripts/capture-screenshots.mjs",
     "verify:offline": "node scripts/verify-offline.mjs",
     "verify:acceptance": "node scripts/verify-acceptance.mjs"
   },

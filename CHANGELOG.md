@@ -2,6 +2,25 @@
 
 All notable changes to DeskWeb are documented in this file.
 
+## 0.9.1 «Beige» — 2026-12-22
+
+### Added
+
+- README with desktop, BIOS and shell screenshots.
+- `pnpm screenshots` script to regenerate the README images.
+- CI now installs Chromium and runs the browser acceptance and offline/PWA
+  verification scripts.
+
+### Changed
+
+- Browser detection now covers system browsers on Windows, Linux and macOS and
+  falls back to the Playwright Chromium cache.
+- Bumped the version to 0.9.1 across the app, tests and verification scripts.
+
+### Fixed
+
+- Unit tests no longer emit jsdom `HTMLCanvasElement.getContext()` warnings.
+
 ## 0.9.0 «Beige» — 2026-12-22
 
 ### Added

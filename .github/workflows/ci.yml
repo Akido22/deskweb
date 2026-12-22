@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [release/0.8.0-beige, main]
+    branches: ["release/**", main]
   pull_request:
 
 permissions:
@@ -44,3 +44,12 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+      - name: Install Chromium for browser checks
+        run: pnpm exec playwright-core install --with-deps chromium
+
+      - name: Browser acceptance
+        run: pnpm verify:acceptance
+
+      - name: Offline/PWA verification
+        run: pnpm verify:offline

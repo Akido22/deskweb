@@ -1,0 +1,105 @@
+# DeskWeb 0.9.1 «Beige»
+
+DeskWeb is a local-first retro operating system that runs entirely in the
+browser: a BIOS-style boot screen, a DOS shell, a Windows-like window manager,
+a virtual file system and a small set of desktop applications. There is no
+backend and no account; files and settings stay in the browser.
+
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/desktop.png" alt="DeskWeb desktop with the Start menu open" width="880">
+</p>
+
+| BIOS boot | DOS shell |
+| --- | --- |
+| <img src="docs/screenshots/boot.png" alt="DeskWeb BIOS boot screen" width="420"> | <img src="docs/screenshots/shell.png" alt="DeskWeb DOS shell" width="420"> |
+
+## Features
+
+- **BIOS boot and power-off**: POST screen, hardware hints, skip to the shell
+  or boot straight into the GUI.
+- **DOS shell**: familiar commands (`dir`, `cd`, `copy`, `move`, `del`, `type`,
+  `mkdir`, `ren`, `tree`, `more`, `find`, `date`, `time`, `set`, `alias`,
+  `history`, `win`, `exit`), pipes, `&&`, variables and tab completion.
+- **Window manager**: overlapping windows, drag, resize, minimize, maximize,
+  snapping, Alt+Q/Alt+W window switching, taskbar menus and toasts.
+- **Virtual file system**: IndexedDB persistence with an in-memory fallback,
+  Recycle Bin, file previews and VFS backup/restore.
+- **Applications**: Notepad (find/replace, word wrap, line numbers, recent
+  files), Paint (PNG save/open/download, drawing tools, undo/redo, zoom),
+  File Manager, Calculator, Terminal, Settings, Task Manager, Clock/Calendar,
+  Recycle Bin and About.
+- **Persistence and PWA**: window layout, shell history, settings and files
+  survive reloads; the app can be installed and used offline.
+- **English and Russian UI**, beige/classic-gray themes, accent color, DOS/GUI
+  startup mode, keyboard shortcuts and accessibility fixes.
+
+## Quick start
+
+Requirements: Node.js 20.19 or newer and pnpm 12.
+
+```powershell
+pnpm install
+pnpm dev
+```
+
+Open `http://localhost:5173/`. On the boot screen press `x` to skip the POST
+wait and `Enter` to continue. Type `win` in the shell to open the desktop.
+
+## Production and PWA
+
+```powershell
+pnpm build
+pnpm preview
+```
+
+Open `http://localhost:4173/`. After the first load the service worker serves
+the app offline.
+
+## Verification
+
+```powershell
+pnpm check              # lint, format, typecheck and unit tests
+pnpm verify:acceptance  # browser acceptance checks
+pnpm verify:offline     # production build + offline/PWA checks
+pnpm screenshots        # regenerate README screenshots
+```
+
+The browser checks use an installed Chromium, Chrome or Edge. Set `CHROME_PATH`
+to point at a specific executable; otherwise DeskWeb looks for system browsers
+and Playwright's Chromium. CI runs the browser and offline checks on Linux.
+
+## Project layout
+
+```text
+src/
+  boot/          BIOS POST, logo, boot flow
+  kernel/        app registry, events, logging
+  shell/         parser, commands, terminal I/O, completion
+  wm/            windows, taskbar, Start menu, snapping, toasts
+  vfs/           memory and IndexedDB virtual file systems
+  apps/          Notepad, Paint, Calculator, File Manager and system apps
+  settings/      themes, startup mode, backups, vocabulary
+  persistence/   settings, layout and history persistence
+  pwa/           install and update prompts
+  i18n.ts        English/Russian strings
+tests/           Vitest unit tests
+scripts/         browser verification and screenshot tooling
+docs/            README screenshots
+```
+
+More implementation details and handoff notes are in
+[AI_HANDOFF.md](AI_HANDOFF.md); historical changes are in
+[CHANGELOG.md](CHANGELOG.md).
+
+## Browser support
+
+DeskWeb targets modern Chromium-based browsers and Firefox. Some OS shortcuts
+(`Alt+Tab`, `Alt+F4`, the Windows key) may be intercepted by the browser, so
+DeskWeb also provides its own alternatives such as `Alt+Q`, `Alt+W` and `F1`.
+Browser UI shortcuts are listed in Settings.
+
+## Status
+
+Current version: **0.9.1 «Beige»** — stabilization release.

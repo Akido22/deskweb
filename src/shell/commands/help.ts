@@ -1,7 +1,7 @@
 import type { CommandHandler } from "../shell";
 
 const HELP_LINES = [
-  "DeskWeb 0.9.0 «Beige» shell commands:",
+  "DeskWeb 0.9.1 «Beige» shell commands:",
   "  help                 Show this help",
   "  cls                  Clear the screen",
   "  ver                  Show the DeskWeb version",

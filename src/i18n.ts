@@ -86,7 +86,7 @@ export const ENGLISH_TRANSLATIONS: Readonly<Record<string, string>> = {
   // --- shell host / power off -------------------------------------------
   "main.shellHint": "Type 'exit' to power off DeskWeb.",
   "main.powerOffText":
-    "DeskWeb 0.9.0 «Beige»\n\nSystem halted.\nIt is now safe to close this tab.",
+    "DeskWeb 0.9.1 «Beige»\n\nSystem halted.\nIt is now safe to close this tab.",
   "main.powerOn": "Power on",
 
   // --- boot failure / shell input ---------------------------------------
@@ -111,7 +111,7 @@ export const ENGLISH_TRANSLATIONS: Readonly<Record<string, string>> = {
     "Built with TypeScript, Vite, IndexedDB and Canvas. No UI frameworks.",
 
   // --- Terminal opening text --------------------------------------------
-  "terminal.banner": "DeskWeb 0.9.0 «Beige» — Terminal",
+  "terminal.banner": "DeskWeb 0.9.1 «Beige» — Terminal",
   "terminal.hint": "Type 'help' for commands.",
 
   // --- Calculator --------------------------------------------------------
@@ -554,7 +554,7 @@ export const RUSSIAN_TRANSLATIONS: Readonly<Record<string, string>> = {
   // --- shell host / power off -------------------------------------------
   "main.shellHint": "Введите 'exit', чтобы выключить DeskWeb.",
   "main.powerOffText":
-    "DeskWeb 0.9.0 «Beige»\n\nСистема остановлена.\nТеперь вкладку можно закрыть.",
+    "DeskWeb 0.9.1 «Beige»\n\nСистема остановлена.\nТеперь вкладку можно закрыть.",
   "main.powerOn": "Включить",
 
   // --- boot failure / shell input ---------------------------------------
@@ -579,7 +579,7 @@ export const RUSSIAN_TRANSLATIONS: Readonly<Record<string, string>> = {
     "Создана на TypeScript, Vite, IndexedDB и Canvas. Без UI-фреймворков.",
 
   // --- Terminal opening text --------------------------------------------
-  "terminal.banner": "DeskWeb 0.9.0 «Beige» — Терминал",
+  "terminal.banner": "DeskWeb 0.9.1 «Beige» — Терминал",
   "terminal.hint": "Введите 'help' для списка команд.",
 
   // --- Calculator --------------------------------------------------------
