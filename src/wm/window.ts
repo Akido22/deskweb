@@ -1,4 +1,5 @@
 import type { AppDefinition } from "../kernel/apps";
+import { t } from "../i18n";
 import type { WindowState } from "./wm";
 
 /** Render an emoji/text icon or a data-URL image. */
@@ -76,9 +77,24 @@ export class WindowView {
     const controls = doc.createElement("div");
     controls.className = "wm-controls";
 
-    this.minButton = this.createButton(doc, "minimize", "_", "Minimize");
-    this.maxButton = this.createButton(doc, "maximize", "□", "Maximize");
-    const closeButton = this.createButton(doc, "close", "X", "Close");
+    this.minButton = this.createButton(
+      doc,
+      "minimize",
+      "_",
+      t("wm.menu.minimize"),
+    );
+    this.maxButton = this.createButton(
+      doc,
+      "maximize",
+      "□",
+      t("wm.menu.maximize"),
+    );
+    const closeButton = this.createButton(
+      doc,
+      "close",
+      "X",
+      t("wm.menu.close"),
+    );
     controls.append(this.minButton, this.maxButton, closeButton);
     titlebar.append(icon, this.titleElement, controls);
 
@@ -87,7 +103,7 @@ export class WindowView {
 
     this.resizeHandle = doc.createElement("div");
     this.resizeHandle.className = "wm-resize-handle";
-    this.resizeHandle.title = "Resize";
+    this.resizeHandle.title = t("wm.resize");
 
     this.element.append(titlebar, this.contentEl, this.resizeHandle);
 
@@ -147,7 +163,9 @@ export class WindowView {
     this.element.classList.toggle("wm-window-maximized", state.maximized);
 
     this.maxButton.hidden = options.tiled;
-    const maxLabel = state.maximized ? "Restore" : "Maximize";
+    const maxLabel = state.maximized
+      ? t("wm.menu.restore")
+      : t("wm.menu.maximize");
     this.maxButton.title = maxLabel;
     this.maxButton.setAttribute("aria-label", maxLabel);
     this.resizeHandle.hidden =

@@ -1,4 +1,5 @@
 import type { AppDefinition } from "../kernel/apps";
+import { t } from "../i18n";
 import { FILE_OPEN_EVENT, kernelBus } from "../kernel/bus";
 import { formatVfsError } from "../shell/format";
 import type { DirEntry } from "../vfs";
@@ -64,7 +65,9 @@ function isAbsolutePath(value: string): boolean {
 /** File Manager: folder tree, directory listing, file preview and mutations. */
 export const fileManagerApp: AppDefinition = {
   id: "fm",
-  title: "File Manager",
+  get title() {
+    return t("app.fm.title");
+  },
   icon: "📁",
   defaultSize: { w: 680, h: 460 },
   minSize: { w: 480, h: 320 },
@@ -84,25 +87,25 @@ export const fileManagerApp: AppDefinition = {
     const upButton = document.createElement("button");
     upButton.type = "button";
     upButton.className = "app-button fm-up";
-    upButton.textContent = "Up";
+    upButton.textContent = t("fm.up");
 
     const refreshButton = document.createElement("button");
     refreshButton.type = "button";
     refreshButton.className = "app-button fm-refresh";
-    refreshButton.textContent = "Refresh";
+    refreshButton.textContent = t("fm.refresh");
 
     const addressInput = document.createElement("input");
     addressInput.className = "fm-address";
     addressInput.type = "text";
     addressInput.spellcheck = false;
     addressInput.placeholder = "C:\\";
-    addressInput.setAttribute("aria-label", "Current path");
+    addressInput.setAttribute("aria-label", t("fm.currentPath"));
 
     navigationRow.append(upButton, refreshButton, addressInput);
 
     const pathLabel = document.createElement("div");
     pathLabel.className = "fm-crumbs fm-path";
-    pathLabel.setAttribute("aria-label", "Path breadcrumbs");
+    pathLabel.setAttribute("aria-label", t("fm.breadcrumbs"));
 
     const actionRow = document.createElement("div");
     actionRow.className = "fm-toolbar-row";
@@ -110,45 +113,45 @@ export const fileManagerApp: AppDefinition = {
     const nameInput = document.createElement("input");
     nameInput.className = "fm-name-input";
     nameInput.type = "text";
-    nameInput.placeholder = "New file or folder";
+    nameInput.placeholder = t("fm.newItemPlaceholder");
     nameInput.spellcheck = false;
-    nameInput.setAttribute("aria-label", "New file or folder name");
+    nameInput.setAttribute("aria-label", t("fm.newItemAria"));
 
     const newFileButton = document.createElement("button");
     newFileButton.type = "button";
     newFileButton.className = "app-button fm-new-file";
-    newFileButton.textContent = "New File";
+    newFileButton.textContent = t("fm.newFile");
 
     const mkdirButton = document.createElement("button");
     mkdirButton.type = "button";
     mkdirButton.className = "app-button fm-mkdir";
-    mkdirButton.textContent = "New Folder";
+    mkdirButton.textContent = t("fm.newFolder");
 
     const renameButton = document.createElement("button");
     renameButton.type = "button";
     renameButton.className = "app-button fm-rename";
-    renameButton.textContent = "Rename";
+    renameButton.textContent = t("fm.rename");
 
     const copyButton = document.createElement("button");
     copyButton.type = "button";
     copyButton.className = "app-button fm-copy";
-    copyButton.textContent = "Copy";
+    copyButton.textContent = t("fm.copy");
 
     const cutButton = document.createElement("button");
     cutButton.type = "button";
     cutButton.className = "app-button fm-cut";
-    cutButton.textContent = "Cut";
+    cutButton.textContent = t("fm.cut");
 
     const pasteButton = document.createElement("button");
     pasteButton.type = "button";
     pasteButton.className = "app-button fm-paste";
-    pasteButton.textContent = "Paste";
+    pasteButton.textContent = t("fm.paste");
     pasteButton.disabled = true;
 
     const deleteButton = document.createElement("button");
     deleteButton.type = "button";
     deleteButton.className = "app-button fm-delete";
-    deleteButton.textContent = "Delete";
+    deleteButton.textContent = t("fm.delete");
 
     actionRow.append(
       nameInput,
@@ -168,7 +171,7 @@ export const fileManagerApp: AppDefinition = {
     const tree = document.createElement("div");
     tree.className = "fm-tree";
     tree.setAttribute("role", "tree");
-    tree.setAttribute("aria-label", "Folders");
+    tree.setAttribute("aria-label", t("fm.folders"));
 
     const content = document.createElement("div");
     content.className = "fm-content";
@@ -184,7 +187,7 @@ export const fileManagerApp: AppDefinition = {
 
     const status = document.createElement("div");
     status.className = "fm-status";
-    status.textContent = "Ready";
+    status.textContent = t("fm.ready");
 
     const menu = document.createElement("div");
     menu.className = "fm-menu";
@@ -220,12 +223,12 @@ export const fileManagerApp: AppDefinition = {
     const dialogOk = document.createElement("button");
     dialogOk.type = "button";
     dialogOk.className = "app-button fm-dialog-ok";
-    dialogOk.textContent = "OK";
+    dialogOk.textContent = t("fm.ok");
 
     const dialogCancel = document.createElement("button");
     dialogCancel.type = "button";
     dialogCancel.className = "app-button fm-dialog-cancel";
-    dialogCancel.textContent = "Cancel";
+    dialogCancel.textContent = t("common.cancel");
 
     dialogActions.append(dialogOk, dialogCancel);
     dialogBox.append(
@@ -281,11 +284,11 @@ export const fileManagerApp: AppDefinition = {
     const showPreview = async (entry: DirEntry): Promise<void> => {
       const generation = (previewGeneration += 1);
       if (entry.type === "dir") {
-        preview.textContent = "Directory";
+        preview.textContent = t("fm.directory");
         return;
       }
       if (entry.type === "file" && /\.png$/i.test(entry.name)) {
-        preview.textContent = "Loading image...";
+        preview.textContent = t("fm.loadingImage");
         const contentResult = await ctx.vfs.readFile(resolveEntry(entry));
         if (generation !== previewGeneration) {
           return;
@@ -295,7 +298,7 @@ export const fileManagerApp: AppDefinition = {
           return;
         }
         if (!PNG_DATA_URL.test(contentResult.value)) {
-          preview.textContent = "Invalid image";
+          preview.textContent = t("fm.invalidImage");
           return;
         }
         const image = document.createElement("img");
@@ -307,7 +310,7 @@ export const fileManagerApp: AppDefinition = {
             return;
           }
           preview.replaceChildren();
-          preview.textContent = "Invalid image";
+          preview.textContent = t("fm.invalidImage");
         });
         preview.replaceChildren(image);
         return;
@@ -458,7 +461,7 @@ export const fileManagerApp: AppDefinition = {
         return;
       }
       if (normalized.value === item.path) {
-        setStatus("Item is already in this folder");
+        setStatus(t("fm.status.sameFolder"));
         return;
       }
       void (async () => {
@@ -467,7 +470,10 @@ export const fileManagerApp: AppDefinition = {
           setStatus(formatVfsError(result.error));
           return;
         }
-        const message = `Moved ${item.entry.name} to ${targetPath.toUpperCase()}`;
+        const message = t("fm.status.moved", {
+          name: item.entry.name,
+          path: targetPath.toUpperCase(),
+        });
         setStatus(message);
         await refresh({ status: message });
       })();
@@ -492,7 +498,7 @@ export const fileManagerApp: AppDefinition = {
       dragging = null;
       clearDropHighlight();
       if (cancelled) {
-        setStatus("Move cancelled");
+        setStatus(t("fm.status.moveCancelled"));
       }
     };
 
@@ -596,7 +602,10 @@ export const fileManagerApp: AppDefinition = {
         entries = result.value;
         setStatus(
           options.status ??
-            `${entries.length} item(s) in ${currentPath.toUpperCase()}`,
+            t("fm.status.itemCount", {
+              count: entries.length,
+              path: currentPath.toUpperCase(),
+            }),
         );
       }
       renderList();
@@ -620,7 +629,7 @@ export const fileManagerApp: AppDefinition = {
         return;
       }
       if (stat.value.type !== "dir") {
-        setStatus(`Not a directory: ${normalized.value}`);
+        setStatus(t("fm.status.notDirectory", { path: normalized.value }));
         syncAddress();
         return;
       }
@@ -631,7 +640,7 @@ export const fileManagerApp: AppDefinition = {
     const createFile = async (): Promise<void> => {
       const name = nameInput.value.trim();
       if (name.length === 0) {
-        setStatus("Enter a file name");
+        setStatus(t("fm.status.enterFileName"));
         nameInput.focus();
         return;
       }
@@ -649,7 +658,11 @@ export const fileManagerApp: AppDefinition = {
         return;
       }
       if (exists.value) {
-        setStatus(`File already exists: ${pathResult.value.toUpperCase()}`);
+        setStatus(
+          t("fm.status.fileExists", {
+            path: pathResult.value.toUpperCase(),
+          }),
+        );
         return;
       }
       const result = await ctx.vfs.writeFile(rawTarget, "");
@@ -658,7 +671,9 @@ export const fileManagerApp: AppDefinition = {
         return;
       }
       nameInput.value = "";
-      const message = `Created ${pathResult.value.toUpperCase()}`;
+      const message = t("fm.status.created", {
+        path: pathResult.value.toUpperCase(),
+      });
       setStatus(message);
       await refresh({
         selectName: baseName(pathResult.value),
@@ -669,7 +684,7 @@ export const fileManagerApp: AppDefinition = {
     const createFolder = async (): Promise<void> => {
       const name = nameInput.value.trim();
       if (name.length === 0) {
-        setStatus("Enter a folder name");
+        setStatus(t("fm.status.enterFolderName"));
         nameInput.focus();
         return;
       }
@@ -687,7 +702,9 @@ export const fileManagerApp: AppDefinition = {
         return;
       }
       nameInput.value = "";
-      const message = `Created ${pathResult.value.toUpperCase()}`;
+      const message = t("fm.status.created", {
+        path: pathResult.value.toUpperCase(),
+      });
       setStatus(message);
       await refresh({
         selectName: baseName(pathResult.value),
@@ -697,7 +714,7 @@ export const fileManagerApp: AppDefinition = {
 
     const copySelected = (): void => {
       if (!selected) {
-        setStatus("Select an item to copy");
+        setStatus(t("fm.status.selectToCopy"));
         return;
       }
       setClipboard({
@@ -706,12 +723,12 @@ export const fileManagerApp: AppDefinition = {
         name: selected.name,
         type: selected.type,
       });
-      setStatus(`Copied ${selected.name}`);
+      setStatus(t("fm.status.copied", { name: selected.name }));
     };
 
     const cutSelected = (): void => {
       if (!selected) {
-        setStatus("Select an item to cut");
+        setStatus(t("fm.status.selectToCut"));
         return;
       }
       setClipboard({
@@ -720,12 +737,12 @@ export const fileManagerApp: AppDefinition = {
         name: selected.name,
         type: selected.type,
       });
-      setStatus(`Cut ${selected.name}`);
+      setStatus(t("fm.status.cut", { name: selected.name }));
     };
 
     const pasteClipboard = async (): Promise<void> => {
       if (!clipboard) {
-        setStatus("Clipboard is empty");
+        setStatus(t("fm.status.clipboardEmpty"));
         return;
       }
       const item = clipboard;
@@ -736,7 +753,7 @@ export const fileManagerApp: AppDefinition = {
         return;
       }
       if (normalized.value === item.path) {
-        setStatus("Item is already in this folder");
+        setStatus(t("fm.status.sameFolder"));
         return;
       }
       const result =
@@ -752,8 +769,14 @@ export const fileManagerApp: AppDefinition = {
       }
       const message =
         item.mode === "copy"
-          ? `Copied ${item.name} to ${currentPath.toUpperCase()}`
-          : `Moved ${item.name} to ${currentPath.toUpperCase()}`;
+          ? t("fm.status.copiedTo", {
+              name: item.name,
+              path: currentPath.toUpperCase(),
+            })
+          : t("fm.status.moved", {
+              name: item.name,
+              path: currentPath.toUpperCase(),
+            });
       setStatus(message);
       await refresh({ selectName: item.name, status: message });
     };
@@ -771,15 +794,15 @@ export const fileManagerApp: AppDefinition = {
       const kind = dialogKind;
       closeDialog();
       if (kind === "rename") {
-        setStatus("Rename cancelled");
+        setStatus(t("fm.status.renameCancelled"));
       } else if (kind === "delete") {
-        setStatus("Delete cancelled");
+        setStatus(t("fm.status.deleteCancelled"));
       }
     };
 
     const openRenameDialog = (): void => {
       if (!selected) {
-        setStatus("Select an item to rename");
+        setStatus(t("fm.status.selectToRename"));
         return;
       }
       closeMenu();
@@ -787,14 +810,16 @@ export const fileManagerApp: AppDefinition = {
       dialogKind = "rename";
       dialogTarget = target;
       dialogBusy = false;
-      dialogTitle.textContent = "Rename";
-      dialogMessage.textContent = `New name for ${target.name}:`;
+      dialogTitle.textContent = t("fm.rename");
+      dialogMessage.textContent = t("fm.rename.message", {
+        name: target.name,
+      });
       dialogInput.hidden = false;
       dialogInput.value = target.name;
-      dialogInput.setAttribute("aria-label", "New name");
+      dialogInput.setAttribute("aria-label", t("fm.rename.aria"));
       dialogError.textContent = "";
-      dialogOk.textContent = "Rename";
-      dialogCancel.textContent = "Cancel";
+      dialogOk.textContent = t("fm.rename");
+      dialogCancel.textContent = t("common.cancel");
       dialogOverlay.hidden = false;
       dialogInput.focus();
       dialogInput.select();
@@ -802,7 +827,7 @@ export const fileManagerApp: AppDefinition = {
 
     const openDeleteDialog = (): void => {
       if (!selected) {
-        setStatus("Select an item to delete");
+        setStatus(t("fm.status.selectToDelete"));
         return;
       }
       closeMenu();
@@ -810,16 +835,16 @@ export const fileManagerApp: AppDefinition = {
       dialogKind = "delete";
       dialogTarget = target;
       dialogBusy = false;
-      dialogTitle.textContent = "Delete";
+      dialogTitle.textContent = t("fm.delete");
       dialogMessage.textContent =
         target.type === "dir"
-          ? `Delete folder ${target.name} and its contents?`
-          : `Delete ${target.name}?`;
+          ? t("fm.delete.confirmFolder", { name: target.name })
+          : t("fm.delete.confirmFile", { name: target.name });
       dialogInput.hidden = true;
       dialogInput.value = "";
       dialogError.textContent = "";
-      dialogOk.textContent = "Delete";
-      dialogCancel.textContent = "Cancel";
+      dialogOk.textContent = t("fm.delete");
+      dialogCancel.textContent = t("common.cancel");
       dialogOverlay.hidden = false;
       dialogOk.focus();
     };
@@ -837,8 +862,8 @@ export const fileManagerApp: AppDefinition = {
       if (dialogKind === "rename") {
         const newName = dialogInput.value.trim();
         if (newName.length === 0) {
-          dialogError.textContent = "Name cannot be empty";
-          setStatus("Enter a new name");
+          dialogError.textContent = t("fm.status.nameEmpty");
+          setStatus(t("fm.status.enterNewName"));
           dialogInput.focus();
           return;
         }
@@ -861,7 +886,7 @@ export const fileManagerApp: AppDefinition = {
         }
         if (normalized.value === oldPath) {
           closeDialog();
-          setStatus("Name unchanged");
+          setStatus(t("fm.status.nameUnchanged"));
           return;
         }
         dialogBusy = true;
@@ -884,7 +909,10 @@ export const fileManagerApp: AppDefinition = {
             setClipboard(null);
           }
         }
-        const message = `Renamed ${target.name} to ${newName}`;
+        const message = t("fm.status.renamed", {
+          oldName: target.name,
+          newName,
+        });
         closeDialog();
         setStatus(message);
         await refresh({ selectName: newName, status: message });
@@ -908,7 +936,9 @@ export const fileManagerApp: AppDefinition = {
       ) {
         setClipboard(null);
       }
-      const message = `Deleted ${targetPath.toUpperCase()} (moved to Recycle Bin)`;
+      const message = t("fm.status.deleted", {
+        path: targetPath.toUpperCase(),
+      });
       closeDialog();
       setStatus(message);
       await refresh({ status: message });
@@ -951,20 +981,20 @@ export const fileManagerApp: AppDefinition = {
     ): void => {
       showMenu(
         [
-          { label: "Open", action: () => openEntry(entry) },
-          { label: "Rename", action: () => openRenameDialog() },
-          { label: "Copy", action: () => copySelected() },
-          { label: "Cut", action: () => cutSelected() },
+          { label: t("fm.menu.open"), action: () => openEntry(entry) },
+          { label: t("fm.rename"), action: () => openRenameDialog() },
+          { label: t("fm.copy"), action: () => copySelected() },
+          { label: t("fm.cut"), action: () => cutSelected() },
           {
-            label: "Paste",
+            label: t("fm.paste"),
             action: () => {
               void pasteClipboard();
             },
             disabled: clipboard === null,
           },
-          { label: "Delete", action: () => openDeleteDialog() },
+          { label: t("fm.delete"), action: () => openDeleteDialog() },
           {
-            label: "Refresh",
+            label: t("fm.refresh"),
             action: () => {
               void refresh();
             },
@@ -979,26 +1009,26 @@ export const fileManagerApp: AppDefinition = {
       showMenu(
         [
           {
-            label: "New File",
+            label: t("fm.newFile"),
             action: () => {
               void createFile();
             },
           },
           {
-            label: "New Folder",
+            label: t("fm.newFolder"),
             action: () => {
               void createFolder();
             },
           },
           {
-            label: "Paste",
+            label: t("fm.paste"),
             action: () => {
               void pasteClipboard();
             },
             disabled: clipboard === null,
           },
           {
-            label: "Refresh",
+            label: t("fm.refresh"),
             action: () => {
               void refresh();
             },

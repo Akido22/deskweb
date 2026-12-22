@@ -1,23 +1,26 @@
 import type { AppDefinition, SystemWindow } from "../kernel/apps";
 import { WINDOW_CHANGE_EVENT, kernelBus } from "../kernel/bus";
+import { t } from "../i18n";
 
 function windowState(windowInfo: SystemWindow): string {
   if (windowInfo.focused) {
-    return "Focused";
+    return t("taskmgr.state.focused");
   }
   if (windowInfo.minimized) {
-    return "Minimized";
+    return t("taskmgr.state.minimized");
   }
   if (windowInfo.maximized) {
-    return "Maximized";
+    return t("taskmgr.state.maximized");
   }
-  return "Normal";
+  return t("taskmgr.state.normal");
 }
 
 /** Task Manager: list open windows and end the selected task. */
 export const taskManagerApp: AppDefinition = {
   id: "taskmgr",
-  title: "Task Manager",
+  get title() {
+    return t("app.taskmgr.title");
+  },
   icon: "📊",
   defaultSize: { w: 540, h: 420 },
   minSize: { w: 420, h: 300 },
@@ -34,12 +37,12 @@ export const taskManagerApp: AppDefinition = {
     const refreshButton = doc.createElement("button");
     refreshButton.type = "button";
     refreshButton.className = "app-button taskmgr-refresh";
-    refreshButton.textContent = "Refresh";
+    refreshButton.textContent = t("taskmgr.refresh");
 
     const endTaskButton = doc.createElement("button");
     endTaskButton.type = "button";
     endTaskButton.className = "app-button taskmgr-end";
-    endTaskButton.textContent = "End Task";
+    endTaskButton.textContent = t("taskmgr.endTask");
     endTaskButton.disabled = true;
 
     toolbar.append(refreshButton, endTaskButton);
@@ -51,7 +54,12 @@ export const taskManagerApp: AppDefinition = {
     table.className = "taskmgr-table";
     const thead = doc.createElement("thead");
     const headerRow = doc.createElement("tr");
-    for (const label of ["Window", "Task", "App ID", "State"]) {
+    for (const label of [
+      t("taskmgr.column.window"),
+      t("taskmgr.column.task"),
+      t("taskmgr.column.appId"),
+      t("taskmgr.column.state"),
+    ]) {
       const cell = doc.createElement("th");
       cell.textContent = label;
       headerRow.append(cell);
@@ -62,11 +70,11 @@ export const taskManagerApp: AppDefinition = {
 
     const empty = doc.createElement("div");
     empty.className = "taskmgr-empty";
-    empty.textContent = "No open tasks.";
+    empty.textContent = t("taskmgr.empty");
 
     const appsHeading = doc.createElement("div");
     appsHeading.className = "taskmgr-section-title";
-    appsHeading.textContent = "Registered applications";
+    appsHeading.textContent = t("taskmgr.registeredApps");
 
     const appsList = doc.createElement("ul");
     appsList.className = "taskmgr-apps";
@@ -80,7 +88,7 @@ export const taskManagerApp: AppDefinition = {
     const status = doc.createElement("div");
     status.className = "taskmgr-status";
     status.setAttribute("role", "status");
-    status.textContent = "Ready.";
+    status.textContent = t("common.ready");
 
     root.append(toolbar, summary, table, empty, status, appsHeading, appsList);
 
@@ -106,7 +114,10 @@ export const taskManagerApp: AppDefinition = {
       );
       endTaskButton.disabled = selected === undefined;
       if (selected) {
-        status.textContent = `Selected: ${selected.title} (${selected.id})`;
+        status.textContent = t("taskmgr.selected", {
+          title: selected.title,
+          id: selected.id,
+        });
       }
     };
 
@@ -163,14 +174,20 @@ export const taskManagerApp: AppDefinition = {
         entry.appCell.textContent = windowInfo.appId;
         entry.stateCell.textContent = windowState(windowInfo);
       }
-      summary.textContent = `${lastWindows.length} open window${
-        lastWindows.length === 1 ? "" : "s"
-      } · ${ctx.apps.list().length} registered applications`;
+      summary.textContent = t("taskmgr.summary", {
+        windows:
+          lastWindows.length === 1
+            ? t("taskmgr.summary.windows", { count: lastWindows.length })
+            : t("taskmgr.summary.windowsPlural", {
+                count: lastWindows.length,
+              }),
+        apps: ctx.apps.list().length,
+      });
       empty.hidden = lastWindows.length > 0;
       if (!system) {
-        status.textContent = "System window API is unavailable.";
+        status.textContent = t("taskmgr.systemUnavailable");
       } else if (selectedId === null) {
-        status.textContent = "Select a task to end.";
+        status.textContent = t("taskmgr.selectTask");
       }
       updateSelection();
     };
@@ -178,7 +195,7 @@ export const taskManagerApp: AppDefinition = {
     refreshButton.addEventListener("click", () => {
       refresh();
       if (ctx.system) {
-        status.textContent = "Task list refreshed.";
+        status.textContent = t("taskmgr.refreshed");
       }
     });
 
@@ -194,8 +211,8 @@ export const taskManagerApp: AppDefinition = {
       ctx.system.closeWindow(targetId);
       refresh();
       status.textContent = target
-        ? `Ended task ${target.title} (${targetId}).`
-        : `Ended task ${targetId}.`;
+        ? t("taskmgr.ended", { title: target.title, id: targetId })
+        : t("taskmgr.endedUntitled", { id: targetId });
     });
 
     const offWindowChange = kernelBus.on(WINDOW_CHANGE_EVENT, () => {

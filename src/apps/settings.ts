@@ -1,4 +1,5 @@
 import type { AppDefinition } from "../kernel/apps";
+import { t } from "../i18n";
 import {
   ACCENT_PRESETS,
   RELOAD_REQUEST_EVENT,
@@ -11,6 +12,7 @@ import {
   loadSettings,
   type ColorPreset,
   type DeskwebSettings,
+  type Language,
   type StartMode,
   type ThemeName,
 } from "../settings/store";
@@ -25,10 +27,52 @@ import { SHORTCUTS } from "../settings/shortcuts";
 import { formatSettingsDateTime } from "../settings/time";
 import { installPrompt, type InstallSnapshot } from "../pwa/install";
 
+function themeLabel(theme: ThemeName): string {
+  return t(`settings.theme.${theme}`);
+}
+
+function wallpaperLabel(preset: ColorPreset): string {
+  switch (preset.color) {
+    case "auto":
+      return t("settings.wallpaper.theme");
+    case "#c3b091":
+      return t("settings.wallpaper.beige");
+    case "#808080":
+      return t("settings.wallpaper.gray");
+    case "#008080":
+      return t("settings.wallpaper.teal");
+    case "#000080":
+      return t("settings.wallpaper.navy");
+    case "#000000":
+      return t("settings.wallpaper.black");
+    default:
+      return preset.label;
+  }
+}
+
+function accentLabel(preset: ColorPreset): string {
+  switch (preset.color) {
+    case "#000080":
+      return t("settings.accent.blue");
+    case "#008080":
+      return t("settings.accent.teal");
+    case "#008000":
+      return t("settings.accent.green");
+    case "#ff0000":
+      return t("settings.accent.red");
+    case "#800080":
+      return t("settings.accent.magenta");
+    default:
+      return preset.label;
+  }
+}
+
 /** Settings / Control Panel: appearance, system, data and shortcuts. */
 export const settingsApp: AppDefinition = {
   id: "settings",
-  title: "Settings",
+  get title() {
+    return t("app.settings.title");
+  },
   icon: "⚙️",
   defaultSize: { w: 600, h: 540 },
   minSize: { w: 420, h: 320 },
@@ -56,17 +100,16 @@ export const settingsApp: AppDefinition = {
     // --- header -----------------------------------------------------------
     const header = make("div", "settings-header");
     const title = make("h1", "settings-title");
-    title.textContent = "Settings";
+    title.textContent = t("settings.title");
     const subtitle = make("p", "settings-subtitle");
-    subtitle.textContent =
-      "Changes apply immediately and are stored in this browser (localStorage).";
+    subtitle.textContent = t("settings.subtitle");
     header.append(title, subtitle);
 
     const sectionsEl = make("div", "settings-sections");
     const statusEl = make("div", "settings-status");
     statusEl.setAttribute("role", "status");
     statusEl.setAttribute("aria-live", "polite");
-    statusEl.textContent = "Ready.";
+    statusEl.textContent = t("common.ready");
 
     const setStatus = (message: string): void => {
       statusEl.textContent = message;
@@ -128,23 +171,29 @@ export const settingsApp: AppDefinition = {
     };
 
     // --- Appearance -------------------------------------------------------
-    const { body: appearance } = createSection("appearance", "Appearance");
+    const { body: appearance } = createSection(
+      "appearance",
+      t("settings.section.appearance"),
+    );
 
     const themeSelect = make("select", "settings-select settings-theme-select");
-    themeSelect.setAttribute("aria-label", "Theme");
+    themeSelect.setAttribute("aria-label", t("settings.theme"));
     for (const themeId of THEME_ORDER) {
       const option = doc.createElement("option");
       option.value = themeId;
-      option.textContent = THEMES[themeId].label;
+      option.textContent = themeLabel(themeId);
       themeSelect.append(option);
     }
     themeSelect.value = settings.theme;
     themeSelect.addEventListener("change", () => {
       const theme: ThemeName =
         themeSelect.value === "classic" ? "classic" : "beige";
-      applyChange({ theme }, `Theme: ${THEMES[theme].label}.`);
+      applyChange(
+        { theme },
+        t("settings.status.theme", { theme: themeLabel(theme) }),
+      );
     });
-    appearance.append(createRow("Theme", themeSelect));
+    appearance.append(createRow(t("settings.theme"), themeSelect));
 
     interface SwatchButton {
       button: HTMLButtonElement;
@@ -162,12 +211,14 @@ export const settingsApp: AppDefinition = {
       const button = make("button", `settings-swatch ${className}`);
       button.type = "button";
       button.dataset[dataKey] = preset.color;
-      button.title = preset.label;
-      button.setAttribute("aria-label", preset.label);
+      const labelText =
+        dataKey === "wallpaper" ? wallpaperLabel(preset) : accentLabel(preset);
+      button.title = labelText;
+      button.setAttribute("aria-label", labelText);
       const chip = make("span", "settings-swatch-chip");
       chip.style.backgroundColor = chipColor;
       const label = make("span", "settings-swatch-label");
-      label.textContent = preset.label;
+      label.textContent = labelText;
       button.append(chip, label);
       button.addEventListener("click", onClick);
       return { button, preset, chip };
@@ -184,7 +235,9 @@ export const settingsApp: AppDefinition = {
         () => {
           applyChange(
             { wallpaper: preset.color },
-            `Wallpaper: ${preset.label}.`,
+            t("settings.status.wallpaper", {
+              label: wallpaperLabel(preset),
+            }),
           );
         },
       );
@@ -196,7 +249,10 @@ export const settingsApp: AppDefinition = {
       "settings-color settings-wallpaper-custom",
     );
     wallpaperCustom.type = "color";
-    wallpaperCustom.setAttribute("aria-label", "Custom wallpaper color");
+    wallpaperCustom.setAttribute(
+      "aria-label",
+      t("settings.customWallpaper.aria"),
+    );
     wallpaperCustom.value =
       settings.wallpaper === "auto"
         ? THEMES[settings.theme].desktop
@@ -204,13 +260,13 @@ export const settingsApp: AppDefinition = {
     wallpaperCustom.addEventListener("input", () => {
       applyChange(
         { wallpaper: wallpaperCustom.value },
-        "Wallpaper colour saved.",
+        t("settings.status.wallpaperSaved"),
       );
     });
     const customWallpaperLabel = make("label", "settings-inline-label");
-    customWallpaperLabel.append("Custom", wallpaperCustom);
+    customWallpaperLabel.append(t("settings.custom"), wallpaperCustom);
     wallpaperControls.append(customWallpaperLabel);
-    appearance.append(createRow("Wallpaper", wallpaperControls));
+    appearance.append(createRow(t("settings.wallpaper"), wallpaperControls));
 
     const accentButtons: SwatchButton[] = [];
     const accentControls = make("div", "settings-swatches");
@@ -221,7 +277,10 @@ export const settingsApp: AppDefinition = {
         preset,
         preset.color,
         () => {
-          applyChange({ accent: preset.color }, `Accent: ${preset.label}.`);
+          applyChange(
+            { accent: preset.color },
+            t("settings.status.accent", { label: accentLabel(preset) }),
+          );
         },
       );
       accentButtons.push(swatch);
@@ -229,31 +288,33 @@ export const settingsApp: AppDefinition = {
     }
     const accentCustom = make("input", "settings-color settings-accent-custom");
     accentCustom.type = "color";
-    accentCustom.setAttribute("aria-label", "Custom accent color");
+    accentCustom.setAttribute("aria-label", t("settings.customAccent.aria"));
     accentCustom.value = settings.accent;
     accentCustom.addEventListener("input", () => {
-      applyChange({ accent: accentCustom.value }, "Accent colour saved.");
+      applyChange(
+        { accent: accentCustom.value },
+        t("settings.status.accentSaved"),
+      );
     });
     const customAccentLabel = make("label", "settings-inline-label");
-    customAccentLabel.append("Custom", accentCustom);
+    customAccentLabel.append(t("settings.custom"), accentCustom);
     accentControls.append(customAccentLabel);
-    appearance.append(createRow("Accent color", accentControls));
-    appearance.append(
-      createHelp(
-        "The accent colors active titlebars, selections, menus and focus outlines. Wallpaper uses flat colors only.",
-      ),
-    );
+    appearance.append(createRow(t("settings.accentColor"), accentControls));
+    appearance.append(createHelp(t("settings.accentHelp")));
 
     // --- System -----------------------------------------------------------
-    const { body: system } = createSection("system", "System");
+    const { body: system } = createSection(
+      "system",
+      t("settings.section.system"),
+    );
 
     const startModeRadios: HTMLInputElement[] = [];
     const startModeGroup = make("div", "settings-radio-group");
     startModeGroup.setAttribute("role", "radiogroup");
-    startModeGroup.setAttribute("aria-label", "Start mode");
+    startModeGroup.setAttribute("aria-label", t("settings.startMode.aria"));
     const startModes: Array<{ value: StartMode; label: string }> = [
-      { value: "dos", label: "DOS shell (default)" },
-      { value: "gui", label: "GUI desktop" },
+      { value: "dos", label: t("settings.startMode.dos") },
+      { value: "gui", label: t("settings.startMode.gui") },
     ];
     for (const mode of startModes) {
       const label = make("label", "settings-radio-label");
@@ -266,7 +327,7 @@ export const settingsApp: AppDefinition = {
         if (input.checked) {
           applyChange(
             { startMode: mode.value },
-            `Start mode: ${mode.label}. Used on the next start.`,
+            t("settings.status.startMode", { mode: mode.label }),
           );
         }
       });
@@ -274,11 +335,11 @@ export const settingsApp: AppDefinition = {
       label.append(input, mode.label);
       startModeGroup.append(label);
     }
-    system.append(createRow("Start mode", startModeGroup));
+    system.append(createRow(t("settings.startMode"), startModeGroup));
 
     const clockDisplay = make("div", "settings-clock");
-    clockDisplay.setAttribute("aria-label", "Current date and time");
-    system.append(createRow("Current date and time", clockDisplay));
+    clockDisplay.setAttribute("aria-label", t("settings.currentDateTime.aria"));
+    system.append(createRow(t("settings.currentDateTime"), clockDisplay));
 
     const clockToggle = make(
       "input",
@@ -290,12 +351,12 @@ export const settingsApp: AppDefinition = {
       applyChange(
         { clock24: clockToggle.checked },
         clockToggle.checked
-          ? "Taskbar clock: 24-hour format."
-          : "Taskbar clock: 12-hour format.",
+          ? t("settings.status.clock24")
+          : t("settings.status.clock12"),
       );
     });
     const clockLabel = make("label", "settings-check-label");
-    clockLabel.append(clockToggle, "Use a 24-hour clock in the taskbar");
+    clockLabel.append(clockToggle, t("settings.clock24"));
     system.append(clockLabel);
 
     // Installability is captured by the PWA controller in main.ts. Settings
@@ -303,63 +364,86 @@ export const settingsApp: AppDefinition = {
     const installControl = make("div", "settings-install");
     const installButton = createButton(
       "app-button settings-install-button",
-      "Install DeskWeb",
+      t("settings.install"),
     );
     const installStatus = make("p", "settings-help settings-install-status");
     installStatus.setAttribute("role", "status");
     installStatus.setAttribute("aria-live", "polite");
     installControl.append(installButton, installStatus);
-    system.append(createRow("Install app", installControl));
+    system.append(createRow(t("settings.installApp"), installControl));
 
     const renderInstall = (snapshot: InstallSnapshot): void => {
       if (snapshot.availability === "installable") {
         installButton.disabled = false;
-        installButton.textContent = "Install DeskWeb";
-        installStatus.textContent =
-          "Install DeskWeb as a standalone app. You can launch it from your Start menu or home screen.";
+        installButton.textContent = t("settings.install");
+        installStatus.textContent = t("settings.installHelp");
       } else if (snapshot.availability === "installed") {
         installButton.disabled = true;
-        installButton.textContent = "Installed";
-        installStatus.textContent =
-          "DeskWeb is installed and running as an app.";
+        installButton.textContent = t("settings.installed");
+        installStatus.textContent = t("settings.installHelpInstalled");
       } else {
         installButton.disabled = true;
-        installButton.textContent = "Install DeskWeb";
-        installStatus.textContent =
-          "Installation is not available in this browser. Use the browser menu to install DeskWeb or add it to your home screen.";
+        installButton.textContent = t("settings.install");
+        installStatus.textContent = t("settings.installHelpUnavailable");
       }
     };
     const unsubscribeInstall = installPrompt.subscribe(renderInstall);
     installButton.addEventListener("click", () => {
       installButton.disabled = true;
       const pending = installPrompt.promptInstall();
-      setStatus("Install prompt requested.");
+      setStatus(t("settings.installRequested"));
       void pending.then((outcome) => {
         renderInstall(installPrompt.snapshot());
         if (outcome === "accepted") {
-          setStatus("Installation accepted. DeskWeb may now open as an app.");
-          installStatus.textContent =
-            "Installation accepted. DeskWeb may now open as an app.";
+          setStatus(t("settings.installAccepted"));
+          installStatus.textContent = t("settings.installAccepted");
         } else if (outcome === "dismissed") {
-          setStatus(
-            "Installation dismissed. You can try again from this page.",
-          );
-          installStatus.textContent =
-            "Installation dismissed. You can try again on your next visit.";
+          setStatus(t("settings.installDismissed"));
+          installStatus.textContent = t("settings.installDismissedNext");
         } else {
-          setStatus("Installation is not available in this browser.");
+          setStatus(t("settings.installUnavailable"));
         }
       });
     });
 
-    system.append(
-      createHelp(
-        "The date and time come from this computer. The start mode is saved and used automatically on the next start: GUI opens the desktop after boot, DOS shows the shell as usual.",
-      ),
+    const languageSelect = make(
+      "select",
+      "settings-select settings-language-select",
     );
+    languageSelect.setAttribute("aria-label", t("settings.language.aria"));
+    for (const option of [
+      { value: "en" as Language, label: t("language.en") },
+      { value: "ru" as Language, label: t("language.ru") },
+    ]) {
+      const optionEl = doc.createElement("option");
+      optionEl.value = option.value;
+      optionEl.textContent = option.label;
+      languageSelect.append(optionEl);
+    }
+    languageSelect.value = settings.language;
+    languageSelect.addEventListener("change", () => {
+      const language: Language = languageSelect.value === "ru" ? "ru" : "en";
+      settings = changeSettings({ language }, doc);
+      setStatus(
+        t("settings.language.status", {
+          language: language === "ru" ? t("language.ru") : t("language.en"),
+        }),
+      );
+      refreshed();
+      // A language switch needs fresh app definitions and WM labels, so ask
+      // the host page to reload. The choice is already persisted above.
+      win?.setTimeout(() => {
+        win.dispatchEvent(new Event(RELOAD_REQUEST_EVENT));
+      }, 50);
+    });
+    system.append(
+      createRow(t("settings.language"), languageSelect),
+      createHelp(t("settings.language.help")),
+    );
+    system.append(createHelp(t("settings.systemHelp")));
 
     // --- Data -------------------------------------------------------------
-    const { body: data } = createSection("data", "Data");
+    const { body: data } = createSection("data", t("settings.section.data"));
 
     interface ConfirmPanel {
       panel: HTMLDivElement;
@@ -378,7 +462,10 @@ export const settingsApp: AppDefinition = {
       const text = make("p", "settings-confirm-text");
       text.textContent = message;
       const buttons = make("div", "settings-confirm-buttons");
-      const no = createButton("app-button settings-confirm-no", "Cancel");
+      const no = createButton(
+        "app-button settings-confirm-no",
+        t("settings.confirm.cancel"),
+      );
       const yes = createButton("app-button settings-confirm-yes", confirmLabel);
       buttons.append(no, yes);
       panel.append(text, buttons);
@@ -389,12 +476,12 @@ export const settingsApp: AppDefinition = {
 
     const vfsButton = createButton(
       "app-button settings-reset-vfs",
-      "Reset VFS...",
+      t("settings.resetVfs"),
     );
     const vfsConfirm = createConfirm(
       "vfs",
-      "Delete all files and restore the factory seed (C:\\DESKWEB and AUTOEXEC.BAT)? Shell history and settings are kept. The desktop reloads after the reset.",
-      "Reset VFS",
+      t("settings.resetVfs.confirm"),
+      t("settings.resetVfs.yes"),
     );
     vfsButton.addEventListener("click", () => {
       hideBackupPanel();
@@ -409,35 +496,37 @@ export const settingsApp: AppDefinition = {
     });
     vfsConfirm.yes.addEventListener("click", () => {
       vfsConfirm.yes.disabled = true;
-      setStatus("Restoring the factory filesystem...");
+      setStatus(t("settings.resetVfs.restoring"));
       void (async () => {
         const result = await resetVfsToFactorySeed(ctx.vfs);
         if (!result.ok) {
-          setStatus(`VFS reset failed: ${result.error.message}`);
+          setStatus(
+            t("settings.resetVfs.failed", {
+              error: result.error.message,
+            }),
+          );
           vfsConfirm.yes.disabled = false;
           vfsButton.disabled = false;
           return;
         }
-        setStatus("Filesystem restored to the factory seed. Reloading...");
+        setStatus(t("settings.resetVfs.restored"));
         win?.dispatchEvent(new Event(RELOAD_REQUEST_EVENT));
       })();
     });
     data.append(
-      createRow("Filesystem", vfsButton),
+      createRow(t("settings.filesystem"), vfsButton),
       vfsConfirm.panel,
-      createHelp(
-        "VFS reset restores the original seed files. It does not clear shell history, notepad recent files or appearance settings.",
-      ),
+      createHelp(t("settings.resetVfs.help")),
     );
 
     let pendingBackup: { name: string; text: string } | null = null;
     const backupDownloadButton = createButton(
       "app-button settings-backup-download",
-      "Download VFS backup",
+      t("settings.backup.download"),
     );
     const backupRestoreButton = createButton(
       "app-button settings-backup-restore",
-      "Restore VFS from backup...",
+      t("settings.backup.restore"),
     );
     const backupActions = make("div", "settings-backup-actions");
     backupActions.append(backupDownloadButton, backupRestoreButton);
@@ -447,8 +536,8 @@ export const settingsApp: AppDefinition = {
     backupFileInput.hidden = true;
     const backupConfirm = createConfirm(
       "backup",
-      `Restore the filesystem from a backup file? All current files and folders will be replaced.`,
-      "Restore VFS",
+      t("settings.backup.confirm"),
+      t("settings.backup.confirmYes"),
     );
     hideBackupPanel = () => {
       backupConfirm.panel.hidden = true;
@@ -464,14 +553,18 @@ export const settingsApp: AppDefinition = {
       layoutConfirm.panel.hidden = true;
       layoutButton.disabled = false;
       backupDownloadButton.disabled = true;
-      setStatus("Preparing VFS backup...");
+      setStatus(t("settings.backup.preparing"));
       void (async () => {
         const result = await downloadVfsBackup(ctx.vfs);
         backupDownloadButton.disabled = false;
         setStatus(
           result.ok
-            ? `VFS backup downloaded as ${BACKUP_FILENAME}.`
-            : `VFS backup failed: ${result.error.message}`,
+            ? t("settings.backup.downloaded", {
+                filename: BACKUP_FILENAME,
+              })
+            : t("settings.backup.failed", {
+                error: result.error.message,
+              }),
         );
       })();
     });
@@ -493,63 +586,67 @@ export const settingsApp: AppDefinition = {
         try {
           const text = await readBackupFile(file);
           pendingBackup = { name: file.name, text };
-          backupConfirm.text.textContent = `Restore VFS from ${file.name}? All current files and folders will be replaced by the backup. The desktop reloads afterwards.`;
+          backupConfirm.text.textContent = t("settings.backup.choose", {
+            filename: file.name,
+          });
           backupConfirm.panel.hidden = false;
           backupRestoreButton.disabled = true;
-          setStatus(`Backup file ${file.name} loaded. Confirm the restore.`);
+          setStatus(t("settings.backup.loaded", { filename: file.name }));
         } catch (error) {
           pendingBackup = null;
           setStatus(
-            `Could not read backup file: ${
-              error instanceof Error ? error.message : String(error)
-            }`,
+            t("settings.backup.readFailed", {
+              error: error instanceof Error ? error.message : String(error),
+            }),
           );
         }
       })();
     });
     backupConfirm.no.addEventListener("click", () => {
       hideBackupPanel();
-      setStatus("VFS restore cancelled.");
+      setStatus(t("settings.backup.cancelled"));
     });
     backupConfirm.yes.addEventListener("click", () => {
       const pending = pendingBackup;
       if (!pending) {
         hideBackupPanel();
-        setStatus("No backup file selected.");
+        setStatus(t("settings.backup.none"));
         return;
       }
       backupConfirm.yes.disabled = true;
-      setStatus("Restoring VFS from backup...");
+      setStatus(t("settings.backup.restoring"));
       void (async () => {
         const result = await restoreVfsFromBackup(ctx.vfs, pending.text);
         if (!result.ok) {
-          setStatus(`VFS restore failed: ${result.error.message}`);
+          setStatus(
+            t("settings.backup.restoreFailed", {
+              error: result.error.message,
+            }),
+          );
           backupConfirm.yes.disabled = false;
           backupRestoreButton.disabled = false;
           return;
         }
         pendingBackup = null;
-        setStatus("Filesystem restored from backup. Reloading...");
+        setStatus(t("settings.backup.restored"));
         win?.dispatchEvent(new Event(RELOAD_REQUEST_EVENT));
       })();
     });
     data.append(
-      createRow("VFS backup", backupActions),
+      createRow(t("settings.backup.label"), backupActions),
       backupFileInput,
       backupConfirm.panel,
-      createHelp(
-        `Download saves the current files as ${BACKUP_FILENAME}. Restore replaces all current files and folders with the chosen backup; the desktop reloads afterwards. Both actions are local and never use the network.`,
-      ),
+      createHelp(t("settings.backup.help", { filename: BACKUP_FILENAME })),
     );
 
     const layoutButton = createButton(
       "app-button settings-reset-layout",
-      "Reset window layout...",
+      t("settings.layout.reset"),
     );
     const layoutConfirm = createConfirm(
       "layout",
-      "Forget saved window positions and window mode, then reload the desktop? Files, shell history and appearance are kept.",
-      "Reset layout",
+      t("settings.layout.confirm"),
+      t("settings.layout.yes"),
     );
     layoutButton.addEventListener("click", () => {
       hideBackupPanel();
@@ -563,22 +660,23 @@ export const settingsApp: AppDefinition = {
       layoutButton.disabled = false;
     });
     layoutConfirm.yes.addEventListener("click", () => {
-      setStatus("Window layout cleared. Reloading...");
+      setStatus(t("settings.layout.cleared"));
       resetWindowLayout(win?.localStorage);
       win?.dispatchEvent(new Event(WM_RESET_LAYOUT_EVENT));
       layoutConfirm.panel.hidden = true;
       layoutButton.disabled = false;
     });
     data.append(
-      createRow("Window layout", layoutButton),
+      createRow(t("settings.layout.label"), layoutButton),
       layoutConfirm.panel,
-      createHelp(
-        "Window layout reset forgets open windows, their positions and the floating/tiled mode. It does not affect files or settings.",
-      ),
+      createHelp(t("settings.layout.help")),
     );
 
     // --- Shortcuts --------------------------------------------------------
-    const { body: shortcuts } = createSection("shortcuts", "Shortcuts");
+    const { body: shortcuts } = createSection(
+      "shortcuts",
+      t("settings.section.shortcuts"),
+    );
     const shortcutList = make("ul", "settings-shortcuts");
     for (const shortcut of SHORTCUTS) {
       const item = make("li", "settings-shortcut");
@@ -589,21 +687,21 @@ export const settingsApp: AppDefinition = {
         keys.append(kbd);
       }
       const label = make("span", "settings-shortcut-label");
-      label.textContent = shortcut.label;
+      label.textContent = shortcut.labelKey
+        ? t(shortcut.labelKey)
+        : shortcut.label;
       if (shortcut.note) {
         const note = make("span", "settings-shortcut-note");
-        note.textContent = ` ${shortcut.note}`;
+        note.textContent = ` ${
+          shortcut.noteKey ? t(shortcut.noteKey) : shortcut.note
+        }`;
         label.append(note);
       }
       item.append(keys, label);
       shortcutList.append(item);
     }
     shortcuts.append(shortcutList);
-    shortcuts.append(
-      createHelp(
-        "Some system shortcuts (Alt+Tab, Alt+F4, the Meta key) can be captured by the operating system or browser before DeskWeb sees them. The browser-safe duplicates work everywhere.",
-      ),
-    );
+    shortcuts.append(createHelp(t("settings.shortcutsHelp")));
 
     // --- live clock + refresh --------------------------------------------
     const updateClock = (): void => {
@@ -637,6 +735,7 @@ export const settingsApp: AppDefinition = {
         radio.checked = radio.value === settings.startMode;
       }
       clockToggle.checked = settings.clock24;
+      languageSelect.value = settings.language;
       updateClock();
     };
 

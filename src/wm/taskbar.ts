@@ -1,4 +1,5 @@
 import { SETTINGS_CHANGED_EVENT, loadSettings } from "../settings/store";
+import { t } from "../i18n";
 import { formatTaskbarClock } from "../settings/time";
 import { createIconElement } from "./window";
 
@@ -33,9 +34,9 @@ export class Taskbar {
     this.startButton = doc.createElement("button");
     this.startButton.type = "button";
     this.startButton.className = "taskbar-start";
-    this.startButton.textContent = "Start";
-    this.startButton.title = "Start menu (F1)";
-    this.startButton.setAttribute("aria-label", "Start menu");
+    this.startButton.textContent = t("taskbar.start");
+    this.startButton.title = t("taskbar.start.title");
+    this.startButton.setAttribute("aria-label", t("taskbar.start.aria"));
     this.startButton.setAttribute("aria-haspopup", "menu");
     this.startButton.setAttribute("aria-controls", "start-menu");
     this.startButton.setAttribute("aria-expanded", "false");
@@ -47,7 +48,7 @@ export class Taskbar {
     this.windowsEl = doc.createElement("div");
     this.windowsEl.className = "taskbar-windows";
     this.windowsEl.setAttribute("role", "group");
-    this.windowsEl.setAttribute("aria-label", "Open windows");
+    this.windowsEl.setAttribute("aria-label", t("taskbar.windows.aria"));
 
     this.minimizeAllButton = doc.createElement("button");
     this.minimizeAllButton.type = "button";
@@ -62,7 +63,7 @@ export class Taskbar {
 
     this.clockEl = doc.createElement("div");
     this.clockEl.className = "taskbar-clock";
-    this.clockEl.title = "Clock";
+    this.clockEl.title = t("taskbar.clock");
 
     this.element.addEventListener("contextmenu", (event) => {
       const target = event.target;
@@ -162,7 +163,7 @@ export class Taskbar {
   }
 
   setMinimizeAllActive(active: boolean): void {
-    const label = active ? "Restore all windows" : "Minimize all windows";
+    const label = active ? t("taskbar.restoreAll") : t("taskbar.minimizeAll");
     this.minimizeAllButton.title = label;
     this.minimizeAllButton.setAttribute("aria-label", label);
     this.minimizeAllButton.setAttribute("aria-pressed", String(active));

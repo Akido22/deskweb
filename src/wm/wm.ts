@@ -6,6 +6,7 @@ import type {
   WindowHandle,
 } from "../kernel/apps";
 import { WINDOW_CHANGE_EVENT, kernelBus } from "../kernel/bus";
+import { t } from "../i18n";
 import type { Shell } from "../shell/shell";
 import type { Result, Vfs } from "../vfs";
 import { Desktop } from "./desktop";
@@ -210,7 +211,8 @@ export class WindowManagerImpl implements WindowManager {
       onShutdown: () => {
         this.shutdown();
       },
-      getModeLabel: () => (this.mode === "tiled" ? "Tiled" : "Floating"),
+      getModeLabel: () =>
+        this.mode === "tiled" ? t("wm.mode.tiled") : t("wm.mode.floating"),
       onOpenChange: (open) => {
         this.taskbar?.setStartExpanded(open);
       },
@@ -248,7 +250,7 @@ export class WindowManagerImpl implements WindowManager {
     this.switcherEl.className = "window-switcher";
     this.switcherEl.hidden = true;
     this.switcherEl.setAttribute("role", "listbox");
-    this.switcherEl.setAttribute("aria-label", "Switch window");
+    this.switcherEl.setAttribute("aria-label", t("wm.switcher.title"));
 
     this.container.append(
       this.desktop.element,
@@ -440,7 +442,7 @@ export class WindowManagerImpl implements WindowManager {
     element.replaceChildren();
     const title = this.doc.createElement("div");
     title.className = "window-switcher-title";
-    title.textContent = "Switch window";
+    title.textContent = t("wm.switcher.title");
     element.append(title);
     for (const [index, id] of session.ids.entries()) {
       const win = this.windows.get(id);
@@ -1297,7 +1299,7 @@ export class WindowManagerImpl implements WindowManager {
         return;
       }
       this.maximize(win.state.id);
-      this.toasts?.show("Window snapped: top");
+      this.toasts?.show(t("wm.toast.snapTop"));
       return;
     }
     const area = this.getWorkArea();
@@ -1311,7 +1313,7 @@ export class WindowManagerImpl implements WindowManager {
     this.focus(win.state.id);
     this.updateWindowViews();
     this.toasts?.show(
-      side === "left" ? "Window snapped: left" : "Window snapped: right",
+      side === "left" ? t("wm.toast.snapLeft") : t("wm.toast.snapRight"),
     );
     this.scheduleSave();
   }
@@ -1379,15 +1381,19 @@ export class WindowManagerImpl implements WindowManager {
     }
     const items: ContextMenuItem[] = [
       {
-        label: win.state.minimized ? "Restore" : "Minimize",
+        label: win.state.minimized
+          ? t("wm.menu.restore")
+          : t("wm.menu.minimize"),
         action: "window-toggle-minimize",
       },
       {
-        label: win.state.maximized ? "Restore" : "Maximize",
+        label: win.state.maximized
+          ? t("wm.menu.restore")
+          : t("wm.menu.maximize"),
         action: "window-toggle-maximize",
         disabled: this.mode === "tiled",
       },
-      { label: "Close", action: "window-close" },
+      { label: t("wm.menu.close"), action: "window-close" },
     ];
     this.contextMenu.show(items, x, y, (action) => {
       const current = this.windows.get(windowId);
@@ -1417,13 +1423,16 @@ export class WindowManagerImpl implements WindowManager {
       return;
     }
     const items: ContextMenuItem[] = [
-      { label: "Minimize all windows", action: "minimize-all" },
-      { label: "Restore all windows", action: "restore-all" },
+      { label: t("wm.menu.minimizeAll"), action: "minimize-all" },
+      { label: t("wm.menu.restoreAll"), action: "restore-all" },
       {
-        label: `Window mode: ${this.mode === "tiled" ? "Tiled" : "Floating"}`,
+        label: t("wm.mode.label", {
+          mode:
+            this.mode === "tiled" ? t("wm.mode.tiled") : t("wm.mode.floating"),
+        }),
         action: "toggle-mode",
       },
-      { label: "Shut down", action: "shutdown" },
+      { label: t("wm.menu.shutdown"), action: "shutdown" },
     ];
     this.contextMenu.show(items, x, y, (action) => {
       if (action === "minimize-all") {
@@ -1458,7 +1467,7 @@ export class WindowManagerImpl implements WindowManager {
       this.minimize(win.state.id);
     }
     this.taskbar?.setMinimizeAllActive(true);
-    this.toasts?.show("All windows minimized");
+    this.toasts?.show(t("wm.toast.minimized"));
   }
 
   private restoreMinimizeAll(): void {
@@ -1474,7 +1483,7 @@ export class WindowManagerImpl implements WindowManager {
       }
     }
     if (restored > 0) {
-      this.toasts?.show("All windows restored");
+      this.toasts?.show(t("wm.toast.restored"));
     }
     this.scheduleSave();
   }
@@ -1491,7 +1500,7 @@ export class WindowManagerImpl implements WindowManager {
     for (const win of minimized) {
       this.focus(win.state.id);
     }
-    this.toasts?.show("All windows restored");
+    this.toasts?.show(t("wm.toast.restored"));
     this.scheduleSave();
   }
 

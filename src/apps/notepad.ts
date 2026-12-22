@@ -1,5 +1,6 @@
 import type { AppDefinition } from "../kernel/apps";
 import { formatVfsError } from "../shell/format";
+import { t } from "../i18n";
 
 const INITIAL_PATH = "C:\\DESKWEB\\DOCS\\README.TXT";
 const NEW_DOCUMENT_PATH = "C:\\UNTITLED.TXT";
@@ -71,7 +72,9 @@ function persistRecentFiles(paths: string[]): void {
 /** Notepad: open and save UTF-8 text files through the VFS. */
 export const notepadApp: AppDefinition = {
   id: "notepad",
-  title: "Notepad",
+  get title() {
+    return t("app.notepad.title");
+  },
   icon: "📝",
   defaultSize: { w: 520, h: 380 },
   minSize: { w: 320, h: 220 },
@@ -86,34 +89,34 @@ export const notepadApp: AppDefinition = {
 
     const pathLabel = document.createElement("span");
     pathLabel.className = "notepad-label";
-    pathLabel.textContent = "File:";
+    pathLabel.textContent = t("notepad.fileLabel");
 
     const pathInput = document.createElement("input");
     pathInput.className = "notepad-path";
     pathInput.type = "text";
     pathInput.value = INITIAL_PATH;
     pathInput.spellcheck = false;
-    pathInput.setAttribute("aria-label", "File path");
+    pathInput.setAttribute("aria-label", t("notepad.filePathAria"));
 
     const newButton = document.createElement("button");
     newButton.type = "button";
     newButton.className = "app-button notepad-new";
-    newButton.textContent = "New";
+    newButton.textContent = t("notepad.new");
 
     const openButton = document.createElement("button");
     openButton.type = "button";
     openButton.className = "app-button notepad-open";
-    openButton.textContent = "Open";
+    openButton.textContent = t("notepad.open");
 
     const saveButton = document.createElement("button");
     saveButton.type = "button";
     saveButton.className = "app-button notepad-save";
-    saveButton.textContent = "Save";
+    saveButton.textContent = t("notepad.save");
 
     const saveAsButton = document.createElement("button");
     saveAsButton.type = "button";
     saveAsButton.className = "app-button notepad-save-as";
-    saveAsButton.textContent = "Save As";
+    saveAsButton.textContent = t("notepad.saveAs");
 
     toolbar.append(
       pathLabel,
@@ -130,12 +133,12 @@ export const notepadApp: AppDefinition = {
     const findToggle = document.createElement("button");
     findToggle.type = "button";
     findToggle.className = "app-button notepad-find-toggle";
-    findToggle.textContent = "Find";
+    findToggle.textContent = t("notepad.find");
 
     const replaceToggle = document.createElement("button");
     replaceToggle.type = "button";
     replaceToggle.className = "app-button notepad-replace-toggle";
-    replaceToggle.textContent = "Replace";
+    replaceToggle.textContent = t("notepad.replace");
 
     const wrapLabel = document.createElement("label");
     wrapLabel.className = "notepad-wrap-label";
@@ -144,19 +147,19 @@ export const notepadApp: AppDefinition = {
     wrapCheckbox.type = "checkbox";
     wrapCheckbox.className = "notepad-wrap";
     wrapCheckbox.checked = true;
-    wrapCheckbox.setAttribute("aria-label", "Word wrap");
+    wrapCheckbox.setAttribute("aria-label", t("notepad.wrapAria"));
 
     const wrapText = document.createElement("span");
-    wrapText.textContent = "Wrap";
+    wrapText.textContent = t("notepad.wrap");
     wrapLabel.append(wrapCheckbox, wrapText);
 
     const recentLabel = document.createElement("span");
     recentLabel.className = "notepad-label";
-    recentLabel.textContent = "Recent:";
+    recentLabel.textContent = t("notepad.recent");
 
     const recentSelect = document.createElement("select");
     recentSelect.className = "notepad-recent";
-    recentSelect.setAttribute("aria-label", "Recent files");
+    recentSelect.setAttribute("aria-label", t("notepad.recentAria"));
 
     options.append(
       findToggle,
@@ -173,41 +176,41 @@ export const notepadApp: AppDefinition = {
     const findInput = document.createElement("input");
     findInput.className = "notepad-find-input";
     findInput.type = "text";
-    findInput.placeholder = "Find";
+    findInput.placeholder = t("notepad.findPlaceholder");
     findInput.spellcheck = false;
-    findInput.setAttribute("aria-label", "Find text");
+    findInput.setAttribute("aria-label", t("notepad.findAria"));
 
     const findPrevButton = document.createElement("button");
     findPrevButton.type = "button";
     findPrevButton.className = "app-button notepad-find-prev";
-    findPrevButton.textContent = "Prev";
+    findPrevButton.textContent = t("notepad.prev");
 
     const findNextButton = document.createElement("button");
     findNextButton.type = "button";
     findNextButton.className = "app-button notepad-find-next";
-    findNextButton.textContent = "Next";
+    findNextButton.textContent = t("notepad.next");
 
     const replaceInput = document.createElement("input");
     replaceInput.className = "notepad-replace-input";
     replaceInput.type = "text";
-    replaceInput.placeholder = "Replace with";
+    replaceInput.placeholder = t("notepad.replaceWithPlaceholder");
     replaceInput.spellcheck = false;
-    replaceInput.setAttribute("aria-label", "Replace with");
+    replaceInput.setAttribute("aria-label", t("notepad.replaceWithAria"));
 
     const replaceOneButton = document.createElement("button");
     replaceOneButton.type = "button";
     replaceOneButton.className = "app-button notepad-replace-one";
-    replaceOneButton.textContent = "Replace";
+    replaceOneButton.textContent = t("notepad.replace");
 
     const replaceAllButton = document.createElement("button");
     replaceAllButton.type = "button";
     replaceAllButton.className = "app-button notepad-replace-all";
-    replaceAllButton.textContent = "Replace All";
+    replaceAllButton.textContent = t("notepad.replaceAll");
 
     const searchCloseButton = document.createElement("button");
     searchCloseButton.type = "button";
     searchCloseButton.className = "app-button notepad-search-close";
-    searchCloseButton.textContent = "Close";
+    searchCloseButton.textContent = t("notepad.close");
 
     searchPanel.append(
       findInput,
@@ -230,7 +233,7 @@ export const notepadApp: AppDefinition = {
     editor.className = "notepad-editor";
     editor.spellcheck = false;
     editor.wrap = "soft";
-    editor.setAttribute("aria-label", "Document");
+    editor.setAttribute("aria-label", t("notepad.documentAria"));
 
     const measure = document.createElement("div");
     measure.className = "notepad-measure";
@@ -243,11 +246,11 @@ export const notepadApp: AppDefinition = {
 
     const statusText = document.createElement("span");
     statusText.className = "notepad-status-text";
-    statusText.textContent = "Ready";
+    statusText.textContent = t("notepad.ready");
 
     const dirtyBadge = document.createElement("span");
     dirtyBadge.className = "notepad-dirty";
-    dirtyBadge.textContent = "Modified";
+    dirtyBadge.textContent = t("notepad.modified");
     dirtyBadge.hidden = true;
 
     status.append(statusText, dirtyBadge);
@@ -271,7 +274,7 @@ export const notepadApp: AppDefinition = {
     dialogInput.className = "notepad-dialog-input";
     dialogInput.type = "text";
     dialogInput.spellcheck = false;
-    dialogInput.setAttribute("aria-label", "File path");
+    dialogInput.setAttribute("aria-label", t("notepad.filePathAria"));
 
     const dialogError = document.createElement("div");
     dialogError.className = "notepad-dialog-error";
@@ -286,7 +289,7 @@ export const notepadApp: AppDefinition = {
     const dialogCancel = document.createElement("button");
     dialogCancel.type = "button";
     dialogCancel.className = "app-button notepad-dialog-cancel";
-    dialogCancel.textContent = "Cancel";
+    dialogCancel.textContent = t("common.cancel");
 
     dialogActions.append(dialogOk, dialogCancel);
     dialogBox.append(
@@ -326,7 +329,7 @@ export const notepadApp: AppDefinition = {
       recentSelect.replaceChildren();
       const placeholder = document.createElement("option");
       placeholder.value = "";
-      placeholder.textContent = "Recent files...";
+      placeholder.textContent = t("notepad.recentPlaceholder");
       recentSelect.append(placeholder);
       for (const recentPath of recentFiles) {
         const option = document.createElement("option");
@@ -399,7 +402,7 @@ export const notepadApp: AppDefinition = {
       pathInput.value = NEW_DOCUMENT_PATH;
       closeSearch();
       updateLineNumbers();
-      setStatus("New document");
+      setStatus(t("notepad.newDocument"));
       editor.focus();
     };
 
@@ -419,7 +422,7 @@ export const notepadApp: AppDefinition = {
       setDirty(false);
       updateLineNumbers();
       addRecent(pathResult.value);
-      setStatus(`Opened ${pathResult.value.toUpperCase()}`);
+      setStatus(t("notepad.opened", { path: pathResult.value.toUpperCase() }));
     };
 
     const openFile = async (): Promise<void> => {
@@ -442,7 +445,7 @@ export const notepadApp: AppDefinition = {
       }
       setDirty(false);
       addRecent(pathResult.value);
-      setStatus(`Saved ${pathResult.value.toUpperCase()}`);
+      setStatus(t("notepad.saved", { path: pathResult.value.toUpperCase() }));
     };
 
     const closeDialog = (): void => {
@@ -457,17 +460,17 @@ export const notepadApp: AppDefinition = {
       dialogBusy = false;
       dialogError.textContent = "";
       if (kind === "discard") {
-        dialogTitle.textContent = "Unsaved changes";
-        dialogMessage.textContent = "Discard unsaved changes?";
+        dialogTitle.textContent = t("notepad.unsavedTitle");
+        dialogMessage.textContent = t("notepad.discardMessage");
         dialogInput.hidden = true;
         dialogInput.value = "";
-        dialogOk.textContent = "Discard";
+        dialogOk.textContent = t("notepad.discard");
       } else {
-        dialogTitle.textContent = "Save As";
-        dialogMessage.textContent = "Save the document to:";
+        dialogTitle.textContent = t("notepad.saveAs");
+        dialogMessage.textContent = t("notepad.saveAsMessage");
         dialogInput.hidden = false;
         dialogInput.value = pathInput.value;
-        dialogOk.textContent = "Save";
+        dialogOk.textContent = t("notepad.save");
       }
       dialogOverlay.hidden = false;
       if (kind === "discard") {
@@ -492,7 +495,7 @@ export const notepadApp: AppDefinition = {
       }
       const rawPath = dialogInput.value.trim();
       if (rawPath === "") {
-        dialogError.textContent = "Path cannot be empty";
+        dialogError.textContent = t("notepad.pathEmpty");
         dialogInput.focus();
         return;
       }
@@ -517,7 +520,7 @@ export const notepadApp: AppDefinition = {
       setDirty(false);
       addRecent(pathResult.value);
       closeDialog();
-      setStatus(`Saved ${pathResult.value.toUpperCase()}`);
+      setStatus(t("notepad.saved", { path: pathResult.value.toUpperCase() }));
       editor.focus();
     };
 
@@ -585,7 +588,7 @@ export const notepadApp: AppDefinition = {
     const findNext = (backwards: boolean): void => {
       const query = findInput.value;
       if (query === "") {
-        setStatus("Search text is empty");
+        setStatus(t("notepad.searchEmpty"));
         findInput.focus();
         return;
       }
@@ -594,7 +597,7 @@ export const notepadApp: AppDefinition = {
           ? document.activeElement
           : null;
       if (!findMatch(query, backwards)) {
-        setStatus(`Not found: ${query}`);
+        setStatus(t("notepad.notFound", { query }));
         return;
       }
       editor.focus();
@@ -605,13 +608,13 @@ export const notepadApp: AppDefinition = {
       ) {
         previousFocus.focus();
       }
-      setStatus(`Found: ${query}`);
+      setStatus(t("notepad.found", { query }));
     };
 
     const replaceOne = (): void => {
       const query = findInput.value;
       if (query === "") {
-        setStatus("Search text is empty");
+        setStatus(t("notepad.searchEmpty"));
         findInput.focus();
         return;
       }
@@ -619,7 +622,7 @@ export const notepadApp: AppDefinition = {
       let end = editor.selectionEnd;
       if (editor.value.slice(start, end) !== query) {
         if (!findMatch(query, false)) {
-          setStatus(`Not found: ${query}`);
+          setStatus(t("notepad.notFound", { query }));
           return;
         }
         start = editor.selectionStart;
@@ -628,24 +631,24 @@ export const notepadApp: AppDefinition = {
       const before = editor.value;
       editor.setRangeText(replaceInput.value, start, end, "end");
       if (editor.value === before) {
-        setStatus("No change");
+        setStatus(t("notepad.noChange"));
         return;
       }
       setDirty(true);
       updateLineNumbers();
-      setStatus("Replaced 1 occurrence");
+      setStatus(t("notepad.replacedOne"));
     };
 
     const replaceAll = (): void => {
       const query = findInput.value;
       if (query === "") {
-        setStatus("Search text is empty");
+        setStatus(t("notepad.searchEmpty"));
         findInput.focus();
         return;
       }
       const parts = editor.value.split(query);
       if (parts.length === 1) {
-        setStatus(`Not found: ${query}`);
+        setStatus(t("notepad.notFound", { query }));
         return;
       }
       const count = parts.length - 1;
@@ -655,13 +658,17 @@ export const notepadApp: AppDefinition = {
         setDirty(true);
         updateLineNumbers();
       }
-      setStatus(`Replaced ${count} occurrence${count === 1 ? "" : "s"}`);
+      setStatus(
+        count === 1
+          ? t("notepad.replacedOne")
+          : t("notepad.replacedMany", { count }),
+      );
     };
 
     const setWrap = (enabled: boolean): void => {
       editor.wrap = enabled ? "soft" : "off";
       updateLineNumbers();
-      setStatus(enabled ? "Word wrap on" : "Word wrap off");
+      setStatus(enabled ? t("notepad.wrapOn") : t("notepad.wrapOff"));
     };
 
     renderRecent();
@@ -778,7 +785,7 @@ export const notepadApp: AppDefinition = {
     editor.addEventListener("input", () => {
       setDirty(true);
       updateLineNumbers();
-      setStatus("Modified");
+      setStatus(t("notepad.modified"));
     });
     editor.addEventListener("scroll", () => {
       gutter.scrollTop = editor.scrollTop;
@@ -812,7 +819,7 @@ export const notepadApp: AppDefinition = {
           event.preventDefault();
           pathInput.focus();
           pathInput.select();
-          setStatus("Open: enter a path and press Enter");
+          setStatus(t("notepad.openPrompt"));
           return;
         }
         if (key === "s") {

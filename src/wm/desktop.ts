@@ -1,4 +1,5 @@
 import type { AppRegistry } from "../kernel/apps";
+import { t } from "../i18n";
 import { createIconElement } from "./window";
 
 const DESKTOP_ITEMS = [
@@ -34,7 +35,7 @@ export class Desktop {
     this.iconsEl = doc.createElement("div");
     this.iconsEl.className = "desktop-icons";
     this.iconsEl.setAttribute("role", "group");
-    this.iconsEl.setAttribute("aria-label", "Desktop icons");
+    this.iconsEl.setAttribute("aria-label", t("desktop.icons.aria"));
 
     for (const item of DESKTOP_ITEMS) {
       const definition = options.apps.get(item.id);
@@ -45,7 +46,7 @@ export class Desktop {
       icon.setAttribute("role", "button");
       icon.setAttribute(
         "aria-label",
-        `Open ${definition?.title ?? item.title}`,
+        t("desktop.open", { name: definition?.title ?? item.title }),
       );
 
       const glyph = createIconElement(

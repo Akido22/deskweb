@@ -1,4 +1,5 @@
 import type { AppDefinition } from "../kernel/apps";
+import { t } from "../i18n";
 import { formatSettingsDateTime } from "../settings/time";
 import { formatVfsError } from "../shell/format";
 import {
@@ -12,7 +13,9 @@ import {
 /** Recycle Bin: browse deleted items, restore them or empty the bin. */
 export const recycleApp: AppDefinition = {
   id: "recycle",
-  title: "Recycle Bin",
+  get title() {
+    return t("app.recycle.title");
+  },
   icon: "🗑️",
   defaultSize: { w: 600, h: 380 },
   minSize: { w: 460, h: 280 },
@@ -29,25 +32,25 @@ export const recycleApp: AppDefinition = {
     const restoreButton = doc.createElement("button");
     restoreButton.type = "button";
     restoreButton.className = "app-button recycle-restore";
-    restoreButton.textContent = "Restore";
+    restoreButton.textContent = t("recycle.restore");
     restoreButton.disabled = true;
 
     const restoreAllButton = doc.createElement("button");
     restoreAllButton.type = "button";
     restoreAllButton.className = "app-button recycle-restore-all";
-    restoreAllButton.textContent = "Restore All";
+    restoreAllButton.textContent = t("recycle.restoreAll");
     restoreAllButton.disabled = true;
 
     const emptyButton = doc.createElement("button");
     emptyButton.type = "button";
     emptyButton.className = "app-button recycle-empty";
-    emptyButton.textContent = "Empty Recycle Bin";
+    emptyButton.textContent = t("recycle.empty");
     emptyButton.disabled = true;
 
     const refreshButton = doc.createElement("button");
     refreshButton.type = "button";
     refreshButton.className = "app-button recycle-refresh";
-    refreshButton.textContent = "Refresh";
+    refreshButton.textContent = t("common.refresh");
 
     toolbar.append(restoreButton, restoreAllButton, emptyButton, refreshButton);
 
@@ -61,11 +64,11 @@ export const recycleApp: AppDefinition = {
     const confirmNo = doc.createElement("button");
     confirmNo.type = "button";
     confirmNo.className = "app-button recycle-empty-cancel";
-    confirmNo.textContent = "Cancel";
+    confirmNo.textContent = t("common.cancel");
     const confirmYes = doc.createElement("button");
     confirmYes.type = "button";
     confirmYes.className = "app-button recycle-empty-confirm";
-    confirmYes.textContent = "Empty";
+    confirmYes.textContent = t("recycle.emptyConfirm");
     confirmButtons.append(confirmNo, confirmYes);
     confirmPanel.append(confirmText, confirmButtons);
 
@@ -73,7 +76,12 @@ export const recycleApp: AppDefinition = {
     table.className = "recycle-table";
     const thead = doc.createElement("thead");
     const headerRow = doc.createElement("tr");
-    for (const label of ["Name", "Original location", "Deleted", "Type"]) {
+    for (const label of [
+      t("recycle.column.name"),
+      t("recycle.column.original"),
+      t("recycle.column.deleted"),
+      t("recycle.column.type"),
+    ]) {
       const cell = doc.createElement("th");
       cell.textContent = label;
       headerRow.append(cell);
@@ -84,12 +92,12 @@ export const recycleApp: AppDefinition = {
 
     const emptyMessage = doc.createElement("div");
     emptyMessage.className = "recycle-empty-message";
-    emptyMessage.textContent = "Recycle Bin is empty.";
+    emptyMessage.textContent = t("recycle.emptyMessage");
 
     const status = doc.createElement("div");
     status.className = "recycle-status";
     status.setAttribute("role", "status");
-    status.textContent = "Ready.";
+    status.textContent = t("common.ready");
 
     root.append(toolbar, confirmPanel, table, emptyMessage, status);
 
@@ -154,13 +162,14 @@ export const recycleApp: AppDefinition = {
 
         const typeCell = doc.createElement("td");
         typeCell.className = "recycle-type";
-        typeCell.textContent = item.type === "dir" ? "Folder" : "File";
+        typeCell.textContent =
+          item.type === "dir" ? t("recycle.folder") : t("recycle.file");
 
         row.append(nameCell, pathCell, dateCell, typeCell);
         row.addEventListener("click", () => {
           selectedId = item.id;
           updateSelection();
-          status.textContent = `Selected: ${item.name}`;
+          status.textContent = t("recycle.selected", { name: item.name });
         });
         row.addEventListener("dblclick", () => {
           selectedId = item.id;
@@ -178,17 +187,22 @@ export const recycleApp: AppDefinition = {
 
     const restoreSelected = async (): Promise<void> => {
       if (selectedId === null) {
-        status.textContent = "Select an item to restore.";
+        status.textContent = t("recycle.selectToRestore");
         return;
       }
       const result = await restoreFromRecycle(ctx.vfs, selectedId);
       if (!result.ok) {
-        status.textContent = `Restore failed: ${formatVfsError(result.error)}`;
+        status.textContent = t("recycle.restoreFailed", {
+          error: formatVfsError(result.error),
+        });
         return;
       }
       selectedId = null;
       await refresh();
-      status.textContent = `Restored ${result.value.name} to ${result.value.originalPath}.`;
+      status.textContent = t("recycle.restored", {
+        name: result.value.name,
+        path: result.value.originalPath,
+      });
     };
 
     const restoreAll = async (): Promise<void> => {
@@ -196,11 +210,17 @@ export const recycleApp: AppDefinition = {
       selectedId = null;
       await refresh();
       if (result.failed.length === 0) {
-        status.textContent = `Restored ${result.restored.length} item${
-          result.restored.length === 1 ? "" : "s"
-        }.`;
+        const count = result.restored.length;
+        status.textContent =
+          count === 1
+            ? t("recycle.restoredOne")
+            : t("recycle.restoredManyItems", { count });
       } else {
-        status.textContent = `Restored ${result.restored.length}; failed ${result.failed.length}: ${result.failed[0]?.message ?? ""}`;
+        status.textContent = t("recycle.restoredMany", {
+          restored: result.restored.length,
+          failed: result.failed.length,
+          error: result.failed[0]?.message ?? "",
+        });
       }
     };
 
@@ -212,37 +232,40 @@ export const recycleApp: AppDefinition = {
     });
     refreshButton.addEventListener("click", () => {
       void refresh().then(() => {
-        status.textContent = "Recycle Bin refreshed.";
+        status.textContent = t("recycle.refreshed");
       });
     });
     emptyButton.addEventListener("click", () => {
       if (items.length === 0) {
-        status.textContent = "Recycle Bin is already empty.";
+        status.textContent = t("recycle.alreadyEmpty");
         return;
       }
-      confirmText.textContent = `Permanently delete all ${items.length} item${
-        items.length === 1 ? "" : "s"
-      } in the Recycle Bin? This cannot be undone.`;
+      confirmText.textContent = t("recycle.confirmEmpty", {
+        count: items.length,
+        items: items.length === 1 ? t("recycle.item") : t("recycle.items"),
+      });
       confirmPanel.hidden = false;
       confirmYes.focus();
     });
     confirmNo.addEventListener("click", () => {
       hideConfirm();
-      status.textContent = "Empty Recycle Bin cancelled.";
+      status.textContent = t("recycle.cancelled");
     });
     confirmYes.addEventListener("click", () => {
       confirmYes.disabled = true;
       void (async () => {
         const result = await clearRecycleBin(ctx.vfs);
         if (!result.ok) {
-          status.textContent = `Empty Recycle Bin failed: ${formatVfsError(result.error)}`;
+          status.textContent = t("recycle.emptyFailed", {
+            error: formatVfsError(result.error),
+          });
           confirmYes.disabled = false;
           return;
         }
         selectedId = null;
         hideConfirm();
         await refresh();
-        status.textContent = "Recycle Bin emptied.";
+        status.textContent = t("recycle.emptied");
       })();
     });
 

@@ -1,5 +1,6 @@
 import type { AppDefinition } from "../kernel/apps";
 import { formatVfsError } from "../shell/format";
+import { t } from "../i18n";
 
 const EGA_COLORS = [
   "#000000",
@@ -31,13 +32,13 @@ const ZOOM_LEVELS = [100, 200, 400] as const;
 type PaintTool =
   "pencil" | "line" | "rectangle" | "ellipse" | "fill" | "eraser";
 
-const PAINT_TOOLS: Array<{ id: PaintTool; label: string }> = [
-  { id: "pencil", label: "Pencil" },
-  { id: "line", label: "Line" },
-  { id: "rectangle", label: "Rectangle" },
-  { id: "ellipse", label: "Ellipse" },
-  { id: "fill", label: "Fill" },
-  { id: "eraser", label: "Eraser" },
+const PAINT_TOOLS: Array<{ id: PaintTool; labelKey: string }> = [
+  { id: "pencil", labelKey: "paint.tool.pencil" },
+  { id: "line", labelKey: "paint.tool.line" },
+  { id: "rectangle", labelKey: "paint.tool.rectangle" },
+  { id: "ellipse", labelKey: "paint.tool.ellipse" },
+  { id: "fill", labelKey: "paint.tool.fill" },
+  { id: "eraser", labelKey: "paint.tool.eraser" },
 ];
 
 function filePathFromArgs(args: unknown): string | null {
@@ -87,7 +88,9 @@ function parseHexRgba(value: string): [number, number, number, number] {
 /** Paint: 320×200 canvas with the 16-color EGA palette and PNG VFS support. */
 export const paintApp: AppDefinition = {
   id: "paint",
-  title: "Paint",
+  get title() {
+    return t("app.paint.title");
+  },
   icon: "🎨",
   defaultSize: { w: 560, h: 400 },
   minSize: { w: 380, h: 300 },
@@ -105,39 +108,39 @@ export const paintApp: AppDefinition = {
 
     const pathLabel = document.createElement("span");
     pathLabel.className = "paint-label";
-    pathLabel.textContent = "File:";
+    pathLabel.textContent = t("paint.fileLabel");
 
     const pathInput = document.createElement("input");
     pathInput.className = "paint-path";
     pathInput.type = "text";
     pathInput.value = DEFAULT_PNG_PATH;
     pathInput.spellcheck = false;
-    pathInput.setAttribute("aria-label", "Image path");
+    pathInput.setAttribute("aria-label", t("paint.imagePathAria"));
 
     const saveButton = document.createElement("button");
     saveButton.type = "button";
     saveButton.className = "app-button paint-save";
-    saveButton.textContent = "Save";
+    saveButton.textContent = t("paint.save");
 
     const saveAsButton = document.createElement("button");
     saveAsButton.type = "button";
     saveAsButton.className = "app-button paint-save-as";
-    saveAsButton.textContent = "Save As";
+    saveAsButton.textContent = t("paint.saveAs");
 
     const openButton = document.createElement("button");
     openButton.type = "button";
     openButton.className = "app-button paint-open";
-    openButton.textContent = "Open";
+    openButton.textContent = t("paint.open");
 
     const downloadButton = document.createElement("button");
     downloadButton.type = "button";
     downloadButton.className = "app-button paint-download";
-    downloadButton.textContent = "Download";
+    downloadButton.textContent = t("paint.download");
 
     const clearButton = document.createElement("button");
     clearButton.type = "button";
     clearButton.className = "app-button paint-clear";
-    clearButton.textContent = "Clear";
+    clearButton.textContent = t("paint.clear");
 
     actions.append(
       pathLabel,
@@ -154,20 +157,20 @@ export const paintApp: AppDefinition = {
 
     const historyLabel = document.createElement("span");
     historyLabel.className = "paint-label";
-    historyLabel.textContent = "History:";
+    historyLabel.textContent = t("paint.history");
 
     const undoButton = document.createElement("button");
     undoButton.type = "button";
     undoButton.className = "app-button paint-undo";
-    undoButton.textContent = "Undo";
-    undoButton.title = "Undo (Ctrl+Z)";
+    undoButton.textContent = t("paint.undo");
+    undoButton.title = t("paint.undoTitle");
     undoButton.disabled = true;
 
     const redoButton = document.createElement("button");
     redoButton.type = "button";
     redoButton.className = "app-button paint-redo";
-    redoButton.textContent = "Redo";
-    redoButton.title = "Redo (Ctrl+Y)";
+    redoButton.textContent = t("paint.redo");
+    redoButton.title = t("paint.redoTitle");
     redoButton.disabled = true;
 
     historyRow.append(historyLabel, undoButton, redoButton);
@@ -177,7 +180,7 @@ export const paintApp: AppDefinition = {
 
     const toolsLabel = document.createElement("span");
     toolsLabel.className = "paint-label";
-    toolsLabel.textContent = "Tools:";
+    toolsLabel.textContent = t("paint.tools");
     toolsRow.append(toolsLabel);
 
     const toolButtons = new Map<PaintTool, HTMLButtonElement>();
@@ -186,12 +189,13 @@ export const paintApp: AppDefinition = {
       button.type = "button";
       button.className = "app-button paint-tool";
       button.dataset["tool"] = tool.id;
-      button.textContent = tool.label;
+      const toolLabel = t(tool.labelKey);
+      button.textContent = toolLabel;
       button.setAttribute(
         "aria-pressed",
         tool.id === "pencil" ? "true" : "false",
       );
-      button.title = tool.label;
+      button.title = toolLabel;
       toolsRow.append(button);
       toolButtons.set(tool.id, button);
     }
@@ -201,24 +205,24 @@ export const paintApp: AppDefinition = {
 
     const label = document.createElement("span");
     label.className = "paint-label";
-    label.textContent = "Colors:";
+    label.textContent = t("paint.colors");
 
     const palette = document.createElement("div");
     palette.className = "paint-palette";
 
     const customLabel = document.createElement("span");
     customLabel.className = "paint-label";
-    customLabel.textContent = "Custom:";
+    customLabel.textContent = t("paint.custom");
 
     const colorPicker = document.createElement("input");
     colorPicker.className = "paint-color-picker";
     colorPicker.type = "color";
     colorPicker.value = "#000000";
-    colorPicker.setAttribute("aria-label", "Custom color");
+    colorPicker.setAttribute("aria-label", t("paint.customColorAria"));
 
     const currentLabel = document.createElement("span");
     currentLabel.className = "paint-label";
-    currentLabel.textContent = "Current:";
+    currentLabel.textContent = t("paint.current");
 
     const currentSwatch = document.createElement("span");
     currentSwatch.className = "paint-current-color";
@@ -245,11 +249,11 @@ export const paintApp: AppDefinition = {
 
     const zoomLabel = document.createElement("span");
     zoomLabel.className = "paint-label";
-    zoomLabel.textContent = "Zoom:";
+    zoomLabel.textContent = t("paint.zoom");
 
     const zoomSelect = document.createElement("select");
     zoomSelect.className = "paint-zoom";
-    zoomSelect.setAttribute("aria-label", "Zoom level");
+    zoomSelect.setAttribute("aria-label", t("paint.zoomAria"));
     for (const level of ZOOM_LEVELS) {
       const option = document.createElement("option");
       option.value = String(level);
@@ -261,9 +265,9 @@ export const paintApp: AppDefinition = {
     const gridButton = document.createElement("button");
     gridButton.type = "button";
     gridButton.className = "app-button paint-grid-toggle";
-    gridButton.textContent = "Grid";
+    gridButton.textContent = t("paint.grid");
     gridButton.setAttribute("aria-pressed", "false");
-    gridButton.title = "Toggle pixel grid overlay";
+    gridButton.title = t("paint.gridTitle");
 
     viewRow.append(zoomLabel, zoomSelect, gridButton);
 
@@ -280,7 +284,7 @@ export const paintApp: AppDefinition = {
     canvas.width = CANVAS_WIDTH;
     canvas.height = CANVAS_HEIGHT;
     canvas.tabIndex = 0;
-    canvas.setAttribute("aria-label", "Paint canvas");
+    canvas.setAttribute("aria-label", t("paint.canvasAria"));
 
     const gridCanvas = document.createElement("canvas");
     gridCanvas.className = "paint-grid";
@@ -294,7 +298,7 @@ export const paintApp: AppDefinition = {
 
     const status = document.createElement("div");
     status.className = "paint-status";
-    status.textContent = "Ready";
+    status.textContent = t("paint.ready");
 
     const dialogOverlay = document.createElement("div");
     dialogOverlay.className = "paint-dialog-overlay";
@@ -315,7 +319,7 @@ export const paintApp: AppDefinition = {
     dialogInput.className = "paint-dialog-input";
     dialogInput.type = "text";
     dialogInput.spellcheck = false;
-    dialogInput.setAttribute("aria-label", "Save as path");
+    dialogInput.setAttribute("aria-label", t("paint.saveAsPathAria"));
 
     const dialogError = document.createElement("div");
     dialogError.className = "paint-dialog-error";
@@ -326,12 +330,12 @@ export const paintApp: AppDefinition = {
     const dialogOk = document.createElement("button");
     dialogOk.type = "button";
     dialogOk.className = "app-button paint-dialog-ok";
-    dialogOk.textContent = "Save";
+    dialogOk.textContent = t("paint.save");
 
     const dialogCancel = document.createElement("button");
     dialogCancel.type = "button";
     dialogCancel.className = "app-button paint-dialog-cancel";
-    dialogCancel.textContent = "Cancel";
+    dialogCancel.textContent = t("common.cancel");
 
     dialogActions.append(dialogOk, dialogCancel);
     dialogBox.append(
@@ -649,7 +653,7 @@ export const paintApp: AppDefinition = {
         return;
       }
       restoreHistory(historyIndex - 1);
-      setStatus("Undo");
+      setStatus(t("paint.status.undo"));
     };
 
     const redo = (): void => {
@@ -657,7 +661,7 @@ export const paintApp: AppDefinition = {
         return;
       }
       restoreHistory(historyIndex + 1);
-      setStatus("Redo");
+      setStatus(t("paint.status.redo"));
     };
 
     const activeStrokeColor = (): string =>
@@ -697,7 +701,7 @@ export const paintApp: AppDefinition = {
         const filled = floodFill(context, pixelX, pixelY, currentColor);
         if (filled) {
           pushHistory();
-          setStatus("Filled");
+          setStatus(t("paint.status.filled"));
         }
         return;
       }
@@ -816,10 +820,10 @@ export const paintApp: AppDefinition = {
       swatch.dataset["color"] = color;
       swatch.style.backgroundColor = color;
       swatch.title = color;
-      swatch.setAttribute("aria-label", `Color ${color}`);
+      swatch.setAttribute("aria-label", t("paint.colorAria", { color }));
       swatch.addEventListener("click", () => {
         setCurrentColor(color);
-        setStatus(`Color ${color}`);
+        setStatus(t("paint.status.color", { color }));
       });
       palette.append(swatch);
     }
@@ -839,7 +843,7 @@ export const paintApp: AppDefinition = {
         button.classList.toggle("paint-tool-active", active);
         button.setAttribute("aria-pressed", active ? "true" : "false");
       }
-      setStatus(`Tool: ${tool}`);
+      setStatus(t("paint.status.tool", { tool: t(`paint.tool.${tool}`) }));
     };
     for (const [id, button] of toolButtons) {
       button.addEventListener("click", () => {
@@ -847,7 +851,7 @@ export const paintApp: AppDefinition = {
       });
     }
     selectTool("pencil");
-    setStatus("Ready");
+    setStatus(t("paint.ready"));
 
     const drawGrid = (): void => {
       const context = gridCanvas.getContext("2d");
@@ -888,7 +892,7 @@ export const paintApp: AppDefinition = {
         ? parsed
         : 100;
       applyZoom();
-      setStatus(`Zoom ${zoomPercent}%`);
+      setStatus(t("paint.status.zoom", { percent: zoomPercent }));
     });
 
     const setGridVisible = (visible: boolean): void => {
@@ -899,7 +903,7 @@ export const paintApp: AppDefinition = {
     };
     gridButton.addEventListener("click", () => {
       setGridVisible(!showGrid);
-      setStatus(showGrid ? "Grid on" : "Grid off");
+      setStatus(showGrid ? t("paint.gridOn") : t("paint.gridOff"));
     });
 
     applyZoom();
@@ -917,7 +921,7 @@ export const paintApp: AppDefinition = {
     const writePng = async (writePath: string): Promise<boolean> => {
       const dataUrl = encodePng();
       if (!dataUrl) {
-        setStatus("Could not encode the canvas as PNG");
+        setStatus(t("paint.encodeFailed"));
         return false;
       }
       const writeResult = await ctx.vfs.writeFile(writePath, dataUrl);
@@ -925,7 +929,7 @@ export const paintApp: AppDefinition = {
         setStatus(formatVfsError(writeResult.error));
         return false;
       }
-      setStatus(`Saved ${writePath}`);
+      setStatus(t("paint.saved", { path: writePath }));
       return true;
     };
 
@@ -947,7 +951,7 @@ export const paintApp: AppDefinition = {
       new Promise((resolve, reject) => {
         const context = getContext();
         if (!context) {
-          reject(new Error("Canvas is not available"));
+          reject(new Error(t("paint.canvasUnavailable")));
           return;
         }
         const image = new Image();
@@ -960,12 +964,12 @@ export const paintApp: AppDefinition = {
             reject(
               error instanceof Error
                 ? error
-                : new Error("Could not draw the PNG image"),
+                : new Error(t("paint.couldNotDraw")),
             );
           }
         };
         image.onerror = () => {
-          reject(new Error("Could not decode the PNG image"));
+          reject(new Error(t("paint.couldNotDecode")));
         };
         image.src = dataUrl;
       });
@@ -986,17 +990,19 @@ export const paintApp: AppDefinition = {
       }
       if (!isPngDataUrl(contentResult.value)) {
         setStatus(
-          `Invalid image: ${pathResult.value.toUpperCase()} is not a PNG data URL`,
+          t("paint.invalidImage", {
+            path: pathResult.value.toUpperCase(),
+          }),
         );
         return;
       }
       try {
         await loadPng(contentResult.value);
         pushHistory();
-        setStatus(`Opened ${pathResult.value.toUpperCase()}`);
+        setStatus(t("paint.opened", { path: pathResult.value.toUpperCase() }));
       } catch (error) {
         setStatus(
-          error instanceof Error ? error.message : "Could not open the image",
+          error instanceof Error ? error.message : t("paint.couldNotOpen"),
         );
       }
     };
@@ -1004,7 +1010,7 @@ export const paintApp: AppDefinition = {
     const downloadFile = (): void => {
       const dataUrl = encodePng();
       if (!dataUrl) {
-        setStatus("Could not encode the canvas as PNG");
+        setStatus(t("paint.encodeFailed"));
         return;
       }
       const pathResult = ctx.vfs.normalize(pathInput.value, "c:\\");
@@ -1018,7 +1024,7 @@ export const paintApp: AppDefinition = {
       document.body.append(anchor);
       anchor.click();
       anchor.remove();
-      setStatus(`Downloaded ${fileName}`);
+      setStatus(t("paint.downloaded", { fileName }));
     };
 
     clearButton.addEventListener("click", () => {
@@ -1029,7 +1035,7 @@ export const paintApp: AppDefinition = {
       context.fillStyle = "#ffffff";
       context.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
       pushHistory();
-      setStatus("Cleared");
+      setStatus(t("paint.cleared"));
     });
 
     const closeDialog = (): void => {
@@ -1042,14 +1048,13 @@ export const paintApp: AppDefinition = {
     const openSaveAsDialog = (): void => {
       dialogMode = "save-as";
       pendingSavePath = "";
-      dialogTitle.textContent = "Save As";
-      dialogMessage.textContent =
-        "Enter the PNG path. The current image stays in the canvas.";
+      dialogTitle.textContent = t("paint.saveAsTitle");
+      dialogMessage.textContent = t("paint.saveAsMessage");
       dialogInput.hidden = false;
       dialogInput.value = pathInput.value;
-      dialogInput.setAttribute("aria-label", "Save as path");
+      dialogInput.setAttribute("aria-label", t("paint.saveAsPathAria"));
       dialogError.textContent = "";
-      dialogOk.textContent = "Save";
+      dialogOk.textContent = t("paint.save");
       dialogOverlay.hidden = false;
       dialogInput.focus();
       dialogInput.select();
@@ -1058,11 +1063,13 @@ export const paintApp: AppDefinition = {
     const openOverwriteDialog = (writePath: string): void => {
       dialogMode = "overwrite";
       pendingSavePath = writePath;
-      dialogTitle.textContent = "Overwrite file?";
-      dialogMessage.textContent = `${writePath} already exists. Overwrite it?`;
+      dialogTitle.textContent = t("paint.overwriteTitle");
+      dialogMessage.textContent = t("paint.overwriteMessage", {
+        path: writePath,
+      });
       dialogInput.hidden = true;
       dialogError.textContent = "";
-      dialogOk.textContent = "Overwrite";
+      dialogOk.textContent = t("paint.overwrite");
       dialogOverlay.hidden = false;
       dialogOk.focus();
     };

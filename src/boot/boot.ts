@@ -1,4 +1,5 @@
 import { AppRegistryImpl, type AppRegistry } from "../kernel/apps";
+import { t } from "../i18n";
 import { Shell } from "../shell/shell";
 import { DomTerminalIO } from "../shell/terminalio";
 import { IndexedDbVfs, MemoryVfs, type Vfs } from "../vfs";
@@ -592,7 +593,7 @@ class BootSession {
 
     const retryLine = this.doc.createElement("span");
     retryLine.className = "boot-halted-line boot-retry-link";
-    retryLine.textContent = "Press F5 to retry.";
+    retryLine.textContent = t("boot.pressF5");
     retryLine.addEventListener("click", () => {
       this.reload();
     });
@@ -601,7 +602,7 @@ class BootSession {
     const retryButton = this.doc.createElement("button");
     retryButton.type = "button";
     retryButton.className = "boot-retry";
-    retryButton.textContent = "Retry";
+    retryButton.textContent = t("boot.retry");
     retryButton.addEventListener("click", () => {
       this.reload();
     });

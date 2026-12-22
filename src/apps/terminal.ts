@@ -1,11 +1,14 @@
 import type { AppDefinition } from "../kernel/apps";
+import { t } from "../i18n";
 import { Shell } from "../shell/shell";
 import { WindowTerminalIO } from "../shell/terminalio";
 
 /** Terminal: the DOS shell hosted inside a GUI window. */
 export const terminalApp: AppDefinition = {
   id: "terminal",
-  title: "Terminal",
+  get title() {
+    return t("app.terminal.title");
+  },
   icon: "⌨️",
   defaultSize: { w: 600, h: 380 },
   minSize: { w: 360, h: 220 },
@@ -31,8 +34,8 @@ export const terminalApp: AppDefinition = {
     shell = createdShell;
     io.refreshPrompt();
     createdShell.start({ mode: "windowed" });
-    io.writeLine("DeskWeb 0.8.0 «Beige» — Terminal");
-    io.writeLine("Type 'help' for commands.");
+    io.writeLine(t("terminal.banner"));
+    io.writeLine(t("terminal.hint"));
     io.focus();
 
     return {

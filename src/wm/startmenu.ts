@@ -1,3 +1,5 @@
+import { t } from "../i18n";
+
 export interface StartMenuOptions {
   onOpenApp(appId: string): void;
   onToggleMode(): void;
@@ -8,15 +10,15 @@ export interface StartMenuOptions {
 }
 
 const START_APPS = [
-  { appId: "notepad", label: "Notepad" },
-  { appId: "calc", label: "Calculator" },
-  { appId: "fm", label: "File Manager" },
-  { appId: "paint", label: "Paint" },
-  { appId: "terminal", label: "Terminal" },
-  { appId: "settings", label: "Settings" },
-  { appId: "taskmgr", label: "Task Manager" },
-  { appId: "clock", label: "Clock" },
-  { appId: "recycle", label: "Recycle Bin" },
+  { appId: "notepad", labelKey: "app.notepad.title" },
+  { appId: "calc", labelKey: "app.calc.title" },
+  { appId: "fm", labelKey: "app.fm.title" },
+  { appId: "paint", labelKey: "app.paint.title" },
+  { appId: "terminal", labelKey: "app.terminal.title" },
+  { appId: "settings", labelKey: "app.settings.title" },
+  { appId: "taskmgr", labelKey: "app.taskmgr.title" },
+  { appId: "clock", labelKey: "app.clock.title" },
+  { appId: "recycle", labelKey: "app.recycle.title" },
 ];
 
 /** Start menu with app launches, window mode toggle and Shutdown. */
@@ -34,10 +36,10 @@ export class StartMenu {
     this.element.id = "start-menu";
     this.element.hidden = true;
     this.element.setAttribute("role", "menu");
-    this.element.setAttribute("aria-label", "Start menu");
+    this.element.setAttribute("aria-label", t("start.aria"));
 
     for (const item of START_APPS) {
-      const button = this.createItem(item.label);
+      const button = this.createItem(t(item.labelKey));
       button.dataset["appId"] = item.appId;
       button.addEventListener("click", () => {
         this.options.onOpenApp(item.appId);
@@ -48,7 +50,9 @@ export class StartMenu {
 
     this.element.append(this.createSeparator());
 
-    this.modeButton = this.createItem("Window mode: Floating");
+    this.modeButton = this.createItem(
+      t("start.mode", { mode: this.options.getModeLabel() }),
+    );
     this.modeButton.dataset["action"] = "mode";
     this.modeButton.addEventListener("click", () => {
       this.options.onToggleMode();
@@ -57,7 +61,7 @@ export class StartMenu {
     });
     this.element.append(this.modeButton);
 
-    const aboutButton = this.createItem("About");
+    const aboutButton = this.createItem(t("start.about"));
     aboutButton.dataset["appId"] = "about";
     aboutButton.addEventListener("click", () => {
       this.options.onOpenApp("about");
@@ -67,7 +71,7 @@ export class StartMenu {
 
     this.element.append(this.createSeparator());
 
-    const shutdownButton = this.createItem("Shutdown");
+    const shutdownButton = this.createItem(t("start.shutdown"));
     shutdownButton.dataset["action"] = "shutdown";
     shutdownButton.addEventListener("click", () => {
       this.options.onShutdown();
@@ -77,10 +81,8 @@ export class StartMenu {
 
     const hint = doc.createElement("div");
     hint.className = "start-menu-hint";
-    hint.textContent = "F1 Start · Alt+Q Switch · Alt+W Close";
-    hint.title =
-      "Alt+Tab / Shift+Alt+Tab switch windows; Alt+F4 closes; Meta opens Start. " +
-      "Browser-safe: Alt+Q / Shift+Alt+Q, Alt+W, F1. Escape closes menus.";
+    hint.textContent = t("start.hint");
+    hint.title = t("start.hint.title");
     this.element.append(hint);
 
     this.updateModeLabel();
@@ -127,7 +129,9 @@ export class StartMenu {
   }
 
   updateModeLabel(): void {
-    this.modeButton.textContent = `Window mode: ${this.options.getModeLabel()}`;
+    this.modeButton.textContent = t("start.mode", {
+      mode: this.options.getModeLabel(),
+    });
   }
 
   dispose(): void {

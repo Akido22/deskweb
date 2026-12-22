@@ -2548,6 +2548,92 @@ try {
   });
   pass("shell command: win switches to GUI after the VFS reset");
 
+  // --- RU/EN localization ------------------------------------------------
+  await openViaStart("settings");
+  await page.locator(".settings-language-select").selectOption("ru");
+  await page.waitForSelector("#boot-screen", { timeout: 10_000 });
+  await skipBootToShell();
+  await page.keyboard.type("win");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => {
+    const wm = document.querySelector("#wm");
+    const host = document.querySelector("#shell-host");
+    return (
+      wm instanceof HTMLElement &&
+      !wm.hidden &&
+      host instanceof HTMLElement &&
+      host.hidden
+    );
+  });
+  const russianStored = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("deskweb.settings.v1") ?? "{}"),
+  );
+  check(
+    russianStored.language === "ru",
+    "Russian language choice is stored in localStorage and survives a reload",
+  );
+  await page.locator(".taskbar-start").click();
+  check(
+    (await page
+      .locator('.start-menu-item[data-app-id="notepad"]')
+      .textContent()) === "Блокнот",
+    "Start menu application labels are translated into Russian",
+  );
+  check(
+    (await page
+      .locator('.start-menu-item[data-action="shutdown"]')
+      .textContent()) === "Завершение работы",
+    "Start menu actions are translated into Russian",
+  );
+  await page.locator('.start-menu-item[data-app-id="settings"]').click();
+  await page.locator(".app-settings").waitFor({ state: "visible" });
+  check(
+    (await page.locator(".settings-title").textContent()) === "Настройки",
+    "Settings title is translated into Russian",
+  );
+  check(
+    (await page.locator(".settings-heading").first().textContent()) ===
+      "Оформление",
+    "Settings section headings are translated into Russian",
+  );
+  await openViaStart("notepad");
+  check(
+    (await windowByTitle("Блокнот").count()) === 1,
+    "Application window titles are translated into Russian",
+  );
+
+  // Return to English so the remaining scenarios run with the stock strings.
+  await page.locator(".settings-language-select").selectOption("en");
+  await page.waitForSelector("#boot-screen", { timeout: 10_000 });
+  await skipBootToShell();
+  await page.keyboard.type("win");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => {
+    const wm = document.querySelector("#wm");
+    const host = document.querySelector("#shell-host");
+    return (
+      wm instanceof HTMLElement &&
+      !wm.hidden &&
+      host instanceof HTMLElement &&
+      host.hidden
+    );
+  });
+  const englishStored = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("deskweb.settings.v1") ?? "{}"),
+  );
+  check(
+    englishStored.language === "en",
+    "Switching back to English is stored and survives a reload",
+  );
+  await page.locator(".taskbar-start").click();
+  check(
+    (await page
+      .locator('.start-menu-item[data-app-id="notepad"]')
+      .textContent()) === "Notepad",
+    "Start menu labels return to English after the language switch",
+  );
+  await page.keyboard.press("Escape");
+
   await page.locator(".taskbar-start").click();
   await page.locator('.start-menu-item[data-action="shutdown"]').click();
   await page.waitForFunction(() => {

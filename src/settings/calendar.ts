@@ -1,4 +1,5 @@
 /** Deterministic month-grid helpers used by the Clock / Calendar app. */
+import { t } from "../i18n";
 
 export const WEEKDAY_LABELS = [
   "Su",
@@ -8,21 +9,6 @@ export const WEEKDAY_LABELS = [
   "Th",
   "Fr",
   "Sa",
-] as const;
-
-const MONTH_NAMES = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
 ] as const;
 
 export interface CalendarDay {
@@ -72,7 +58,10 @@ export function buildCalendarMonth(
   return {
     year,
     month,
-    label: `${MONTH_NAMES[month]} ${year}`,
+    label: t("calendar.monthLabel", {
+      month: t(`calendar.month.${month}`),
+      year,
+    }),
     days,
   };
 }

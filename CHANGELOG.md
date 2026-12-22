@@ -61,6 +61,14 @@ All notable changes to DeskWeb are documented in this file.
   scripts, Prettier, `lint` / `format` / `format:check` / `check` scripts, and
   a GitHub Actions CI workflow running install, lint, format check, typecheck,
   tests and build without a browser.
+- Interface localization: English (default) and Russian (`ru`) through a small
+  key-based i18n module with `{name}` interpolation and English/key fallbacks.
+  Settings → System has a Language selector; the choice is stored in the
+  settings (`localStorage`), reloads the page automatically to rebuild every
+  window, and survives the reload. Start menu, taskbar, window controls and
+  menus, desktop labels, Settings, About, and the Notepad, File Manager, Paint,
+  Terminal, Calculator, Clock, Task Manager and Recycle Bin interfaces are
+  translated. BIOS/POST, DOS shell output and file names stay English.
 - Verification tooling: `verify:offline` and `verify:acceptance` browser
   scripts using Playwright Core.
 - Applications can receive launch arguments; `File Manager` opens text files
@@ -118,8 +126,10 @@ All notable changes to DeskWeb are documented in this file.
 ### Verification
 
 - `pnpm lint` and `pnpm format:check`: successful.
-- `pnpm test`: 249 tests across 10 files.
+- `pnpm test`: 259 tests across 11 files (including i18n coverage).
 - `pnpm typecheck` and `pnpm build`: successful.
 - `pnpm verify:offline`: service-worker offline reload and the PWA update
   banner flow (Later, reload, Reload) passed.
-- `pnpm verify:acceptance`: 276 browser checks passed with no console errors.
+- `pnpm verify:acceptance`: 284 browser checks passed with no console errors,
+  including switching to Russian, verifying translated Settings/Start
+  menu/window titles, reload persistence, and switching back to English.

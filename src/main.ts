@@ -17,6 +17,7 @@ import {
 } from "./kernel/bus";
 import { initPersistence } from "./persistence/desktop";
 import { installPrompt } from "./pwa/install";
+import { t } from "./i18n";
 import { PwaOfflineBanner, PwaUpdateBanner } from "./pwa/notices";
 import {
   RELOAD_REQUEST_EVENT,
@@ -112,7 +113,7 @@ if (root) {
           shellHost.hidden = false;
           shellHost.querySelector<HTMLInputElement>(".terminal-input")?.focus();
         }
-        context.shell.context.io.writeLine("Type 'exit' to power off DeskWeb.");
+        context.shell.context.io.writeLine(t("main.shellHint"));
       };
 
       const showWindowManager = (): void => {
@@ -141,13 +142,12 @@ if (root) {
 
         const screen = document.createElement("pre");
         screen.className = "halt-screen-text";
-        screen.textContent =
-          "DeskWeb 0.8.0 «Beige»\n\nSystem halted.\nIt is now safe to close this tab.";
+        screen.textContent = t("main.powerOffText");
 
         const powerOnButton = document.createElement("button");
         powerOnButton.type = "button";
         powerOnButton.className = "halt-screen-button";
-        powerOnButton.textContent = "Power on";
+        powerOnButton.textContent = t("main.powerOn");
         powerOnButton.addEventListener("click", () => {
           window.location.reload();
         });

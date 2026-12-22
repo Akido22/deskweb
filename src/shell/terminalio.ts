@@ -2,6 +2,7 @@
  * TerminalIO abstraction and DOM-backed implementations (SHELL_SPEC §8).
  * Shell code never touches the DOM; only these classes do.
  */
+import { t } from "../i18n";
 
 export interface KeyEvent {
   key: "Tab" | "ArrowUp" | "ArrowDown" | "Enter" | string;
@@ -71,7 +72,7 @@ export class DomTerminalIO implements TerminalIO {
     this.inputEl.type = "text";
     this.inputEl.autocomplete = "off";
     this.inputEl.spellcheck = false;
-    this.inputEl.setAttribute("aria-label", "Shell input");
+    this.inputEl.setAttribute("aria-label", t("shell.inputAria"));
 
     inputLine.append(this.promptEl, this.inputEl);
     this.wrapper.append(this.outputEl, inputLine);

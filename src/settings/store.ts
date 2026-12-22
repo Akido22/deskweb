@@ -8,6 +8,7 @@
 
 export type ThemeName = "beige" | "classic";
 export type StartMode = "dos" | "gui";
+export type Language = "en" | "ru";
 
 export interface DeskwebSettings {
   theme: ThemeName;
@@ -17,6 +18,8 @@ export interface DeskwebSettings {
   accent: string;
   startMode: StartMode;
   clock24: boolean;
+  /** Interface language. English is the default so stock behaviour is stable. */
+  language: Language;
 }
 
 export const SETTINGS_STORAGE_KEY = "deskweb.settings.v1";
@@ -34,6 +37,7 @@ export const DEFAULT_SETTINGS: DeskwebSettings = {
   accent: "#000080",
   startMode: "dos",
   clock24: true,
+  language: "en",
 };
 
 export interface ThemeDefinition {
@@ -158,6 +162,10 @@ export function normalizeSettings(value: unknown): DeskwebSettings {
     typeof value["clock24"] === "boolean"
       ? value["clock24"]
       : DEFAULT_SETTINGS.clock24;
+  const language: Language =
+    value["language"] === "ru" || value["language"] === "en"
+      ? value["language"]
+      : DEFAULT_SETTINGS.language;
 
   return {
     theme,
@@ -165,6 +173,7 @@ export function normalizeSettings(value: unknown): DeskwebSettings {
     accent: normalizeHexColor(value["accent"], DEFAULT_SETTINGS.accent),
     startMode,
     clock24,
+    language,
   };
 }
 
@@ -251,6 +260,7 @@ export function applySettings(
     normalized.wallpaper === "auto" ? theme.desktop : normalized.wallpaper,
   );
   root.dataset["theme"] = normalized.theme;
+  root.lang = normalized.language;
 }
 
 /** Load and apply settings; called once during application start-up. */

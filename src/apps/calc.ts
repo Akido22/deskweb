@@ -1,4 +1,5 @@
 import type { AppDefinition } from "../kernel/apps";
+import { t } from "../i18n";
 
 const KEYS = [
   ["7", "8", "9", "/"],
@@ -34,7 +35,9 @@ function calculate(
 /** Calculator: four arithmetic operations, digits 0–9 and C. */
 export const calcApp: AppDefinition = {
   id: "calc",
-  title: "Calculator",
+  get title() {
+    return t("app.calc.title");
+  },
   icon: "🧮",
   defaultSize: { w: 300, h: 340 },
   minSize: { w: 240, h: 280 },
@@ -71,7 +74,7 @@ export const calcApp: AppDefinition = {
     };
 
     const fail = (): void => {
-      current = "Error";
+      current = t("calc.error");
       stored = null;
       operator = null;
       waitingForOperand = false;

@@ -1,3 +1,5 @@
+import { t } from "../i18n";
+
 export const OFFLINE_BANNER_TTL_MS = 6000;
 
 export interface UpdateBannerOptions {
@@ -40,17 +42,16 @@ export class PwaUpdateBanner {
     this.element = createBanner(doc, "pwa-update-banner");
     const text = doc.createElement("span");
     text.className = "pwa-banner-text";
-    text.textContent =
-      "A new version of DeskWeb is available. Reload to update.";
+    text.textContent = t("pwa.updateAvailable");
 
-    this.reloadButton = createAction(doc, "pwa-update-reload", "Reload");
+    this.reloadButton = createAction(doc, "pwa-update-reload", t("pwa.reload"));
     this.reloadButton.addEventListener("click", () => {
       this.reloadButton.disabled = true;
-      this.reloadButton.textContent = "Reloading...";
+      this.reloadButton.textContent = t("pwa.reloading");
       this.options.onReload();
     });
 
-    this.laterButton = createAction(doc, "pwa-update-later", "Later");
+    this.laterButton = createAction(doc, "pwa-update-later", t("pwa.later"));
     this.laterButton.addEventListener("click", () => {
       this.hide();
       this.options.onLater?.();
@@ -81,9 +82,9 @@ export class PwaOfflineBanner {
     this.element = createBanner(doc, "pwa-offline-banner");
     const text = doc.createElement("span");
     text.className = "pwa-banner-text";
-    text.textContent = "DeskWeb is ready to work offline.";
-    const dismiss = createAction(doc, "pwa-offline-dismiss", "Dismiss");
-    dismiss.setAttribute("aria-label", "Dismiss offline notification");
+    text.textContent = t("pwa.offlineReady");
+    const dismiss = createAction(doc, "pwa-offline-dismiss", t("pwa.dismiss"));
+    dismiss.setAttribute("aria-label", t("pwa.dismissOffline"));
     dismiss.addEventListener("click", () => {
       this.hide();
     });

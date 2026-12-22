@@ -1,49 +1,28 @@
 import type { AppDefinition } from "../kernel/apps";
+import { t } from "../i18n";
 import { SETTINGS_CHANGED_EVENT, loadSettings } from "../settings/store";
-import {
-  WEEKDAY_LABELS,
-  buildCalendarMonth,
-  shiftMonth,
-} from "../settings/calendar";
+import { buildCalendarMonth, shiftMonth } from "../settings/calendar";
 import { formatClockTime } from "../settings/time";
-
-const DAY_NAMES = [
-  "Sunday",
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
-] as const;
-
-const MONTH_NAMES = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-] as const;
 
 function dateKey(date: Date): string {
   return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
 }
 
 function formatDateLabel(date: Date): string {
-  return `${DAY_NAMES[date.getDay()]}, ${MONTH_NAMES[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
+  return t("time.date", {
+    day: t(`calendar.day.${date.getDay()}`),
+    month: t(`calendar.month.${date.getMonth()}`),
+    date: date.getDate(),
+    year: date.getFullYear(),
+  });
 }
 
 /** Clock / Calendar: live clock, current date and a navigable month grid. */
 export const clockApp: AppDefinition = {
   id: "clock",
-  title: "Clock",
+  get title() {
+    return t("app.clock.title");
+  },
   icon: "🕒",
   defaultSize: { w: 360, h: 430 },
   minSize: { w: 300, h: 360 },
@@ -84,8 +63,8 @@ export const clockApp: AppDefinition = {
     prevButton.type = "button";
     prevButton.className = "app-button clock-prev";
     prevButton.textContent = "<";
-    prevButton.title = "Previous month";
-    prevButton.setAttribute("aria-label", "Previous month");
+    prevButton.title = t("clock.previousMonth");
+    prevButton.setAttribute("aria-label", t("clock.previousMonth"));
 
     const monthLabel = doc.createElement("div");
     monthLabel.className = "clock-month";
@@ -95,22 +74,22 @@ export const clockApp: AppDefinition = {
     nextButton.type = "button";
     nextButton.className = "app-button clock-next";
     nextButton.textContent = ">";
-    nextButton.title = "Next month";
-    nextButton.setAttribute("aria-label", "Next month");
+    nextButton.title = t("clock.nextMonth");
+    nextButton.setAttribute("aria-label", t("clock.nextMonth"));
 
     const todayButton = doc.createElement("button");
     todayButton.type = "button";
     todayButton.className = "app-button clock-today";
-    todayButton.textContent = "Today";
+    todayButton.textContent = t("clock.today");
 
     header.append(prevButton, monthLabel, nextButton, todayButton);
 
     const weekdays = doc.createElement("div");
     weekdays.className = "clock-weekdays";
-    for (const label of WEEKDAY_LABELS) {
+    for (let index = 0; index < 7; index += 1) {
       const cell = doc.createElement("div");
       cell.className = "clock-weekday";
-      cell.textContent = label;
+      cell.textContent = t(`calendar.weekday.${index}`);
       weekdays.append(cell);
     }
 

@@ -1,9 +1,12 @@
 import type { AppDefinition } from "../kernel/apps";
+import { t } from "../i18n";
 
 /** About: short project information. */
 export const aboutApp: AppDefinition = {
   id: "about",
-  title: "About",
+  get title() {
+    return t("app.about.title");
+  },
   icon: "ℹ️",
   defaultSize: { w: 380, h: 250 },
   minSize: { w: 300, h: 200 },
@@ -19,13 +22,11 @@ export const aboutApp: AppDefinition = {
 
     const description = document.createElement("p");
     description.className = "about-text";
-    description.textContent =
-      "A retro browser OS with a DOS shell and a Windows 1/2/3-style window manager.";
+    description.textContent = t("about.description");
 
     const stack = document.createElement("p");
     stack.className = "about-text";
-    stack.textContent =
-      "Built with TypeScript, Vite, IndexedDB and Canvas. No UI frameworks.";
+    stack.textContent = t("about.stack");
 
     const readme = document.createElement("p");
     readme.className = "about-text";

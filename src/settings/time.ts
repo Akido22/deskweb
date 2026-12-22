@@ -1,4 +1,5 @@
 /** Small deterministic date/time formatters for the taskbar and Settings. */
+import { t } from "../i18n";
 
 function pad2(value: number): string {
   return String(value).padStart(2, "0");
@@ -28,31 +29,6 @@ export function formatClockTime(
   return `${pad2(hours)}:${pad2(now.getMinutes())}${seconds}${suffix}`;
 }
 
-const DAY_NAMES = [
-  "Sunday",
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
-] as const;
-
-const MONTH_NAMES = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-] as const;
-
 /** "Monday, December 22, 2026 · 16:10:36" (or 12-hour with AM/PM). */
 export function formatSettingsDateTime(now: Date, clock24: boolean): string {
   const hours24 = now.getHours();
@@ -61,5 +37,11 @@ export function formatSettingsDateTime(now: Date, clock24: boolean): string {
     : `${pad2(hours24 % 12 === 0 ? 12 : hours24 % 12)}:${pad2(
         now.getMinutes(),
       )}:${pad2(now.getSeconds())} ${hours24 < 12 ? "AM" : "PM"}`;
-  return `${DAY_NAMES[now.getDay()]}, ${MONTH_NAMES[now.getMonth()]} ${now.getDate()}, ${now.getFullYear()} · ${time}`;
+  return t("time.dateTime", {
+    day: t(`calendar.day.${now.getDay()}`),
+    month: t(`calendar.month.${now.getMonth()}`),
+    date: now.getDate(),
+    year: now.getFullYear(),
+    time,
+  });
 }
