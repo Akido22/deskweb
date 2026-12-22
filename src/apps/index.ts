@@ -10,7 +10,7 @@ import { settingsApp } from "./settings";
 import { taskManagerApp } from "./taskmgr";
 import { terminalApp } from "./terminal";
 
-/** Register all DeskWeb 0.8 applications before wm.mount(). */
+/** Register all DeskWeb 0.9 applications before wm.mount(). */
 export function registerApps(apps: AppRegistry): void {
   apps.register(aboutApp);
   apps.register(terminalApp);

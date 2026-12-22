@@ -2,35 +2,30 @@
 
 All notable changes to DeskWeb are documented in this file.
 
-## 0.8.0 «Beige» — 2026-12-16
+## 0.9.0 «Beige» — 2026-12-22
 
 ### Added
 
-- Boot layer with six stages (`power-on`, `bios-post`, `logo`, `detect`,
-  `ready`, `handoff`), BIOS POST lines, ASCII logo, skip handling,
-  auto-continue, and the `Boot halted` screen.
-- BIOS POST prints the `BIOS Version : 0.5.3` line and reports logical CPU
-  cores and approximate system RAM from `navigator.hardwareConcurrency` /
+- BIOS POST prints `BIOS Version : 0.5.3` and reports logical CPU cores and
+  approximate system RAM from `navigator.hardwareConcurrency` /
   `navigator.deviceMemory`, showing `unavailable` when the browser does not
   expose a valid value.
-- VFS with DOS-style paths, case-insensitive names, `Result`-based errors,
-  seed tree, limits, JSON export/import, `MemoryVfs`, and persistent
-  `IndexedDbVfs` with a 200 ms debounce.
-- DOS shell with parser, `;` chains, `>` redirection, quoted paths, command
-  history, Tab completion, `TerminalIO` abstraction, and all 0.8 commands.
-- Shell expansion: `ren`, `tree`, `more`, `find`, `date`, `time`, `set`,
-  `alias`, `unalias`, and `history [pattern]` commands; `&&` and `|`
-  operators (pipes feed stdin to the next command); `%VAR%` expansion;
-  session-only environment variables and command aliases with recursion
-  protection; Ctrl+Shift+C / Ctrl+Shift+V terminal clipboard shortcuts with
-  fallbacks; shared-prefix Tab completion for commands, aliases, and paths.
-  `more` is a simplified non-interactive pager that inserts `-- More --`
-  markers every 20 lines; aliases expand to a single command.
-- Window manager with a beige desktop, taskbar, Start menu, window focus,
-  z-order, drag, resize, minimize/maximize/restore, floating/tiled modes,
-  and layout persistence.
-- Applications: Terminal, Notepad, Calculator, File Manager, Paint, About, and
-  Settings.
+- File Manager: editable address bar with breadcrumbs and Refresh, New File,
+  F2 and context-menu Rename, Copy/Cut/Paste, in-window delete confirmation,
+  PNG image preview (text preview preserved), right-click context menus and
+  drag-and-drop moves onto folder rows and the folder tree. Files open in
+  Notepad (`.txt`) or Paint (`.png`) according to their extension.
+- Notepad editing workflow: New with an in-window unsaved-changes confirmation,
+  Save As dialog, modified indicator, Find/Replace panel, word-wrap toggle,
+  synced line-number gutter, an 8-entry Recent files list persisted in
+  `localStorage`, and window-scoped shortcuts (Ctrl+N/O/S/Shift+S/F/H).
+- Paint saves the 320×200 canvas to the VFS as a PNG data-URL string, opens
+  saved PNG images back into the canvas, and downloads a real PNG file to the
+  computer. Drawing tools include Undo/Redo with a 40-step history and
+  Ctrl+Z/Ctrl+Y shortcuts, Pencil/Line/Rectangle/Ellipse/Bucket Fill/Eraser, a
+  custom color picker with a current-color indicator, a non-exported pixel grid
+  overlay, 100%/200%/400% zoom, and an in-window Save As dialog with overwrite
+  confirmation.
 - Settings / Control Panel (`⚙️`): Appearance (Beige / Classic Gray themes,
   flat-color wallpaper presets, custom accent color), System (DOS shell or GUI
   start mode, live date and time, 12/24-hour taskbar clock), Data (VFS reset
@@ -39,61 +34,15 @@ All notable changes to DeskWeb are documented in this file.
   shortcut reference. Appearance and start mode are saved in `localStorage`
   and restored during application start-up; the taskbar clock follows the
   chosen format.
-- Notepad editing workflow: New with an in-window unsaved-changes confirmation,
-  Save As dialog, modified indicator, Find/Replace panel, word-wrap toggle,
-  synced line-number gutter, an 8-entry Recent files list persisted in
-  `localStorage`, and window-scoped shortcuts (Ctrl+N/O/S/Shift+S/F/H).
-- Persistence wiring for VFS writes, window layout, and shell history across
-  page reloads.
-- PWA manifest, generated PNG/maskable icons, service worker precache, and
-  installable standalone metadata.
-- PWA updates and installation: the service worker now registers in prompt
-  mode. A new version shows an accessible Reload/Later banner, first-run
-  offline readiness is announced once, and `beforeinstallprompt` is captured
-  early. Settings → System has an Install DeskWeb button with a fallback
-  explanation when the browser offers no install prompt.
-- Accessibility: visible `:focus-visible` outlines for interactive controls,
-  Enter/Space activation of desktop icons, arrow/Home/End/Escape navigation
-  in the Start menu, taskbar window buttons labelled with their title and
-  pressed state, and dialog semantics plus accessible names for windows and
-  their controls.
-- Quality tooling: ESLint flat config for TypeScript, browser code and Node
-  scripts, Prettier, `lint` / `format` / `format:check` / `check` scripts, and
-  a GitHub Actions CI workflow running install, lint, format check, typecheck,
-  tests and build without a browser.
-- Interface localization: English (default) and Russian (`ru`) through a small
-  key-based i18n module with `{name}` interpolation and English/key fallbacks.
-  Settings → System has a Language selector; the choice is stored in the
-  settings (`localStorage`), reloads the page automatically to rebuild every
-  window, and survives the reload. Start menu, taskbar, window controls and
-  menus, desktop labels, Settings, About, and the Notepad, File Manager, Paint,
-  Terminal, Calculator, Clock, Task Manager and Recycle Bin interfaces are
-  translated. BIOS/POST, DOS shell output and file names stay English.
-- Verification tooling: `verify:offline` and `verify:acceptance` browser
-  scripts using Playwright Core.
-- Applications can receive launch arguments; `File Manager` opens text files
-  in `Notepad` and PNG images in `Paint` on double-click.
-- Paint saves the 320×200 canvas to the VFS as a PNG data-URL string, opens
-  saved PNG images back into the canvas, and downloads a real PNG file to the
-  computer.
-- Paint drawing tools: Undo/Redo with a 40-step history and Ctrl+Z/Ctrl+Y
-  shortcuts, Pencil/Line/Rectangle/Ellipse/Bucket Fill/Eraser tools, a custom
-  color picker with a current-color indicator, a non-exported pixel grid
-  overlay, 100%/200%/400% zoom, and an in-window Save As dialog with overwrite
-  confirmation.
-- File Manager: editable address bar with breadcrumbs and Refresh, New File,
-  F2 and context-menu Rename, Copy/Cut/Paste, in-window delete confirmation,
-  PNG image preview (text preview preserved), right-click context menus and
-  drag-and-drop moves onto folder rows and the folder tree.
 - System applications: Task Manager (`📊`) lists open windows with their app
   id and focused/minimized/maximized/normal state and can end the selected
-  task through a new read-only `AppContext.system` window API; Clock (`🕒`)
-  shows a live clock, the current date and a navigable month calendar with
-  today highlighting and 12/24-hour support; Recycle Bin (`🗑️`) lists deleted
-  files and folders with name, original path, deletion date and type, with
-  restore, restore-all, refresh and confirmed empty actions.
-- File Manager deletes now move files and folders to the Recycle Bin instead
-  of removing them permanently. Recycle Bin data is stored in the hidden VFS
+  task through a read-only `AppContext.system` window API; Clock (`🕒`) shows a
+  live clock, the current date and a navigable month calendar with today
+  highlighting and 12/24-hour support; Recycle Bin (`🗑️`) lists deleted files
+  and folders with name, original path, deletion date and type, with restore,
+  restore-all, refresh and confirmed empty actions.
+- File Manager deletes now move files and folders to the Recycle Bin instead of
+  removing them permanently. Recycle Bin data is stored in the hidden VFS
   service folder `C:\.deskweb-recycle` with an `_index.json` metadata file, so
   it survives reloads through IndexedDbVfs, is included in VFS backups and is
   hidden from normal root listings; the shell `del` command remains permanent
@@ -101,27 +50,50 @@ All notable changes to DeskWeb are documented in this file.
 - Settings → Data: Download VFS backup saves the exported VFS JSON as
   `deskweb-backup.json`; Restore VFS from backup asks for overwrite
   confirmation, imports the chosen local JSON file and reloads the desktop.
-  The new Task Manager, Clock and Recycle Bin apps are available from the
-  Start menu.
-- WM UX: keyboard shortcuts for cycling visible windows (Alt+Tab /
-  Shift+Alt+Tab with a switcher overlay, Alt+F4 to close, Meta for the Start
-  menu, Escape for overlays) plus browser-safe duplicates (Alt+Q /
+- Window manager UX: keyboard shortcuts for cycling visible windows
+  (Alt+Tab / Shift+Alt+Tab with a switcher overlay, Alt+F4 to close, Meta for
+  the Start menu, Escape for overlays) plus browser-safe duplicates (Alt+Q /
   Shift+Alt+Q, Alt+W, F1) documented in the Start menu; edge snapping with a
   preview zone (left/right half, top maximize, taskbar-aware work area);
   taskbar context menus for window buttons and empty space; a minimize-all
   toggle that restores only the windows it minimized; and a polite,
   auto-dismissing toast stack for snap and minimize-all notifications.
+- DOS shell expansion: `ren`, `tree`, `more`, `find`, `date`, `time`, `set`,
+  `alias`, `unalias` and `history [pattern]` commands; `&&` and `|` operators
+  (pipes feed stdin to the next command); `%VAR%` expansion; session-only
+  environment variables and command aliases with recursion protection;
+  Ctrl+Shift+C / Ctrl+Shift+V terminal clipboard shortcuts with fallbacks;
+  shared-prefix Tab completion for commands, aliases, and paths. `more` is a
+  simplified non-interactive pager that inserts `-- More --` markers every 20
+  lines; aliases expand to a single command.
+- PWA updates and installation: the service worker registers in prompt mode. A
+  new version shows an accessible Reload/Later banner, first-run offline
+  readiness is announced once, and `beforeinstallprompt` is captured early.
+  Settings → System has an Install DeskWeb button with a fallback explanation
+  when the browser offers no install prompt.
+- Accessibility: visible `:focus-visible` outlines for interactive controls,
+  Enter/Space activation of desktop icons, arrow/Home/End/Escape navigation in
+  the Start menu, taskbar window buttons labelled with their title and pressed
+  state, and dialog semantics plus accessible names for windows and their
+  controls.
+- Quality tooling: ESLint flat config for TypeScript, browser code and Node
+  scripts, Prettier, `lint` / `format` / `format:check` / `check` scripts, and
+  a GitHub Actions CI workflow running install, lint, format check, typecheck,
+  tests and build without a browser.
+- Interface localization: English (default) and Russian (`ru`) through a small
+  key-based i18n module with `{name}` interpolation and English/key fallbacks.
+  Settings → System has a Language selector; the choice is stored in settings
+  (`localStorage`), reloads the page automatically to rebuild every window, and
+  survives the reload. Start menu, taskbar, window controls and menus, desktop
+  labels, Settings, About, and the Notepad, File Manager, Paint, Terminal,
+  Calculator, Clock, Task Manager and Recycle Bin interfaces are translated.
+  BIOS/POST, DOS shell output and file names stay English.
 
 ### Fixed
 
-- Keyboard focus returns to the fullscreen shell after a reload restores a
-  Terminal window.
-- Desktop icon labels are wide enough to show `File Manager` without
-  truncation.
-- The BIOS logo is now clean four-line ASCII artwork.
-- `exit` in the fullscreen shell now powers off the emulated system with a
-  halt screen; `Shutdown` still returns from the GUI to the DOS shell.
-- Development tooling supports Node 20.19+ (`vitest` 4.1.12, `jsdom` 28.1.0).
+- The BIOS logo is clean four-line ASCII artwork.
+- `exit` in the fullscreen shell powers off the emulated system with a halt
+  screen; `Shutdown` still returns from the GUI to the DOS shell.
 
 ### Verification
 
@@ -133,3 +105,41 @@ All notable changes to DeskWeb are documented in this file.
 - `pnpm verify:acceptance`: 284 browser checks passed with no console errors,
   including switching to Russian, verifying translated Settings/Start
   menu/window titles, reload persistence, and switching back to English.
+
+## 0.8.0 «Beige» — 2026-12-16
+
+### Added
+
+- Boot layer with six stages (`power-on`, `bios-post`, `logo`, `detect`,
+  `ready`, `handoff`), BIOS POST lines, ASCII logo, skip handling,
+  auto-continue, and the `Boot halted` screen.
+- VFS with DOS-style paths, case-insensitive names, `Result`-based errors,
+  seed tree, limits, JSON export/import, `MemoryVfs`, and persistent
+  `IndexedDbVfs` with a 200 ms debounce.
+- DOS shell with parser, `;` chains, `>` redirection, quoted paths, command
+  history, Tab completion, `TerminalIO` abstraction, and all 0.8 commands.
+- Window manager with a beige desktop, taskbar, Start menu, window focus,
+  z-order, drag, resize, minimize/maximize/restore, floating/tiled modes,
+  and layout persistence.
+- Applications: Terminal, Notepad, Calculator, File Manager, Paint, and About.
+- Persistence wiring for VFS writes, window layout, and shell history across
+  page reloads.
+- PWA manifest, generated PNG/maskable icons, service worker precache, and
+  installable standalone metadata.
+- Verification tooling: `verify:offline` and `verify:acceptance` browser
+  scripts using Playwright Core.
+
+### Fixed
+
+- Keyboard focus returns to the fullscreen shell after a reload restores a
+  Terminal window.
+- Desktop icon labels are wide enough to show `File Manager` without
+  truncation.
+- Development tooling supports Node 20.19+ (`vitest` 4.1.12, `jsdom` 28.1.0).
+
+### Verification
+
+- `pnpm test`: 125 tests across 7 files.
+- `pnpm typecheck` and `pnpm build`: successful.
+- `pnpm verify:offline`: service-worker offline reload passed.
+- `pnpm verify:acceptance`: 63 browser checks passed with no console errors.

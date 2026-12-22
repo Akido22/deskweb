@@ -98,7 +98,7 @@ export function createSeedTree(now = Date.now()): VfsDirNode {
   const docs = createDirNode("DOCS", now);
   docs.children.set(
     "readme.txt",
-    createFileNode("README.TXT", "Welcome to DeskWeb 0.8 «Beige»", now),
+    createFileNode("README.TXT", "Welcome to DeskWeb 0.9 «Beige»", now),
   );
 
   deskweb.children.set("system", system);
