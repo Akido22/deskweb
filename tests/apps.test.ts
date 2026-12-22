@@ -259,6 +259,7 @@ describe("File Manager app", () => {
 
     findEntry("TESTDIR")?.click();
     instance.root.querySelector<HTMLButtonElement>(".fm-delete")?.click();
+    instance.root.querySelector<HTMLButtonElement>(".fm-dialog-ok")?.click();
     await tick();
     expect(findEntry("TESTDIR")).toBeUndefined();
   });
@@ -294,6 +295,418 @@ describe("File Manager app", () => {
     } finally {
       off();
     }
+  });
+
+  it("navigates from the address bar and breadcrumbs", async () => {
+    const { ctx } = createContext();
+    const instance = createInstance(ctx, "fm");
+    await tick();
+
+    const address = instance.root.querySelector<HTMLInputElement>(".fm-address");
+    if (!address) {
+      throw new Error("File Manager address bar missing");
+    }
+    address.value = "C:\\DESKWEB\\DOCS";
+    address.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Enter",
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    await tick();
+    expect(
+      instance.root.querySelector<HTMLElement>(".fm-path")?.textContent,
+    ).toBe("C:\\DESKWEB\\DOCS");
+    expect(
+      Array.from(
+        instance.root.querySelectorAll<HTMLButtonElement>(".fm-crumb"),
+      ).map((crumb) => crumb.textContent),
+    ).toEqual(["C:", "DESKWEB", "DOCS"]);
+
+    instance.root.querySelector<HTMLButtonElement>(".fm-crumb")?.click();
+    await tick();
+    expect(
+      instance.root.querySelector<HTMLElement>(".fm-path")?.textContent,
+    ).toBe("C:\\");
+  });
+
+  it("creates an empty file and renames it with F2", async () => {
+    const { ctx, vfs } = createContext();
+    const instance = createInstance(ctx, "fm");
+    await tick();
+
+    const nameInput = instance.root.querySelector<HTMLInputElement>(
+      ".fm-name-input",
+    );
+    const newFileButton = instance.root.querySelector<HTMLButtonElement>(
+      ".fm-new-file",
+    );
+    const status = instance.root.querySelector<HTMLElement>(".fm-status");
+    if (!nameInput || !newFileButton) {
+      throw new Error("File Manager controls missing");
+    }
+
+    nameInput.value = "NOTES.TXT";
+    newFileButton.click();
+    await tick();
+    expect(await vfs.readFile("C:\\NOTES.TXT")).toEqual({
+      ok: true,
+      value: "",
+    });
+    expect(
+      instance.root.querySelector('.fm-entry[data-name="NOTES.TXT"]'),
+    ).not.toBeNull();
+    expect(status?.textContent).toContain("Created");
+
+    nameInput.value = "NOTES.TXT";
+    newFileButton.click();
+    await tick();
+    expect(status?.textContent).toContain("already exists");
+
+    nameInput.value = "";
+    newFileButton.click();
+    expect(status?.textContent).toBe("Enter a file name");
+
+    const row = instance.root.querySelector<HTMLButtonElement>(
+      '.fm-entry[data-name="NOTES.TXT"]',
+    );
+    row?.click();
+    row?.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "F2",
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    const dialogOverlay = instance.root.querySelector<HTMLElement>(
+      ".fm-dialog-overlay",
+    );
+    const dialogInput = instance.root.querySelector<HTMLInputElement>(
+      ".fm-dialog-input",
+    );
+    if (!dialogOverlay || !dialogInput) {
+      throw new Error("Rename dialog missing");
+    }
+    expect(dialogOverlay.hidden).toBe(false);
+    expect(dialogInput.value).toBe("NOTES.TXT");
+
+    dialogInput.value = "";
+    instance.root.querySelector<HTMLButtonElement>(".fm-dialog-ok")?.click();
+    await tick();
+    expect(dialogOverlay.hidden).toBe(false);
+    expect(status?.textContent).toBe("Enter a new name");
+
+    dialogInput.value = "BAD\\NAME";
+    instance.root.querySelector<HTMLButtonElement>(".fm-dialog-ok")?.click();
+    await tick();
+    expect(dialogOverlay.hidden).toBe(false);
+    expect(status?.textContent).toContain("Invalid name");
+
+    dialogInput.value = "RENAMED.TXT";
+    instance.root.querySelector<HTMLButtonElement>(".fm-dialog-ok")?.click();
+    await tick();
+    expect(dialogOverlay.hidden).toBe(true);
+    expect(
+      instance.root.querySelector('.fm-entry[data-name="NOTES.TXT"]'),
+    ).toBeNull();
+    expect(
+      instance.root.querySelector('.fm-entry[data-name="RENAMED.TXT"]'),
+    ).not.toBeNull();
+    expect(await vfs.readFile("C:\\RENAMED.TXT")).toEqual({
+      ok: true,
+      value: "",
+    });
+    expect(status?.textContent).toContain("Renamed");
+  });
+
+  it("copies, cuts and pastes files between folders", async () => {
+    const { ctx, vfs } = createContext();
+    await vfs.mkdir("C:\\ONE");
+    await vfs.mkdir("C:\\TWO");
+    await vfs.writeFile("C:\\ONE\\SAMPLE.TXT", "sample");
+    await vfs.writeFile("C:\\TWO\\MOVE.TXT", "move");
+    const instance = createInstance(ctx, "fm");
+    await tick();
+
+    const status = instance.root.querySelector<HTMLElement>(".fm-status");
+    const openFolder = async (name: string): Promise<void> => {
+      instance.root
+        .querySelector<HTMLButtonElement>(`.fm-entry[data-name="${name}"]`)
+        ?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+      await tick();
+    };
+
+    await openFolder("ONE");
+    instance.root
+      .querySelector<HTMLButtonElement>('.fm-entry[data-name="SAMPLE.TXT"]')
+      ?.click();
+    instance.root.querySelector<HTMLButtonElement>(".fm-copy")?.click();
+    expect(status?.textContent).toContain("Copied SAMPLE.TXT");
+
+    instance.root.querySelector<HTMLButtonElement>(".fm-up")?.click();
+    await tick();
+    await openFolder("TWO");
+    instance.root.querySelector<HTMLButtonElement>(".fm-paste")?.click();
+    await tick();
+    expect(await vfs.readFile("C:\\TWO\\SAMPLE.TXT")).toEqual({
+      ok: true,
+      value: "sample",
+    });
+    expect(status?.textContent).toContain("Copied SAMPLE.TXT");
+
+    instance.root
+      .querySelector<HTMLButtonElement>('.fm-entry[data-name="MOVE.TXT"]')
+      ?.click();
+    instance.root.querySelector<HTMLButtonElement>(".fm-cut")?.click();
+    expect(status?.textContent).toContain("Cut MOVE.TXT");
+
+    instance.root.querySelector<HTMLButtonElement>(".fm-up")?.click();
+    await tick();
+    await openFolder("ONE");
+    instance.root.querySelector<HTMLButtonElement>(".fm-paste")?.click();
+    await tick();
+    expect(await vfs.readFile("C:\\ONE\\MOVE.TXT")).toEqual({
+      ok: true,
+      value: "move",
+    });
+    expect(await vfs.stat("C:\\TWO\\MOVE.TXT")).toMatchObject({
+      ok: false,
+    });
+    expect(status?.textContent).toContain("Moved MOVE.TXT");
+  });
+
+  it("asks for confirmation before deleting and cancels on Escape", async () => {
+    const { ctx, vfs } = createContext();
+    await vfs.writeFile("C:\\KEEP.TXT", "keep");
+    const instance = createInstance(ctx, "fm");
+    await tick();
+
+    const row = instance.root.querySelector<HTMLButtonElement>(
+      '.fm-entry[data-name="KEEP.TXT"]',
+    );
+    const status = instance.root.querySelector<HTMLElement>(".fm-status");
+    row?.click();
+    instance.root.querySelector<HTMLButtonElement>(".fm-delete")?.click();
+    const dialogBox = instance.root.querySelector<HTMLElement>(".fm-dialog");
+    const dialogOverlay = instance.root.querySelector<HTMLElement>(
+      ".fm-dialog-overlay",
+    );
+    if (!dialogBox || !dialogOverlay) {
+      throw new Error("Delete dialog missing");
+    }
+    expect(dialogOverlay.hidden).toBe(false);
+    expect(
+      instance.root.querySelector<HTMLElement>(".fm-dialog-message")
+        ?.textContent,
+    ).toContain("KEEP.TXT");
+
+    dialogBox.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Escape",
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    await tick();
+    expect(dialogOverlay.hidden).toBe(true);
+    expect(status?.textContent).toBe("Delete cancelled");
+    expect(await vfs.stat("C:\\KEEP.TXT")).toMatchObject({ ok: true });
+    expect(
+      instance.root.querySelector('.fm-entry[data-name="KEEP.TXT"]'),
+    ).not.toBeNull();
+
+    instance.root.querySelector<HTMLButtonElement>(".fm-delete")?.click();
+    instance.root.querySelector<HTMLButtonElement>(".fm-dialog-ok")?.click();
+    await tick();
+    expect(await vfs.stat("C:\\KEEP.TXT")).toMatchObject({ ok: false });
+    expect(
+      instance.root.querySelector('.fm-entry[data-name="KEEP.TXT"]'),
+    ).toBeNull();
+  });
+
+  it("previews PNG files as images and reports invalid images", async () => {
+    const { ctx, vfs } = createContext();
+    await vfs.writeFile("C:\\PIC.PNG", "data:image/png;base64,AAAA");
+    await vfs.writeFile("C:\\BROKEN.PNG", "not an image");
+    const instance = createInstance(ctx, "fm");
+    await tick();
+
+    instance.root
+      .querySelector<HTMLButtonElement>('.fm-entry[data-name="PIC.PNG"]')
+      ?.click();
+    await tick();
+    const image = instance.root.querySelector<HTMLImageElement>(
+      ".fm-preview img.fm-preview-image",
+    );
+    expect(image?.getAttribute("src")).toBe("data:image/png;base64,AAAA");
+    expect(
+      instance.root.querySelector<HTMLElement>(".fm-preview")?.textContent,
+    ).not.toContain("base64");
+
+    instance.root
+      .querySelector<HTMLButtonElement>('.fm-entry[data-name="BROKEN.PNG"]')
+      ?.click();
+    await tick();
+    const preview = instance.root.querySelector<HTMLElement>(".fm-preview");
+    expect(preview?.textContent).toBe("Invalid image");
+    expect(preview?.querySelector("img")).toBeNull();
+  });
+
+  it("opens and closes the context menu for rows and empty space", async () => {
+    const { ctx, vfs } = createContext();
+    const instance = createInstance(ctx, "fm");
+    await tick();
+
+    const list = instance.root.querySelector<HTMLElement>(".fm-list");
+    const menu = instance.root.querySelector<HTMLElement>(".fm-menu");
+    const row = instance.root.querySelector<HTMLButtonElement>(
+      '.fm-entry[data-name="AUTOEXEC.BAT"]',
+    );
+    if (!list || !menu || !row) {
+      throw new Error("File Manager context menu elements missing");
+    }
+    const labels = (): string[] =>
+      Array.from(
+        menu.querySelectorAll<HTMLButtonElement>(".fm-menu-item"),
+      ).map((item) => item.textContent ?? "");
+
+    row.dispatchEvent(
+      new MouseEvent("contextmenu", {
+        bubbles: true,
+        cancelable: true,
+        clientX: 10,
+        clientY: 10,
+      }),
+    );
+    expect(menu.hidden).toBe(false);
+    expect(labels()).toEqual(
+      expect.arrayContaining([
+        "Open",
+        "Rename",
+        "Copy",
+        "Cut",
+        "Paste",
+        "Delete",
+      ]),
+    );
+    document.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    );
+    expect(menu.hidden).toBe(true);
+
+    list.dispatchEvent(
+      new MouseEvent("contextmenu", {
+        bubbles: true,
+        cancelable: true,
+        clientX: 2,
+        clientY: 2,
+      }),
+    );
+    expect(menu.hidden).toBe(false);
+    expect(labels()).toEqual(
+      expect.arrayContaining(["New File", "New Folder", "Paste", "Refresh"]),
+    );
+    document.body.dispatchEvent(
+      new MouseEvent("mousedown", { bubbles: true }),
+    );
+    expect(menu.hidden).toBe(true);
+
+    const nameInput = instance.root.querySelector<HTMLInputElement>(
+      ".fm-name-input",
+    );
+    if (!nameInput) {
+      throw new Error("File Manager name input missing");
+    }
+    nameInput.value = "MENU.TXT";
+    list.dispatchEvent(
+      new MouseEvent("contextmenu", {
+        bubbles: true,
+        cancelable: true,
+        clientX: 2,
+        clientY: 2,
+      }),
+    );
+    Array.from(
+      menu.querySelectorAll<HTMLButtonElement>(".fm-menu-item"),
+    )
+      .find((item) => item.textContent === "New File")
+      ?.click();
+    await tick();
+    expect(await vfs.readFile("C:\\MENU.TXT")).toEqual({
+      ok: true,
+      value: "",
+    });
+  });
+
+  it("moves a file onto a folder with drag and drop", async () => {
+    const { ctx, vfs } = createContext();
+    await vfs.mkdir("C:\\TARGET");
+    await vfs.writeFile("C:\\DROP.TXT", "drop");
+    const instance = createInstance(ctx, "fm");
+    await tick();
+
+    const source = instance.root.querySelector<HTMLButtonElement>(
+      '.fm-entry[data-name="DROP.TXT"]',
+    );
+    const target = instance.root.querySelector<HTMLButtonElement>(
+      '.fm-entry[data-name="TARGET"]',
+    );
+    if (!source || !target) {
+      throw new Error("Drag and drop elements missing");
+    }
+    source.dispatchEvent(
+      new Event("dragstart", { bubbles: true, cancelable: true }),
+    );
+    target.dispatchEvent(
+      new Event("dragover", { bubbles: true, cancelable: true }),
+    );
+    expect(target.classList.contains("fm-drop-target")).toBe(true);
+    target.dispatchEvent(
+      new Event("drop", { bubbles: true, cancelable: true }),
+    );
+    await tick();
+    expect(await vfs.stat("C:\\TARGET\\DROP.TXT")).toMatchObject({ ok: true });
+    expect(await vfs.stat("C:\\DROP.TXT")).toMatchObject({ ok: false });
+    expect(
+      instance.root.querySelector('.fm-entry[data-name="DROP.TXT"]'),
+    ).toBeNull();
+
+    const nameInput = instance.root.querySelector<HTMLInputElement>(
+      ".fm-name-input",
+    );
+    const newFileButton = instance.root.querySelector<HTMLButtonElement>(
+      ".fm-new-file",
+    );
+    if (!nameInput || !newFileButton) {
+      throw new Error("File Manager controls missing");
+    }
+    nameInput.value = "TREE.TXT";
+    newFileButton.click();
+    await tick();
+
+    const treeSource = instance.root.querySelector<HTMLButtonElement>(
+      '.fm-entry[data-name="TREE.TXT"]',
+    );
+    const treeTarget = instance.root.querySelector<HTMLButtonElement>(
+      '.fm-tree-node[data-path="c:\\\\target"]',
+    );
+    if (!treeSource || !treeTarget) {
+      throw new Error("Tree drag and drop elements missing");
+    }
+    treeSource.dispatchEvent(
+      new Event("dragstart", { bubbles: true, cancelable: true }),
+    );
+    treeTarget.dispatchEvent(
+      new Event("dragover", { bubbles: true, cancelable: true }),
+    );
+    expect(treeTarget.classList.contains("fm-drop-target")).toBe(true);
+    treeTarget.dispatchEvent(
+      new Event("drop", { bubbles: true, cancelable: true }),
+    );
+    await tick();
+    expect(await vfs.stat("C:\\TARGET\\TREE.TXT")).toMatchObject({ ok: true });
+    expect(await vfs.stat("C:\\TREE.TXT")).toMatchObject({ ok: false });
   });
 });
 

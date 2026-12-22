@@ -33,6 +33,10 @@ All notable changes to DeskWeb are documented in this file.
 - Paint saves the 320×200 canvas to the VFS as a PNG data-URL string, opens
   saved PNG images back into the canvas, and downloads a real PNG file to the
   computer.
+- File Manager: editable address bar with breadcrumbs and Refresh, New File,
+  F2 and context-menu Rename, Copy/Cut/Paste, in-window delete confirmation,
+  PNG image preview (text preview preserved), right-click context menus and
+  drag-and-drop moves onto folder rows and the folder tree.
 
 ### Fixed
 
@@ -47,7 +51,7 @@ All notable changes to DeskWeb are documented in this file.
 
 ### Verification
 
-- `pnpm test`: 136 tests across 7 files.
+- `pnpm test`: 143 tests across 7 files.
 - `pnpm typecheck` and `pnpm build`: successful.
 - `pnpm verify:offline`: service-worker offline reload passed.
-- `pnpm verify:acceptance`: 79 browser checks passed with no console errors.
+- `pnpm verify:acceptance`: 103 browser checks passed with no console errors.

@@ -2,6 +2,7 @@ import type { AppDefinition } from "../kernel/apps";
 import { FILE_OPEN_EVENT, kernelBus } from "../kernel/bus";
 import { formatVfsError } from "../shell/format";
 import type { DirEntry } from "../vfs";
+import { validateName } from "../vfs/types";
 
 interface TreeFolder {
   path: string;
@@ -9,22 +10,54 @@ interface TreeFolder {
   depth: number;
 }
 
+interface FileClipboard {
+  mode: "copy" | "cut";
+  path: string;
+  name: string;
+  type: DirEntry["type"];
+}
+
+interface FileMenuAction {
+  label: string;
+  action: () => void;
+  disabled?: boolean;
+}
+
+interface FileRefreshOptions {
+  selectName?: string;
+  status?: string;
+}
+
 const ROOT_PATH = "c:\\";
+const PNG_DATA_URL = /^data:image\/png;base64,[A-Za-z0-9+/=\s]+$/;
+
+function pathSegments(path: string): string[] {
+  return path
+    .replace(/^c:\\/i, "")
+    .split("\\")
+    .filter((part) => part.length > 0);
+}
 
 function parentPath(path: string): string {
   if (path === ROOT_PATH) {
     return ROOT_PATH;
   }
-  const parts = path
-    .replace(/^c:\\/i, "")
-    .split("\\")
-    .filter((part) => part.length > 0);
+  const parts = pathSegments(path);
   parts.pop();
   return parts.length === 0 ? ROOT_PATH : `c:\\${parts.join("\\")}`;
 }
 
 function childPath(parent: string, name: string): string {
   return parent.endsWith("\\") ? `${parent}${name}` : `${parent}\\${name}`;
+}
+
+function baseName(path: string): string {
+  const parts = pathSegments(path);
+  return parts.length === 0 ? ROOT_PATH : (parts[parts.length - 1] ?? "");
+}
+
+function isAbsolutePath(value: string): boolean {
+  return /^[cC]:\\/.test(value);
 }
 
 /** File Manager: folder tree, directory listing, file preview and mutations. */
@@ -39,47 +72,94 @@ export const fileManagerApp: AppDefinition = {
   create(ctx) {
     const root = document.createElement("div");
     root.className = "app-root app-fm";
+    root.tabIndex = -1;
 
     const toolbar = document.createElement("div");
     toolbar.className = "fm-toolbar";
+
+    const navigationRow = document.createElement("div");
+    navigationRow.className = "fm-toolbar-row";
 
     const upButton = document.createElement("button");
     upButton.type = "button";
     upButton.className = "app-button fm-up";
     upButton.textContent = "Up";
 
-    const pathLabel = document.createElement("span");
-    pathLabel.className = "fm-path";
-    pathLabel.textContent = ROOT_PATH.toUpperCase();
+    const refreshButton = document.createElement("button");
+    refreshButton.type = "button";
+    refreshButton.className = "app-button fm-refresh";
+    refreshButton.textContent = "Refresh";
 
-    const spacer = document.createElement("span");
-    spacer.className = "fm-spacer";
+    const addressInput = document.createElement("input");
+    addressInput.className = "fm-address";
+    addressInput.type = "text";
+    addressInput.spellcheck = false;
+    addressInput.placeholder = "C:\\";
+    addressInput.setAttribute("aria-label", "Current path");
+
+    navigationRow.append(upButton, refreshButton, addressInput);
+
+    const pathLabel = document.createElement("div");
+    pathLabel.className = "fm-crumbs fm-path";
+    pathLabel.setAttribute("aria-label", "Path breadcrumbs");
+
+    const actionRow = document.createElement("div");
+    actionRow.className = "fm-toolbar-row";
 
     const nameInput = document.createElement("input");
     nameInput.className = "fm-name-input";
     nameInput.type = "text";
-    nameInput.placeholder = "New folder";
+    nameInput.placeholder = "New file or folder";
     nameInput.spellcheck = false;
-    nameInput.setAttribute("aria-label", "New folder name");
+    nameInput.setAttribute("aria-label", "New file or folder name");
+
+    const newFileButton = document.createElement("button");
+    newFileButton.type = "button";
+    newFileButton.className = "app-button fm-new-file";
+    newFileButton.textContent = "New File";
 
     const mkdirButton = document.createElement("button");
     mkdirButton.type = "button";
     mkdirButton.className = "app-button fm-mkdir";
     mkdirButton.textContent = "New Folder";
 
+    const renameButton = document.createElement("button");
+    renameButton.type = "button";
+    renameButton.className = "app-button fm-rename";
+    renameButton.textContent = "Rename";
+
+    const copyButton = document.createElement("button");
+    copyButton.type = "button";
+    copyButton.className = "app-button fm-copy";
+    copyButton.textContent = "Copy";
+
+    const cutButton = document.createElement("button");
+    cutButton.type = "button";
+    cutButton.className = "app-button fm-cut";
+    cutButton.textContent = "Cut";
+
+    const pasteButton = document.createElement("button");
+    pasteButton.type = "button";
+    pasteButton.className = "app-button fm-paste";
+    pasteButton.textContent = "Paste";
+    pasteButton.disabled = true;
+
     const deleteButton = document.createElement("button");
     deleteButton.type = "button";
     deleteButton.className = "app-button fm-delete";
     deleteButton.textContent = "Delete";
 
-    toolbar.append(
-      upButton,
-      pathLabel,
-      spacer,
+    actionRow.append(
       nameInput,
+      newFileButton,
       mkdirButton,
+      renameButton,
+      copyButton,
+      cutButton,
+      pasteButton,
       deleteButton,
     );
+    toolbar.append(navigationRow, pathLabel, actionRow);
 
     const body = document.createElement("div");
     body.className = "fm-body";
@@ -95,7 +175,7 @@ export const fileManagerApp: AppDefinition = {
     const list = document.createElement("div");
     list.className = "fm-list";
 
-    const preview = document.createElement("pre");
+    const preview = document.createElement("div");
     preview.className = "fm-preview";
 
     content.append(list, preview);
@@ -105,15 +185,80 @@ export const fileManagerApp: AppDefinition = {
     status.className = "fm-status";
     status.textContent = "Ready";
 
-    root.append(toolbar, body, status);
+    const menu = document.createElement("div");
+    menu.className = "fm-menu";
+    menu.setAttribute("role", "menu");
+    menu.hidden = true;
+
+    const dialogOverlay = document.createElement("div");
+    dialogOverlay.className = "fm-dialog-overlay";
+    dialogOverlay.hidden = true;
+
+    const dialogBox = document.createElement("div");
+    dialogBox.className = "fm-dialog";
+    dialogBox.setAttribute("role", "dialog");
+    dialogBox.setAttribute("aria-modal", "true");
+
+    const dialogTitle = document.createElement("div");
+    dialogTitle.className = "fm-dialog-title";
+
+    const dialogMessage = document.createElement("div");
+    dialogMessage.className = "fm-dialog-message";
+
+    const dialogInput = document.createElement("input");
+    dialogInput.className = "fm-dialog-input";
+    dialogInput.type = "text";
+    dialogInput.spellcheck = false;
+
+    const dialogError = document.createElement("div");
+    dialogError.className = "fm-dialog-error";
+
+    const dialogActions = document.createElement("div");
+    dialogActions.className = "fm-dialog-actions";
+
+    const dialogOk = document.createElement("button");
+    dialogOk.type = "button";
+    dialogOk.className = "app-button fm-dialog-ok";
+    dialogOk.textContent = "OK";
+
+    const dialogCancel = document.createElement("button");
+    dialogCancel.type = "button";
+    dialogCancel.className = "app-button fm-dialog-cancel";
+    dialogCancel.textContent = "Cancel";
+
+    dialogActions.append(dialogOk, dialogCancel);
+    dialogBox.append(
+      dialogTitle,
+      dialogMessage,
+      dialogInput,
+      dialogError,
+      dialogActions,
+    );
+    dialogOverlay.append(dialogBox);
+
+    root.append(toolbar, body, status, menu, dialogOverlay);
 
     let currentPath = ROOT_PATH;
     let entries: DirEntry[] = [];
     let selected: DirEntry | null = null;
     let selectedRow: HTMLButtonElement | null = null;
+    let clipboard: FileClipboard | null = null;
+    let previewGeneration = 0;
+
+    let dragging: { entry: DirEntry; path: string } | null = null;
+    let dropTarget: HTMLElement | null = null;
+
+    let dialogKind: "rename" | "delete" | null = null;
+    let dialogTarget: DirEntry | null = null;
+    let dialogBusy = false;
 
     const setStatus = (message: string): void => {
       status.textContent = message;
+    };
+
+    const setClipboard = (item: FileClipboard | null): void => {
+      clipboard = item;
+      pasteButton.disabled = item === null;
     };
 
     const resolveEntry = (entry: DirEntry): string => {
@@ -121,21 +266,56 @@ export const fileManagerApp: AppDefinition = {
       return normalized.ok ? normalized.value : childPath(currentPath, entry.name);
     };
 
+    const syncAddress = (): void => {
+      addressInput.value = currentPath.toUpperCase();
+    };
+
     const clearPreview = (): void => {
-      preview.textContent = "";
+      previewGeneration += 1;
+      preview.replaceChildren();
     };
 
     const showPreview = async (entry: DirEntry): Promise<void> => {
+      const generation = (previewGeneration += 1);
       if (entry.type === "dir") {
         preview.textContent = "Directory";
         return;
       }
-      const contentResult = await ctx.vfs.readFile(resolveEntry(entry));
-      if (!contentResult.ok) {
-        preview.textContent = formatVfsError(contentResult.error);
+      if (entry.type === "file" && /\.png$/i.test(entry.name)) {
+        preview.textContent = "Loading image...";
+        const contentResult = await ctx.vfs.readFile(resolveEntry(entry));
+        if (generation !== previewGeneration) {
+          return;
+        }
+        if (!contentResult.ok) {
+          preview.textContent = formatVfsError(contentResult.error);
+          return;
+        }
+        if (!PNG_DATA_URL.test(contentResult.value)) {
+          preview.textContent = "Invalid image";
+          return;
+        }
+        const image = document.createElement("img");
+        image.className = "fm-preview-image";
+        image.alt = entry.name;
+        image.src = contentResult.value;
+        image.addEventListener("error", () => {
+          if (generation !== previewGeneration) {
+            return;
+          }
+          preview.replaceChildren();
+          preview.textContent = "Invalid image";
+        });
+        preview.replaceChildren(image);
         return;
       }
-      preview.textContent = contentResult.value;
+      const contentResult = await ctx.vfs.readFile(resolveEntry(entry));
+      if (generation !== previewGeneration) {
+        return;
+      }
+      preview.textContent = contentResult.ok
+        ? contentResult.value
+        : formatVfsError(contentResult.error);
     };
 
     const clearSelection = (): void => {
@@ -152,6 +332,65 @@ export const fileManagerApp: AppDefinition = {
       row.classList.add("fm-entry-selected");
       selected = entry;
       void showPreview(entry);
+    };
+
+    const selectByName = (name: string): void => {
+      const target = entries.find(
+        (entry) => entry.name.toLowerCase() === name.toLowerCase(),
+      );
+      if (!target) {
+        return;
+      }
+      const rows = list.querySelectorAll<HTMLButtonElement>(".fm-entry");
+      const row = Array.from(rows).find(
+        (candidate) => candidate.dataset["name"]?.toLowerCase() === name.toLowerCase(),
+      );
+      if (row) {
+        selectEntry(target, row);
+      }
+    };
+
+    const renderPath = (): void => {
+      pathLabel.replaceChildren();
+      const addCrumb = (label: string, path: string): void => {
+        const crumb = document.createElement("button");
+        crumb.type = "button";
+        crumb.className = "fm-crumb";
+        crumb.dataset["path"] = path;
+        crumb.textContent = label.toUpperCase();
+        crumb.addEventListener("click", () => {
+          void navigate(path);
+        });
+        pathLabel.append(crumb);
+      };
+      const addSeparator = (): void => {
+        const separator = document.createElement("span");
+        separator.className = "fm-crumb-sep";
+        separator.setAttribute("aria-hidden", "true");
+        separator.textContent = "\\";
+        pathLabel.append(separator);
+      };
+
+      const segments = pathSegments(currentPath);
+      if (segments.length === 0) {
+        addCrumb("C:\\", ROOT_PATH);
+        return;
+      }
+      addCrumb("C:", ROOT_PATH);
+      let accumulated = ROOT_PATH;
+      for (const segment of segments) {
+        addSeparator();
+        accumulated = childPath(accumulated, segment);
+        addCrumb(segment, accumulated);
+      }
+    };
+
+    const openEntry = (entry: DirEntry): void => {
+      if (entry.type === "dir") {
+        void navigate(resolveEntry(entry));
+        return;
+      }
+      kernelBus.emit(FILE_OPEN_EVENT, { path: resolveEntry(entry) });
     };
 
     const collectFolders = async (
@@ -180,16 +419,81 @@ export const fileManagerApp: AppDefinition = {
       }
     };
 
+    const clearDropHighlight = (): void => {
+      dropTarget?.classList.remove("fm-drop-target");
+      dropTarget = null;
+    };
+
+    const markDropTarget = (event: DragEvent, element: HTMLElement): void => {
+      if (!dragging) {
+        return;
+      }
+      event.preventDefault();
+      if (event.dataTransfer) {
+        event.dataTransfer.dropEffect = "move";
+      }
+      if (dropTarget !== element) {
+        clearDropHighlight();
+        element.classList.add("fm-drop-target");
+        dropTarget = element;
+      }
+    };
+
+    const dropOnFolder = (event: DragEvent, targetPath: string): void => {
+      event.preventDefault();
+      const item = dragging;
+      dragging = null;
+      clearDropHighlight();
+      if (!item) {
+        return;
+      }
+      const destination = childPath(targetPath, item.entry.name);
+      const normalized = ctx.vfs.normalize(destination, currentPath);
+      if (!normalized.ok) {
+        setStatus(formatVfsError(normalized.error));
+        return;
+      }
+      if (normalized.value === item.path) {
+        setStatus("Item is already in this folder");
+        return;
+      }
+      void (async () => {
+        const result = await ctx.vfs.move(item.path, destination);
+        if (!result.ok) {
+          setStatus(formatVfsError(result.error));
+          return;
+        }
+        const message = `Moved ${item.entry.name} to ${targetPath.toUpperCase()}`;
+        setStatus(message);
+        await refresh({ status: message });
+      })();
+    };
+
+    const beginDrag = (event: DragEvent, entry: DirEntry, path: string): void => {
+      dragging = { entry, path };
+      clearDropHighlight();
+      const transfer = event.dataTransfer;
+      if (transfer) {
+        transfer.effectAllowed = "move";
+        transfer.setData("text/plain", entry.name);
+      }
+    };
+
+    const endDrag = (): void => {
+      const cancelled = dragging !== null;
+      dragging = null;
+      clearDropHighlight();
+      if (cancelled) {
+        setStatus("Move cancelled");
+      }
+    };
+
     const renderTree = async (): Promise<void> => {
       const folders: TreeFolder[] = [];
       await collectFolders(ROOT_PATH, 1, folders);
       tree.replaceChildren();
 
-      const addNode = (
-        label: string,
-        path: string,
-        depth: number,
-      ): void => {
+      const addNode = (label: string, path: string, depth: number): void => {
         const node = document.createElement("button");
         node.type = "button";
         node.className = "fm-tree-node";
@@ -201,6 +505,12 @@ export const fileManagerApp: AppDefinition = {
         }
         node.addEventListener("click", () => {
           void navigate(path);
+        });
+        node.addEventListener("dragover", (event) => {
+          markDropTarget(event, node);
+        });
+        node.addEventListener("drop", (event) => {
+          dropOnFolder(event, path);
         });
         tree.append(node);
       };
@@ -218,6 +528,7 @@ export const fileManagerApp: AppDefinition = {
         row.type = "button";
         row.className = "fm-entry";
         row.dataset["name"] = entry.name;
+        row.draggable = true;
         if (entry.type === "dir") {
           row.classList.add("fm-entry-dir");
         }
@@ -235,23 +546,39 @@ export const fileManagerApp: AppDefinition = {
           selectEntry(entry, row);
         });
         row.addEventListener("dblclick", () => {
-          if (entry.type === "dir") {
-            void navigate(resolveEntry(entry));
-          } else {
-            kernelBus.emit(FILE_OPEN_EVENT, {
-              path: resolveEntry(entry),
-            });
-          }
+          openEntry(entry);
         });
+        row.addEventListener("contextmenu", (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          selectEntry(entry, row);
+          showEntryMenu(entry, event.clientX, event.clientY);
+        });
+        row.addEventListener("dragstart", (event) => {
+          beginDrag(event, entry, resolveEntry(entry));
+        });
+        row.addEventListener("dragend", () => {
+          endDrag();
+        });
+        if (entry.type === "dir") {
+          row.addEventListener("dragover", (event) => {
+            markDropTarget(event, row);
+          });
+          row.addEventListener("drop", (event) => {
+            dropOnFolder(event, resolveEntry(entry));
+          });
+        }
         list.append(row);
       }
     };
 
-    const refresh = async (): Promise<void> => {
-      pathLabel.textContent = currentPath.toUpperCase();
+    const refresh = async (options: FileRefreshOptions = {}): Promise<void> => {
+      renderPath();
+      syncAddress();
       upButton.disabled = currentPath === ROOT_PATH;
       clearSelection();
       clearPreview();
+      closeMenu();
 
       const result = await ctx.vfs.ls(currentPath);
       if (!result.ok) {
@@ -260,10 +587,13 @@ export const fileManagerApp: AppDefinition = {
       } else {
         entries = result.value;
         setStatus(
-          `${entries.length} item(s) in ${currentPath.toUpperCase()}`,
+          options.status ?? `${entries.length} item(s) in ${currentPath.toUpperCase()}`,
         );
       }
       renderList();
+      if (options.selectName !== undefined) {
+        selectByName(options.selectName);
+      }
       await renderTree();
     };
 
@@ -271,19 +601,460 @@ export const fileManagerApp: AppDefinition = {
       const normalized = ctx.vfs.normalize(path, currentPath);
       if (!normalized.ok) {
         setStatus(formatVfsError(normalized.error));
+        syncAddress();
         return;
       }
       const stat = await ctx.vfs.stat(normalized.value);
       if (!stat.ok) {
         setStatus(formatVfsError(stat.error));
+        syncAddress();
         return;
       }
       if (stat.value.type !== "dir") {
         setStatus(`Not a directory: ${normalized.value}`);
+        syncAddress();
         return;
       }
       currentPath = normalized.value;
       await refresh();
+    };
+
+    const createFile = async (): Promise<void> => {
+      const name = nameInput.value.trim();
+      if (name.length === 0) {
+        setStatus("Enter a file name");
+        nameInput.focus();
+        return;
+      }
+      const pathResult = ctx.vfs.normalize(name, currentPath);
+      if (!pathResult.ok) {
+        setStatus(formatVfsError(pathResult.error));
+        return;
+      }
+      const rawTarget = isAbsolutePath(name) ? name : childPath(currentPath, name);
+      const exists = await ctx.vfs.exists(rawTarget);
+      if (!exists.ok) {
+        setStatus(formatVfsError(exists.error));
+        return;
+      }
+      if (exists.value) {
+        setStatus(`File already exists: ${pathResult.value.toUpperCase()}`);
+        return;
+      }
+      const result = await ctx.vfs.writeFile(rawTarget, "");
+      if (!result.ok) {
+        setStatus(formatVfsError(result.error));
+        return;
+      }
+      nameInput.value = "";
+      const message = `Created ${pathResult.value.toUpperCase()}`;
+      setStatus(message);
+      await refresh({ selectName: baseName(pathResult.value), status: message });
+    };
+
+    const createFolder = async (): Promise<void> => {
+      const name = nameInput.value.trim();
+      if (name.length === 0) {
+        setStatus("Enter a folder name");
+        nameInput.focus();
+        return;
+      }
+      const pathResult = ctx.vfs.normalize(name, currentPath);
+      if (!pathResult.ok) {
+        setStatus(formatVfsError(pathResult.error));
+        return;
+      }
+      const rawTarget = isAbsolutePath(name) ? name : childPath(currentPath, name);
+      const result = await ctx.vfs.mkdir(rawTarget);
+      if (!result.ok) {
+        setStatus(formatVfsError(result.error));
+        return;
+      }
+      nameInput.value = "";
+      const message = `Created ${pathResult.value.toUpperCase()}`;
+      setStatus(message);
+      await refresh({ selectName: baseName(pathResult.value), status: message });
+    };
+
+    const copySelected = (): void => {
+      if (!selected) {
+        setStatus("Select an item to copy");
+        return;
+      }
+      setClipboard({
+        mode: "copy",
+        path: resolveEntry(selected),
+        name: selected.name,
+        type: selected.type,
+      });
+      setStatus(`Copied ${selected.name}`);
+    };
+
+    const cutSelected = (): void => {
+      if (!selected) {
+        setStatus("Select an item to cut");
+        return;
+      }
+      setClipboard({
+        mode: "cut",
+        path: resolveEntry(selected),
+        name: selected.name,
+        type: selected.type,
+      });
+      setStatus(`Cut ${selected.name}`);
+    };
+
+    const pasteClipboard = async (): Promise<void> => {
+      if (!clipboard) {
+        setStatus("Clipboard is empty");
+        return;
+      }
+      const item = clipboard;
+      const destination = childPath(currentPath, item.name);
+      const normalized = ctx.vfs.normalize(destination, currentPath);
+      if (!normalized.ok) {
+        setStatus(formatVfsError(normalized.error));
+        return;
+      }
+      if (normalized.value === item.path) {
+        setStatus("Item is already in this folder");
+        return;
+      }
+      const result =
+        item.mode === "copy"
+          ? await ctx.vfs.copy(item.path, destination)
+          : await ctx.vfs.move(item.path, destination);
+      if (!result.ok) {
+        setStatus(formatVfsError(result.error));
+        return;
+      }
+      if (item.mode === "cut") {
+        setClipboard(null);
+      }
+      const message =
+        item.mode === "copy"
+          ? `Copied ${item.name} to ${currentPath.toUpperCase()}`
+          : `Moved ${item.name} to ${currentPath.toUpperCase()}`;
+      setStatus(message);
+      await refresh({ selectName: item.name, status: message });
+    };
+
+    const closeDialog = (): void => {
+      dialogOverlay.hidden = true;
+      dialogKind = null;
+      dialogTarget = null;
+      dialogBusy = false;
+      dialogInput.value = "";
+      dialogError.textContent = "";
+    };
+
+    const cancelDialog = (): void => {
+      const kind = dialogKind;
+      closeDialog();
+      if (kind === "rename") {
+        setStatus("Rename cancelled");
+      } else if (kind === "delete") {
+        setStatus("Delete cancelled");
+      }
+    };
+
+    const openRenameDialog = (): void => {
+      if (!selected) {
+        setStatus("Select an item to rename");
+        return;
+      }
+      closeMenu();
+      const target = selected;
+      dialogKind = "rename";
+      dialogTarget = target;
+      dialogBusy = false;
+      dialogTitle.textContent = "Rename";
+      dialogMessage.textContent = `New name for ${target.name}:`;
+      dialogInput.hidden = false;
+      dialogInput.value = target.name;
+      dialogInput.setAttribute("aria-label", "New name");
+      dialogError.textContent = "";
+      dialogOk.textContent = "Rename";
+      dialogCancel.textContent = "Cancel";
+      dialogOverlay.hidden = false;
+      dialogInput.focus();
+      dialogInput.select();
+    };
+
+    const openDeleteDialog = (): void => {
+      if (!selected) {
+        setStatus("Select an item to delete");
+        return;
+      }
+      closeMenu();
+      const target = selected;
+      dialogKind = "delete";
+      dialogTarget = target;
+      dialogBusy = false;
+      dialogTitle.textContent = "Delete";
+      dialogMessage.textContent =
+        target.type === "dir"
+          ? `Delete folder ${target.name} and its contents?`
+          : `Delete ${target.name}?`;
+      dialogInput.hidden = true;
+      dialogInput.value = "";
+      dialogError.textContent = "";
+      dialogOk.textContent = "Delete";
+      dialogCancel.textContent = "Cancel";
+      dialogOverlay.hidden = false;
+      dialogOk.focus();
+    };
+
+    const confirmDialog = async (): Promise<void> => {
+      if (dialogKind === null || dialogBusy) {
+        return;
+      }
+      const target = dialogTarget;
+      if (!target) {
+        closeDialog();
+        return;
+      }
+
+      if (dialogKind === "rename") {
+        const newName = dialogInput.value.trim();
+        if (newName.length === 0) {
+          dialogError.textContent = "Name cannot be empty";
+          setStatus("Enter a new name");
+          dialogInput.focus();
+          return;
+        }
+        const nameError = validateName(newName);
+        if (nameError) {
+          const message = formatVfsError(nameError);
+          dialogError.textContent = message;
+          setStatus(message);
+          dialogInput.focus();
+          return;
+        }
+        const oldPath = resolveEntry(target);
+        const destination = childPath(currentPath, newName);
+        const normalized = ctx.vfs.normalize(destination, currentPath);
+        if (!normalized.ok) {
+          const message = formatVfsError(normalized.error);
+          dialogError.textContent = message;
+          setStatus(message);
+          return;
+        }
+        if (normalized.value === oldPath) {
+          closeDialog();
+          setStatus("Name unchanged");
+          return;
+        }
+        dialogBusy = true;
+        const result = await ctx.vfs.move(oldPath, destination);
+        dialogBusy = false;
+        if (!result.ok) {
+          const message = formatVfsError(result.error);
+          dialogError.textContent = message;
+          setStatus(message);
+          return;
+        }
+        if (clipboard) {
+          if (clipboard.path === oldPath) {
+            setClipboard({
+              ...clipboard,
+              path: normalized.value,
+              name: newName,
+            });
+          } else if (clipboard.path.startsWith(`${oldPath}\\`)) {
+            setClipboard(null);
+          }
+        }
+        const message = `Renamed ${target.name} to ${newName}`;
+        closeDialog();
+        setStatus(message);
+        await refresh({ selectName: newName, status: message });
+        return;
+      }
+
+      const targetPath = resolveEntry(target);
+      dialogBusy = true;
+      const result = await ctx.vfs.rm(targetPath, {
+        recursive: target.type === "dir",
+      });
+      dialogBusy = false;
+      if (!result.ok) {
+        const message = formatVfsError(result.error);
+        dialogError.textContent = message;
+        setStatus(message);
+        return;
+      }
+      if (
+        clipboard &&
+        (clipboard.path === targetPath ||
+          clipboard.path.startsWith(`${targetPath}\\`))
+      ) {
+        setClipboard(null);
+      }
+      const message = `Deleted ${targetPath.toUpperCase()}`;
+      closeDialog();
+      setStatus(message);
+      await refresh({ status: message });
+    };
+
+    const showMenu = (
+      items: FileMenuAction[],
+      clientX: number,
+      clientY: number,
+    ): void => {
+      menu.replaceChildren();
+      for (const item of items) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "fm-menu-item";
+        button.setAttribute("role", "menuitem");
+        button.textContent = item.label;
+        button.disabled = item.disabled === true;
+        button.addEventListener("click", () => {
+          closeMenu();
+          item.action();
+        });
+        menu.append(button);
+      }
+      menu.hidden = false;
+      const rootRect = root.getBoundingClientRect();
+      const menuRect = menu.getBoundingClientRect();
+      const maxLeft = Math.max(0, root.clientWidth - menuRect.width);
+      const maxTop = Math.max(0, root.clientHeight - menuRect.height);
+      const left = Math.min(Math.max(0, clientX - rootRect.left), maxLeft);
+      const top = Math.min(Math.max(0, clientY - rootRect.top), maxTop);
+      menu.style.left = `${left}px`;
+      menu.style.top = `${top}px`;
+    };
+
+    const showEntryMenu = (
+      entry: DirEntry,
+      clientX: number,
+      clientY: number,
+    ): void => {
+      showMenu(
+        [
+          { label: "Open", action: () => openEntry(entry) },
+          { label: "Rename", action: () => openRenameDialog() },
+          { label: "Copy", action: () => copySelected() },
+          { label: "Cut", action: () => cutSelected() },
+          {
+            label: "Paste",
+            action: () => {
+              void pasteClipboard();
+            },
+            disabled: clipboard === null,
+          },
+          { label: "Delete", action: () => openDeleteDialog() },
+          {
+            label: "Refresh",
+            action: () => {
+              void refresh();
+            },
+          },
+        ],
+        clientX,
+        clientY,
+      );
+    };
+
+    const showEmptyMenu = (clientX: number, clientY: number): void => {
+      showMenu(
+        [
+          {
+            label: "New File",
+            action: () => {
+              void createFile();
+            },
+          },
+          {
+            label: "New Folder",
+            action: () => {
+              void createFolder();
+            },
+          },
+          {
+            label: "Paste",
+            action: () => {
+              void pasteClipboard();
+            },
+            disabled: clipboard === null,
+          },
+          {
+            label: "Refresh",
+            action: () => {
+              void refresh();
+            },
+          },
+        ],
+        clientX,
+        clientY,
+      );
+    };
+
+    const closeMenu = (): void => {
+      menu.hidden = true;
+    };
+
+    const isTextEntry = (target: EventTarget | null): boolean =>
+      target instanceof HTMLInputElement ||
+      target instanceof HTMLTextAreaElement ||
+      (target instanceof HTMLElement && target.isContentEditable);
+
+    const onRootKeyDown = (event: KeyboardEvent): void => {
+      if (dialogKind !== null) {
+        return;
+      }
+      if (isTextEntry(event.target)) {
+        return;
+      }
+      const ctrl = event.ctrlKey || event.metaKey;
+      const key = event.key.toLowerCase();
+      if (ctrl && key === "c") {
+        event.preventDefault();
+        copySelected();
+        return;
+      }
+      if (ctrl && key === "x") {
+        event.preventDefault();
+        cutSelected();
+        return;
+      }
+      if (ctrl && key === "v") {
+        event.preventDefault();
+        void pasteClipboard();
+        return;
+      }
+      if (event.key === "F2") {
+        event.preventDefault();
+        openRenameDialog();
+        return;
+      }
+      if (event.key === "Delete") {
+        event.preventDefault();
+        openDeleteDialog();
+        return;
+      }
+      if (event.key === "Escape" && !menu.hidden) {
+        event.preventDefault();
+        closeMenu();
+      }
+    };
+
+    const onDocumentMouseDown = (event: MouseEvent): void => {
+      if (menu.hidden) {
+        return;
+      }
+      if (event.target instanceof Node && menu.contains(event.target)) {
+        return;
+      }
+      closeMenu();
+    };
+
+    const onDocumentKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === "Escape" && !menu.hidden) {
+        closeMenu();
+      }
     };
 
     upButton.addEventListener("click", () => {
@@ -292,33 +1063,23 @@ export const fileManagerApp: AppDefinition = {
       }
     });
 
-    const createFolder = async (): Promise<void> => {
-      const name = nameInput.value.trim();
-      if (name.length === 0) {
-        setStatus("Enter a folder name");
-        return;
-      }
-      const pathResult = ctx.vfs.normalize(name, currentPath);
-      if (!pathResult.ok) {
-        setStatus(formatVfsError(pathResult.error));
-        return;
-      }
-      const rawTarget = /^[cC]:\\/.test(name)
-        ? name
-        : childPath(currentPath, name);
-      const result = await ctx.vfs.mkdir(rawTarget);
-      if (!result.ok) {
-        setStatus(formatVfsError(result.error));
-        return;
-      }
-      nameInput.value = "";
-      setStatus(`Created ${pathResult.value.toUpperCase()}`);
-      await refresh();
-    };
-
-    mkdirButton.addEventListener("click", () => {
-      void createFolder();
+    refreshButton.addEventListener("click", () => {
+      void refresh();
     });
+
+    addressInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        void navigate(addressInput.value);
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        syncAddress();
+      }
+    });
+    addressInput.addEventListener("blur", () => {
+      syncAddress();
+    });
+
     nameInput.addEventListener("keydown", (event) => {
       if (event.key === "Enter") {
         event.preventDefault();
@@ -326,27 +1087,80 @@ export const fileManagerApp: AppDefinition = {
       }
     });
 
+    newFileButton.addEventListener("click", () => {
+      void createFile();
+    });
+    mkdirButton.addEventListener("click", () => {
+      void createFolder();
+    });
+    renameButton.addEventListener("click", () => {
+      openRenameDialog();
+    });
+    copyButton.addEventListener("click", () => {
+      copySelected();
+    });
+    cutButton.addEventListener("click", () => {
+      cutSelected();
+    });
+    pasteButton.addEventListener("click", () => {
+      void pasteClipboard();
+    });
     deleteButton.addEventListener("click", () => {
-      if (!selected) {
-        setStatus("Select an item to delete");
-        return;
-      }
-      const target = selected;
-      const path = resolveEntry(target);
-      void (async () => {
-        const result = await ctx.vfs.rm(path, {
-          recursive: target.type === "dir",
-        });
-        if (!result.ok) {
-          setStatus(formatVfsError(result.error));
-          return;
-        }
-        setStatus(`Deleted ${path.toUpperCase()}`);
-        await refresh();
-      })();
+      openDeleteDialog();
     });
 
+    dialogOk.addEventListener("click", () => {
+      void confirmDialog();
+    });
+    dialogCancel.addEventListener("click", () => {
+      cancelDialog();
+    });
+    dialogBox.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        cancelDialog();
+        return;
+      }
+      if (event.key === "Enter") {
+        if (event.target === dialogInput) {
+          event.preventDefault();
+          event.stopPropagation();
+          void confirmDialog();
+        } else if (
+          dialogInput.hidden &&
+          !(event.target instanceof HTMLButtonElement)
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+          void confirmDialog();
+        }
+      }
+    });
+
+    list.addEventListener("contextmenu", (event) => {
+      if (event.target instanceof Element && event.target.closest(".fm-entry")) {
+        return;
+      }
+      event.preventDefault();
+      showEmptyMenu(event.clientX, event.clientY);
+    });
+
+    menu.addEventListener("contextmenu", (event) => {
+      event.preventDefault();
+    });
+
+    root.addEventListener("keydown", onRootKeyDown);
+    document.addEventListener("mousedown", onDocumentMouseDown);
+    document.addEventListener("keydown", onDocumentKeyDown);
+
     void refresh();
-    return { root };
+    return {
+      root,
+      dispose() {
+        document.removeEventListener("mousedown", onDocumentMouseDown);
+        document.removeEventListener("keydown", onDocumentKeyDown);
+      },
+    };
   },
 };

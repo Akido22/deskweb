@@ -402,14 +402,25 @@ try {
   pass("Paint saved PAINT.PNG into the VFS");
   await paintFileManager.locator('.fm-entry[data-name="PAINT.PNG"]').click();
   await page.waitForFunction(
-    () =>
-      (
-        document.querySelector(".wm-window .fm-preview")?.textContent ?? ""
-      ).startsWith("data:image/png;base64,"),
+    () => {
+      const image = document.querySelector(
+        ".wm-window .fm-preview img.fm-preview-image",
+      );
+      return (
+        image instanceof HTMLImageElement &&
+        image.getAttribute("src")?.startsWith("data:image/png;base64,") === true
+      );
+    },
     undefined,
     { timeout: 5_000 },
   );
-  pass("Paint stores the image as a PNG data URL string");
+  const previewImageSource = await paintFileManager
+    .locator(".fm-preview img.fm-preview-image")
+    .getAttribute("src");
+  check(
+    previewImageSource?.startsWith("data:image/png;base64,") === true,
+    "File Manager previews PNG files as images",
+  );
 
   await page
     .locator(".taskbar-window-button")
@@ -488,6 +499,273 @@ try {
   check(
     (await windowByTitle("Paint").count()) === 1,
     "Paint stays a singleton when reopened from File Manager",
+  );
+  await closeAllWindows();
+
+  await openViaStart("fm");
+  const fmOps = windowByTitle("File Manager");
+  const fmOpsList = fmOps.locator(".fm-list");
+  const fmOpsAddress = fmOps.locator(".fm-address");
+  const waitForFmPath = async (expected) => {
+    await page.waitForFunction(
+      (path) =>
+        document.querySelector(".wm-window .fm-path")?.textContent === path,
+      expected,
+      { timeout: 5_000 },
+    );
+  };
+  const createFmFolder = async (name) => {
+    await fmOps.locator(".fm-name-input").fill(name);
+    await fmOps.locator(".fm-mkdir").click();
+    await fmOps
+      .locator(`.fm-entry[data-name="${name}"]`)
+      .waitFor({ timeout: 5_000 });
+  };
+  const createFmFile = async (name) => {
+    await fmOps.locator(".fm-name-input").fill(name);
+    await fmOps.locator(".fm-new-file").click();
+    await fmOps
+      .locator(`.fm-entry[data-name="${name}"]`)
+      .waitFor({ timeout: 5_000 });
+  };
+  await fmOps
+    .locator('.fm-entry[data-name="DESKWEB"]')
+    .waitFor({ timeout: 5_000 });
+
+  await fmOpsAddress.fill("C:\\DESKWEB\\DOCS");
+  await fmOpsAddress.press("Enter");
+  await fmOps
+    .locator('.fm-entry[data-name="PAINT.PNG"]')
+    .waitFor({ timeout: 5_000 });
+  const typedPath = (await fmOps.locator(".fm-path").textContent()) ?? "";
+  check(
+    typedPath === "C:\\DESKWEB\\DOCS",
+    "File Manager address bar navigates to a typed path",
+    typedPath,
+  );
+  const crumbLabels = await fmOps.locator(".fm-crumb").allTextContents();
+  check(
+    crumbLabels.join("|") === "C:|DESKWEB|DOCS",
+    "File Manager breadcrumbs render the path segments",
+    crumbLabels.join("|"),
+  );
+  await fmOps.locator(".fm-crumb").first().click();
+  await waitForFmPath("C:\\");
+  check(
+    (await fmOps.locator(".fm-path").textContent()) === "C:\\",
+    "File Manager breadcrumb navigates to the root",
+  );
+
+  await createFmFile("ACCEPT.TXT");
+  const createdStatus = (await fmOps.locator(".fm-status").textContent()) ?? "";
+  check(
+    createdStatus.includes("Created") &&
+      (await fmOps.locator('.fm-entry[data-name="ACCEPT.TXT"]').count()) === 1,
+    "File Manager New File creates an empty file",
+    createdStatus,
+  );
+
+  const acceptRow = fmOps.locator('.fm-entry[data-name="ACCEPT.TXT"]');
+  await acceptRow.click();
+  await acceptRow.press("F2");
+  await fmOps
+    .locator(".fm-dialog-overlay")
+    .waitFor({ state: "visible", timeout: 5_000 });
+  const renameInputValue = await fmOps
+    .locator(".fm-dialog-input")
+    .inputValue();
+  check(
+    renameInputValue === "ACCEPT.TXT",
+    "F2 opens the in-window rename prompt with the current name",
+    renameInputValue,
+  );
+  await fmOps.locator(".fm-dialog-input").fill("RENAMED.TXT");
+  await fmOps.locator(".fm-dialog-ok").click();
+  await fmOps
+    .locator('.fm-entry[data-name="RENAMED.TXT"]')
+    .waitFor({ timeout: 5_000 });
+  check(
+    (await fmOps.locator('.fm-entry[data-name="ACCEPT.TXT"]').count()) === 0,
+    "F2 rename replaces the old file name",
+  );
+  const renameStatus = (await fmOps.locator(".fm-status").textContent()) ?? "";
+  check(
+    renameStatus.includes("Renamed"),
+    "F2 rename reports success",
+    renameStatus,
+  );
+
+  await createFmFolder("SRC");
+  await createFmFolder("DST");
+  await fmOps.locator('.fm-entry[data-name="SRC"]').dblclick();
+  await waitForFmPath("C:\\SRC");
+  await createFmFile("SAMPLE.TXT");
+  await fmOps.locator('.fm-entry[data-name="SAMPLE.TXT"]').click();
+  await fmOps.locator(".fm-copy").click();
+  const copyStatus = (await fmOps.locator(".fm-status").textContent()) ?? "";
+  check(
+    copyStatus.includes("Copied SAMPLE.TXT"),
+    "File Manager Copy stores the selected file",
+    copyStatus,
+  );
+  await fmOps.locator(".fm-crumb").first().click();
+  await waitForFmPath("C:\\");
+  await fmOps.locator('.fm-entry[data-name="DST"]').dblclick();
+  await waitForFmPath("C:\\DST");
+  await fmOps.locator(".fm-paste").click();
+  await fmOps
+    .locator('.fm-entry[data-name="SAMPLE.TXT"]')
+    .waitFor({ timeout: 5_000 });
+  check(
+    (await fmOps.locator('.fm-entry[data-name="SAMPLE.TXT"]').count()) === 1,
+    "Copy/Paste copies the file into the current folder",
+  );
+
+  await createFmFile("MOVE.TXT");
+  await fmOps.locator('.fm-entry[data-name="MOVE.TXT"]').click();
+  await fmOps.locator(".fm-cut").click();
+  const cutStatus = (await fmOps.locator(".fm-status").textContent()) ?? "";
+  check(
+    cutStatus.includes("Cut MOVE.TXT"),
+    "File Manager Cut stores the selected file",
+    cutStatus,
+  );
+  await fmOps.locator(".fm-crumb").first().click();
+  await waitForFmPath("C:\\");
+  await fmOps.locator('.fm-entry[data-name="SRC"]').dblclick();
+  await waitForFmPath("C:\\SRC");
+  await fmOps.locator(".fm-paste").click();
+  await fmOps
+    .locator('.fm-entry[data-name="MOVE.TXT"]')
+    .waitFor({ timeout: 5_000 });
+  const moveStatus = (await fmOps.locator(".fm-status").textContent()) ?? "";
+  check(
+    moveStatus.includes("Moved MOVE.TXT"),
+    "Cut/Paste moves the file into the current folder",
+    moveStatus,
+  );
+  await fmOps.locator(".fm-crumb").first().click();
+  await waitForFmPath("C:\\");
+  await fmOps.locator('.fm-entry[data-name="DST"]').dblclick();
+  await waitForFmPath("C:\\DST");
+  await fmOps
+    .locator('.fm-entry[data-name="SAMPLE.TXT"]')
+    .waitFor({ timeout: 5_000 });
+  check(
+    (await fmOps.locator('.fm-entry[data-name="MOVE.TXT"]').count()) === 0,
+    "Cut/Paste removes the source file from the old folder",
+  );
+
+  await fmOps.locator('.fm-entry[data-name="SAMPLE.TXT"]').click();
+  await fmOps.locator(".fm-delete").click();
+  await fmOps
+    .locator(".fm-dialog-overlay")
+    .waitFor({ state: "visible", timeout: 5_000 });
+  const deleteMessage =
+    (await fmOps.locator(".fm-dialog-message").textContent()) ?? "";
+  check(
+    deleteMessage.includes("SAMPLE.TXT"),
+    "Delete asks for confirmation and names the target",
+    deleteMessage,
+  );
+  await page.keyboard.press("Escape");
+  check(
+    await fmOps.locator(".fm-dialog-overlay").isHidden(),
+    "Escape cancels the delete confirmation",
+  );
+  check(
+    (await fmOps.locator('.fm-entry[data-name="SAMPLE.TXT"]').count()) === 1,
+    "Cancelled delete keeps the file",
+  );
+  const cancelStatus = (await fmOps.locator(".fm-status").textContent()) ?? "";
+  check(
+    cancelStatus.includes("Delete cancelled"),
+    "Cancelled delete is reported in the status bar",
+    cancelStatus,
+  );
+  await fmOps.locator(".fm-delete").click();
+  await fmOps.locator(".fm-dialog-ok").click();
+  await fmOps
+    .locator('.fm-entry[data-name="SAMPLE.TXT"]')
+    .waitFor({ state: "detached", timeout: 5_000 });
+  check(
+    (await fmOps.locator('.fm-entry[data-name="SAMPLE.TXT"]').count()) === 0,
+    "Confirmed delete removes the file",
+  );
+
+  await fmOps.locator(".fm-crumb").first().click();
+  await waitForFmPath("C:\\");
+  const rowForMenu = fmOps.locator('.fm-entry[data-name="persist.txt"]');
+  await rowForMenu.waitFor({ timeout: 5_000 });
+  const contextMenu = fmOps.locator(".fm-menu");
+  await rowForMenu.click({ button: "right" });
+  await contextMenu.waitFor({ state: "visible", timeout: 5_000 });
+  const rowMenuItems = await contextMenu.locator(".fm-menu-item").allTextContents();
+  check(
+    ["Open", "Rename", "Copy", "Cut", "Paste", "Delete"].every((label) =>
+      rowMenuItems.includes(label),
+    ),
+    "Right-click row context menu lists file actions",
+    rowMenuItems.join(", "),
+  );
+  await page.keyboard.press("Escape");
+  check(
+    await contextMenu.isHidden(),
+    "Context menu closes on Escape",
+  );
+  await rowForMenu.click({ button: "right" });
+  await fmOps.locator(".fm-status").click();
+  check(
+    await contextMenu.isHidden(),
+    "Context menu closes on a click outside the menu",
+  );
+  const fmListBox = await fmOpsList.boundingBox();
+  if (!fmListBox) {
+    throw new Error("File Manager list has no layout box");
+  }
+  await fmOpsList.click({
+    button: "right",
+    position: { x: fmListBox.width - 8, y: fmListBox.height - 8 },
+  });
+  await contextMenu.waitFor({ state: "visible", timeout: 5_000 });
+  const emptyMenuItems = await contextMenu
+    .locator(".fm-menu-item")
+    .allTextContents();
+  check(
+    ["New File", "New Folder", "Paste", "Refresh"].every((label) =>
+      emptyMenuItems.includes(label),
+    ),
+    "Empty-area context menu lists creation and paste actions",
+    emptyMenuItems.join(", "),
+  );
+  await page.keyboard.press("Escape");
+  check(
+    await contextMenu.isHidden(),
+    "Empty-area context menu closes on Escape",
+  );
+
+  await createFmFolder("DROPBOX");
+  await createFmFile("DRAG.TXT");
+  await fmOps
+    .locator('.fm-entry[data-name="DRAG.TXT"]')
+    .dragTo(fmOps.locator('.fm-entry[data-name="DROPBOX"]'));
+  await fmOps
+    .locator('.fm-entry[data-name="DRAG.TXT"]')
+    .waitFor({ state: "detached", timeout: 5_000 });
+  const dragStatus = (await fmOps.locator(".fm-status").textContent()) ?? "";
+  check(
+    dragStatus.includes("Moved DRAG.TXT"),
+    "Drag and drop moves a file onto a folder",
+    dragStatus,
+  );
+  await fmOps.locator('.fm-entry[data-name="DROPBOX"]').dblclick();
+  await waitForFmPath("C:\\DROPBOX");
+  await fmOps
+    .locator('.fm-entry[data-name="DRAG.TXT"]')
+    .waitFor({ timeout: 5_000 });
+  check(
+    (await fmOps.locator('.fm-entry[data-name="DRAG.TXT"]').count()) === 1,
+    "Dropped file is inside the target folder",
   );
   await closeAllWindows();
 
