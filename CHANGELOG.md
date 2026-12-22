@@ -22,6 +22,10 @@ All notable changes to DeskWeb are documented in this file.
   z-order, drag, resize, minimize/maximize/restore, floating/tiled modes,
   and layout persistence.
 - Applications: Terminal, Notepad, Calculator, File Manager, Paint, and About.
+- Notepad editing workflow: New with an in-window unsaved-changes confirmation,
+  Save As dialog, modified indicator, Find/Replace panel, word-wrap toggle,
+  synced line-number gutter, an 8-entry Recent files list persisted in
+  `localStorage`, and window-scoped shortcuts (Ctrl+N/O/S/Shift+S/F/H).
 - Persistence wiring for VFS writes, window layout, and shell history across
   page reloads.
 - PWA manifest, generated PNG/maskable icons, service worker precache, and
@@ -51,7 +55,7 @@ All notable changes to DeskWeb are documented in this file.
 
 ### Verification
 
-- `pnpm test`: 143 tests across 7 files.
+- `pnpm test`: 151 tests across 7 files.
 - `pnpm typecheck` and `pnpm build`: successful.
 - `pnpm verify:offline`: service-worker offline reload passed.
-- `pnpm verify:acceptance`: 103 browser checks passed with no console errors.
+- `pnpm verify:acceptance`: 125 browser checks passed with no console errors.

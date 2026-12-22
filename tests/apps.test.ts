@@ -176,6 +176,355 @@ describe("Notepad app", () => {
       instance.root.querySelector<HTMLInputElement>(".notepad-path")?.value,
     ).toBe("C:\\opened.txt");
   });
+
+  it("confirms before New discards a modified document", async () => {
+    const { ctx } = createContext();
+    const instance = createInstance(ctx, "notepad");
+    const editor = instance.root.querySelector<HTMLTextAreaElement>(
+      ".notepad-editor",
+    );
+    const newButton = instance.root.querySelector<HTMLButtonElement>(
+      ".notepad-new",
+    );
+    const overlay = instance.root.querySelector<HTMLElement>(
+      ".notepad-dialog-overlay",
+    );
+    const cancel = instance.root.querySelector<HTMLButtonElement>(
+      ".notepad-dialog-cancel",
+    );
+    const confirm = instance.root.querySelector<HTMLButtonElement>(
+      ".notepad-dialog-ok",
+    );
+    if (!editor || !newButton || !overlay || !cancel || !confirm) {
+      throw new Error("Notepad New controls missing");
+    }
+    editor.value = "unsaved";
+    editor.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(instance.root.dataset.dirty).toBe("true");
+
+    newButton.click();
+    expect(overlay.hidden).toBe(false);
+    expect(instance.root.querySelector(".notepad-dialog-message")?.textContent)
+      .toContain("Discard");
+    cancel.click();
+    expect(overlay.hidden).toBe(true);
+    expect(editor.value).toBe("unsaved");
+
+    newButton.click();
+    confirm.click();
+    await tick();
+    expect(editor.value).toBe("");
+    expect(
+      instance.root.querySelector<HTMLInputElement>(".notepad-path")?.value,
+    ).toBe("C:\\UNTITLED.TXT");
+    expect(instance.root.dataset.dirty).toBe("false");
+    expect(
+      instance.root.querySelector<HTMLElement>(".notepad-status")?.textContent,
+    ).toContain("New document");
+  });
+
+  it("saves a document to a new path through the Save As dialog", async () => {
+    const { ctx, vfs } = createContext();
+    const instance = createInstance(ctx, "notepad");
+    const editor = instance.root.querySelector<HTMLTextAreaElement>(
+      ".notepad-editor",
+    );
+    const saveAs = instance.root.querySelector<HTMLButtonElement>(
+      ".notepad-save-as",
+    );
+    const overlay = instance.root.querySelector<HTMLElement>(
+      ".notepad-dialog-overlay",
+    );
+    const dialogInput = instance.root.querySelector<HTMLInputElement>(
+      ".notepad-dialog-input",
+    );
+    const dialogOk = instance.root.querySelector<HTMLButtonElement>(
+      ".notepad-dialog-ok",
+    );
+    const dialogError = instance.root.querySelector<HTMLElement>(
+      ".notepad-dialog-error",
+    );
+    if (!editor || !saveAs || !overlay || !dialogInput || !dialogOk) {
+      throw new Error("Notepad Save As controls missing");
+    }
+    editor.value = "saved as body";
+    editor.dispatchEvent(new Event("input", { bubbles: true }));
+
+    saveAs.click();
+    expect(overlay.hidden).toBe(false);
+    dialogInput.value = "";
+    dialogOk.click();
+    await tick();
+    expect(dialogError?.textContent).toContain("Path cannot be empty");
+    expect(overlay.hidden).toBe(false);
+
+    dialogInput.value = "C:\\saved-as.txt";
+    dialogOk.click();
+    await tick();
+    expect(await vfs.readFile("C:\\saved-as.txt")).toEqual({
+      ok: true,
+      value: "saved as body",
+    });
+    expect(overlay.hidden).toBe(true);
+    expect(
+      instance.root.querySelector<HTMLInputElement>(".notepad-path")?.value,
+    ).toBe("C:\\saved-as.txt");
+    expect(instance.root.querySelector(".notepad-dirty")?.hasAttribute("hidden"))
+      .toBe(true);
+    expect(
+      instance.root.querySelector<HTMLElement>(".notepad-status")?.textContent,
+    ).toContain("Saved");
+  });
+
+  it("marks the buffer as modified and clears the marker after saving", async () => {
+    const { ctx } = createContext();
+    const instance = createInstance(ctx, "notepad");
+    const editor = instance.root.querySelector<HTMLTextAreaElement>(
+      ".notepad-editor",
+    );
+    const pathInput = instance.root.querySelector<HTMLInputElement>(
+      ".notepad-path",
+    );
+    const saveButton = instance.root.querySelector<HTMLButtonElement>(
+      ".notepad-save",
+    );
+    const dirtyBadge = instance.root.querySelector<HTMLElement>(
+      ".notepad-dirty",
+    );
+    if (!editor || !pathInput || !saveButton || !dirtyBadge) {
+      throw new Error("Notepad dirty-state controls missing");
+    }
+    expect(dirtyBadge.hidden).toBe(true);
+    editor.value = "changed";
+    editor.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(dirtyBadge.hidden).toBe(false);
+    expect(instance.root.dataset.dirty).toBe("true");
+
+    pathInput.value = "C:\\dirty.txt";
+    saveButton.click();
+    await tick();
+    expect(dirtyBadge.hidden).toBe(true);
+    expect(instance.root.dataset.dirty).toBe("false");
+  });
+
+  it("finds and replaces text, including Replace All", () => {
+    const { ctx } = createContext();
+    const instance = createInstance(ctx, "notepad");
+    const editor = instance.root.querySelector<HTMLTextAreaElement>(
+      ".notepad-editor",
+    );
+    const findToggle = instance.root.querySelector<HTMLButtonElement>(
+      ".notepad-find-toggle",
+    );
+    const findInput = instance.root.querySelector<HTMLInputElement>(
+      ".notepad-find-input",
+    );
+    const replaceInput = instance.root.querySelector<HTMLInputElement>(
+      ".notepad-replace-input",
+    );
+    const findNext = instance.root.querySelector<HTMLButtonElement>(
+      ".notepad-find-next",
+    );
+    const replaceOne = instance.root.querySelector<HTMLButtonElement>(
+      ".notepad-replace-one",
+    );
+    const replaceAll = instance.root.querySelector<HTMLButtonElement>(
+      ".notepad-replace-all",
+    );
+    const status = instance.root.querySelector<HTMLElement>(".notepad-status");
+    if (
+      !editor ||
+      !findToggle ||
+      !findInput ||
+      !replaceInput ||
+      !findNext ||
+      !replaceOne ||
+      !replaceAll ||
+      !status
+    ) {
+      throw new Error("Notepad search controls missing");
+    }
+    editor.value = "alpha beta alpha";
+    editor.dispatchEvent(new Event("input", { bubbles: true }));
+
+    findToggle.click();
+    expect(
+      instance.root.querySelector<HTMLElement>(".notepad-search")?.hidden,
+    ).toBe(false);
+    findInput.value = "alpha";
+    findNext.click();
+    expect(editor.selectionStart).toBe(0);
+    expect(editor.selectionEnd).toBe(5);
+    findNext.click();
+    expect(editor.selectionStart).toBe(11);
+
+    replaceInput.value = "gamma";
+    replaceOne.click();
+    expect(editor.value).toBe("alpha beta gamma");
+    replaceAll.click();
+    expect(editor.value).toBe("gamma beta gamma");
+    expect(status.textContent).toContain("Replaced 1 occurrence");
+
+    findInput.value = "";
+    findNext.click();
+    expect(status.textContent).toContain("Search text is empty");
+    findInput.value = "missing";
+    findNext.click();
+    expect(status.textContent).toContain("Not found");
+  });
+
+  it("toggles word wrap and keeps line numbers in sync with edits", () => {
+    const { ctx } = createContext();
+    const instance = createInstance(ctx, "notepad");
+    const editor = instance.root.querySelector<HTMLTextAreaElement>(
+      ".notepad-editor",
+    );
+    const wrap = instance.root.querySelector<HTMLInputElement>(".notepad-wrap");
+    const gutter = instance.root.querySelector<HTMLElement>(".notepad-lines");
+    const status = instance.root.querySelector<HTMLElement>(".notepad-status");
+    if (!editor || !wrap || !gutter || !status) {
+      throw new Error("Notepad wrap controls missing");
+    }
+    expect(wrap.checked).toBe(true);
+    expect(editor.wrap).toBe("soft");
+
+    wrap.checked = false;
+    wrap.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(editor.wrap).toBe("off");
+    expect(status.textContent).toContain("Word wrap off");
+
+    editor.value = "one\ntwo\nthree";
+    editor.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(gutter.dataset.lines).toBe("3");
+    expect(gutter.dataset.rows).toBe("3");
+    expect(gutter.textContent).toContain("1");
+    expect(gutter.textContent).toContain("3");
+    editor.value = "one\ntwo\nthree\nfour";
+    editor.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(gutter.dataset.lines).toBe("4");
+
+    wrap.checked = true;
+    wrap.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(editor.wrap).toBe("soft");
+    expect(status.textContent).toContain("Word wrap on");
+  });
+
+  it("persists recent files and reports missing entries", async () => {
+    const { ctx, vfs } = createContext();
+    await vfs.writeFile("C:\\opened.txt", "recent");
+    const first = createInstance(ctx, "notepad");
+    first.onArgs?.({ path: "C:\\opened.txt" });
+    await tick();
+
+    const stored: unknown = JSON.parse(
+      localStorage.getItem("deskweb.notepad.recent") ?? "[]",
+    );
+    expect(Array.isArray(stored)).toBe(true);
+    if (Array.isArray(stored)) {
+      expect(stored).toContain("c:\\opened.txt");
+    }
+
+    const second = createInstance(ctx, "notepad");
+    const values = Array.from(
+      second.root.querySelectorAll<HTMLOptionElement>(
+        ".notepad-recent option",
+      ),
+    ).map((option) => option.value);
+    expect(values).toContain("c:\\opened.txt");
+
+    localStorage.setItem(
+      "deskweb.notepad.recent",
+      JSON.stringify(["c:\\missing.txt"]),
+    );
+    const third = createInstance(ctx, "notepad");
+    const select = third.root.querySelector<HTMLSelectElement>(
+      ".notepad-recent",
+    );
+    const editor = third.root.querySelector<HTMLTextAreaElement>(
+      ".notepad-editor",
+    );
+    const status = third.root.querySelector<HTMLElement>(".notepad-status");
+    if (!select || !editor || !status) {
+      throw new Error("Notepad recent controls missing");
+    }
+    select.value = "c:\\missing.txt";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    await tick();
+    expect(status.textContent).toContain("File not found");
+    expect(editor.value).toBe("");
+  });
+
+  it("caps recent files at eight entries", async () => {
+    const { ctx, vfs } = createContext();
+    for (let index = 0; index < 10; index += 1) {
+      await vfs.writeFile(`C:\\recent${index}.txt`, String(index));
+    }
+    const instance = createInstance(ctx, "notepad");
+    for (let index = 0; index < 10; index += 1) {
+      instance.onArgs?.({ path: `C:\\recent${index}.txt` });
+      await tick();
+    }
+    const stored: unknown = JSON.parse(
+      localStorage.getItem("deskweb.notepad.recent") ?? "[]",
+    );
+    expect(Array.isArray(stored) ? stored.length : -1).toBe(8);
+  });
+
+  it("handles Ctrl+S, Ctrl+N, Ctrl+F and Ctrl+O shortcuts inside the window", async () => {
+    const { ctx, vfs } = createContext();
+    const instance = createInstance(ctx, "notepad");
+    const editor = instance.root.querySelector<HTMLTextAreaElement>(
+      ".notepad-editor",
+    );
+    const pathInput = instance.root.querySelector<HTMLInputElement>(
+      ".notepad-path",
+    );
+    const findInput = instance.root.querySelector<HTMLInputElement>(
+      ".notepad-find-input",
+    );
+    if (!editor || !pathInput || !findInput) {
+      throw new Error("Notepad shortcut controls missing");
+    }
+    const press = (target: HTMLElement, key: string, extra = {}): void => {
+      target.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key,
+          ctrlKey: true,
+          bubbles: true,
+          cancelable: true,
+          ...extra,
+        }),
+      );
+    };
+
+    editor.value = "hotkey body";
+    pathInput.value = "C:\\hotkey.txt";
+    press(editor, "s");
+    await tick();
+    expect(await vfs.readFile("C:\\hotkey.txt")).toEqual({
+      ok: true,
+      value: "hotkey body",
+    });
+
+    press(editor, "f");
+    expect(
+      instance.root.querySelector<HTMLElement>(".notepad-search")?.hidden,
+    ).toBe(false);
+    expect(document.activeElement).toBe(findInput);
+
+    press(findInput, "n");
+    expect(editor.value).toBe("");
+    expect(pathInput.value).toBe("C:\\UNTITLED.TXT");
+    press(editor, "o");
+    expect(document.activeElement).toBe(pathInput);
+
+    const outside = document.createElement("div");
+    document.body.append(outside);
+    editor.value = "keep me";
+    press(outside, "n");
+    expect(editor.value).toBe("keep me");
+    outside.remove();
+  });
 });
 
 describe("Calculator app", () => {

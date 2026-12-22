@@ -12,8 +12,10 @@
 }
 
 .app-notepad {
+  position: relative;
   display: flex;
   flex-direction: column;
+  overflow: auto;
   background: #c0c0c0;
   color: #000000;
 }
@@ -21,6 +23,7 @@
 .notepad-toolbar {
   flex: 0 0 auto;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
   padding: 4px;
@@ -34,8 +37,66 @@
 }
 
 .notepad-path {
-  flex: 1 1 auto;
+  flex: 1 1 140px;
+  min-width: 80px;
+  height: 22px;
+  padding: 1px 4px;
+  border: 2px solid #808080;
+  border-radius: 0;
+  background: #ffffff;
+  color: #000000;
+  font-family: "Courier New", monospace;
+  font-size: 12px;
+}
+
+.notepad-options {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-bottom: 1px solid #808080;
+  background: #c0c0c0;
+}
+
+.notepad-wrap-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.notepad-recent {
+  flex: 0 1 auto;
   min-width: 0;
+  max-width: 160px;
+  height: 22px;
+  padding: 0 2px;
+  border: 2px solid #808080;
+  border-radius: 0;
+  background: #ffffff;
+  color: #000000;
+  font-family: "Courier New", monospace;
+  font-size: 12px;
+}
+
+.notepad-search {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-bottom: 1px solid #808080;
+  background: #c0c0c0;
+}
+
+.notepad-find-input,
+.notepad-replace-input {
+  flex: 1 1 90px;
+  min-width: 70px;
   height: 22px;
   padding: 1px 4px;
   border: 2px solid #808080;
@@ -62,10 +123,56 @@
   background: #e0e0e0;
 }
 
+.notepad-editor-area {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 80px;
+  display: flex;
+  align-items: stretch;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.notepad-lines {
+  flex: 0 0 auto;
+  width: 56px;
+  min-height: 0;
+  padding: 6px 6px 6px 4px;
+  border-right: 1px solid #808080;
+  background: #c0c0c0;
+  color: #000000;
+  overflow: hidden;
+  white-space: pre;
+  text-align: right;
+  font-family: "Courier New", monospace;
+  font-size: 13px;
+  line-height: 18px;
+  user-select: none;
+}
+
+.notepad-measure {
+  position: absolute;
+  top: 0;
+  left: -9999px;
+  visibility: hidden;
+  pointer-events: none;
+  padding: 0 6px;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  font-family: "Courier New", monospace;
+  font-size: 13px;
+  line-height: 18px;
+  tab-size: 8;
+}
+
+.notepad-measure-line {
+  min-height: 18px;
+}
+
 .notepad-editor {
   flex: 1 1 auto;
+  min-width: 0;
   min-height: 0;
-  width: 100%;
   padding: 6px;
   border: 0;
   border-radius: 0;
@@ -75,20 +182,91 @@
   color: #000000;
   font-family: "Courier New", monospace;
   font-size: 13px;
-  line-height: 1.35;
+  line-height: 18px;
+  overflow: auto;
 }
 
 .notepad-status {
   flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   min-height: 22px;
   padding: 3px 6px;
   border-top: 1px solid #808080;
   background: #c0c0c0;
   color: #000000;
   font-size: 12px;
+}
+
+.notepad-status-text {
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.notepad-dirty {
+  flex: 0 0 auto;
+  color: #800000;
+  font-weight: bold;
+}
+
+.notepad-dialog-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  background: #808080;
+}
+
+.notepad-dialog {
+  width: 100%;
+  max-width: 320px;
+  padding: 8px;
+  border: 2px solid #000000;
+  background: #c0c0c0;
+  box-shadow: 2px 2px 0 #000000;
+}
+
+.notepad-dialog-title {
+  margin-bottom: 6px;
+  font-weight: bold;
+}
+
+.notepad-dialog-message {
+  margin-bottom: 6px;
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+.notepad-dialog-input {
+  width: 100%;
+  height: 22px;
+  padding: 1px 4px;
+  border: 2px solid #808080;
+  border-radius: 0;
+  background: #ffffff;
+  color: #000000;
+  font-family: "Courier New", monospace;
+  font-size: 12px;
+}
+
+.notepad-dialog-error {
+  min-height: 16px;
+  margin-top: 4px;
+  color: #800000;
+}
+
+.notepad-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: 6px;
 }
 
 .app-calc {

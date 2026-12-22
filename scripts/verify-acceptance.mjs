@@ -329,6 +329,163 @@ try {
     return editor?.value === "persisted";
   });
   pass("File Manager opens a txt file in Notepad");
+
+  const workflowNotepad = windowByTitle("Notepad");
+  const workflowEditor = workflowNotepad.locator(".notepad-editor");
+  const workflowGutter = workflowNotepad.locator(".notepad-lines");
+  await workflowGutter.waitFor();
+  check(
+    (await workflowGutter.getAttribute("data-lines")) === "1",
+    "Notepad renders line numbers",
+  );
+
+  const wrapBefore = await workflowNotepad
+    .locator(".notepad-wrap")
+    .isChecked();
+  await workflowNotepad.locator(".notepad-wrap").click();
+  check(
+    (await workflowEditor.getAttribute("wrap")) ===
+      (wrapBefore ? "off" : "soft"),
+    "Notepad word wrap toggles",
+  );
+  await workflowNotepad.locator(".notepad-wrap").click();
+  check(
+    (await workflowEditor.getAttribute("wrap")) ===
+      (wrapBefore ? "soft" : "off"),
+    "Notepad word wrap can be restored",
+  );
+
+  await workflowEditor.fill("one\ntwo\nthree");
+  await workflowNotepad
+    .locator(".notepad-lines")
+    .waitFor({ state: "visible" });
+  check(
+    (await workflowGutter.getAttribute("data-lines")) === "3",
+    "Notepad line numbers follow editor input",
+  );
+  check(
+    await workflowNotepad.locator(".notepad-dirty").isVisible(),
+    "Notepad shows the modified marker after typing",
+  );
+
+  await workflowEditor.fill("alpha beta alpha");
+  await workflowEditor.click();
+  await page.keyboard.press("Control+f");
+  check(
+    await workflowNotepad.locator(".notepad-search").isVisible(),
+    "Ctrl+F opens the Notepad search panel",
+  );
+  check(
+    await page.evaluate(
+      () =>
+        document.activeElement?.classList.contains("notepad-find-input") ??
+        false,
+    ),
+    "Ctrl+F focuses the find field",
+  );
+  await page.keyboard.press("Control+h");
+  check(
+    await page.evaluate(
+      () =>
+        document.activeElement?.classList.contains("notepad-replace-input") ??
+        false,
+    ),
+    "Ctrl+H focuses the replace field",
+  );
+  await workflowNotepad.locator(".notepad-find-input").fill("alpha");
+  await workflowNotepad.locator(".notepad-replace-input").fill("gamma");
+  await workflowNotepad.locator(".notepad-replace-all").click();
+  check(
+    (await workflowEditor.inputValue()) === "gamma beta gamma",
+    "Notepad Replace All updates the document",
+  );
+  await workflowNotepad.locator(".notepad-find-input").fill("missing");
+  await workflowNotepad.locator(".notepad-find-next").click();
+  check(
+    ((await workflowNotepad.locator(".notepad-status").textContent()) ?? "")
+      .includes("Not found"),
+    "Notepad reports when search text is missing",
+  );
+
+  await workflowEditor.click();
+  await page.keyboard.press("Control+n");
+  check(
+    await workflowNotepad.locator(".notepad-dialog-overlay").isVisible(),
+    "Ctrl+N asks before discarding a modified document",
+  );
+  await workflowNotepad.locator(".notepad-dialog-cancel").click();
+  check(
+    await workflowNotepad.locator(".notepad-dialog-overlay").isHidden(),
+    "Notepad New confirmation can be cancelled",
+  );
+  check(
+    (await workflowEditor.inputValue()) === "gamma beta gamma",
+    "Cancelling New keeps the document",
+  );
+
+  await workflowNotepad.locator(".notepad-save-as").click();
+  check(
+    await workflowNotepad.locator(".notepad-dialog-overlay").isVisible(),
+    "Notepad Save As opens an in-window dialog",
+  );
+  await workflowNotepad
+    .locator(".notepad-dialog-input")
+    .fill("C:\\ACCEPT\\NOTEPAD.TXT");
+  await workflowNotepad.locator(".notepad-dialog-ok").click();
+  await workflowNotepad
+    .locator(".notepad-dialog-overlay")
+    .waitFor({ state: "hidden" });
+  check(
+    (await workflowNotepad.locator(".notepad-path").inputValue()) ===
+      "C:\\ACCEPT\\NOTEPAD.TXT",
+    "Save As updates the current path",
+  );
+  check(
+    await workflowNotepad.locator(".notepad-dirty").isHidden(),
+    "Save As clears the modified marker",
+  );
+  check(
+    ((await workflowNotepad.locator(".notepad-status").textContent()) ?? "")
+      .includes("Saved"),
+    "Save As reports success",
+  );
+
+  await workflowEditor.click();
+  await workflowEditor.fill("gamma beta gamma");
+  await page.keyboard.press("Control+s");
+  await workflowNotepad
+    .locator(".notepad-dirty")
+    .waitFor({ state: "hidden" });
+  check(
+    ((await workflowNotepad.locator(".notepad-status").textContent()) ?? "")
+      .includes("Saved"),
+    "Ctrl+S saves the document",
+  );
+
+  const recentValues = await workflowNotepad
+    .locator(".notepad-recent option")
+    .evaluateAll((options) => options.map((option) => option.value));
+  check(
+    recentValues.includes("c:\\accept\\notepad.txt"),
+    "Notepad remembers the saved file in Recent",
+    recentValues.join(", "),
+  );
+  const storedRecent = await page.evaluate(() =>
+    localStorage.getItem("deskweb.notepad.recent"),
+  );
+  check(
+    (storedRecent ?? "").toLowerCase().includes("c:\\\\accept\\\\notepad.txt"),
+    "Notepad recent files are stored in localStorage",
+  );
+  await workflowNotepad
+    .locator(".notepad-recent")
+    .selectOption("c:\\accept\\notepad.txt");
+  await page.waitForFunction(() => {
+    const editor = document.querySelector(".wm-window .notepad-editor");
+    return editor?.value === "gamma beta gamma";
+  });
+  pass("Notepad opens a file from the Recent list");
+
   await closeAllWindows();
 
   await openViaStart("paint");
@@ -1021,6 +1178,14 @@ try {
   );
   const reloadedNotepad = windowByTitle("Notepad");
   const reloadedTerminal = windowByTitle("Terminal");
+  const reloadedRecentValues = await reloadedNotepad
+    .locator(".notepad-recent option")
+    .evaluateAll((options) => options.map((option) => option.value));
+  check(
+    reloadedRecentValues.includes("c:\\accept\\notepad.txt"),
+    "Notepad recent files survive a reload",
+    reloadedRecentValues.join(", "),
+  );
   const reloadedNotepadBox = await reloadedNotepad.boundingBox();
   const reloadedTerminalBox = await reloadedTerminal.boundingBox();
   check(

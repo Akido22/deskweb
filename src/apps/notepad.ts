@@ -1,6 +1,17 @@
 import type { AppDefinition } from "../kernel/apps";
 import { formatVfsError } from "../shell/format";
 
+const INITIAL_PATH = "C:\\DESKWEB\\DOCS\\README.TXT";
+const NEW_DOCUMENT_PATH = "C:\\UNTITLED.TXT";
+const RECENT_STORAGE_KEY = "deskweb.notepad.recent";
+const RECENT_LIMIT = 8;
+/** Must match the line-height used by .notepad-editor and .notepad-lines. */
+const LINE_HEIGHT = 18;
+/** Guard so the gutter keeps a line box for a trailing empty/blank row. */
+const LAST_LINE_GUARD = "\u200b";
+/** Above this many lines soft-wrap measuring falls back to logical rows. */
+const MAX_MEASURED_LINES = 2000;
+
 function filePathFromArgs(args: unknown): string | null {
   if (typeof args === "string") {
     return args;
@@ -16,6 +27,45 @@ function filePathFromArgs(args: unknown): string | null {
     return typeof path === "string" ? path : null;
   }
   return null;
+}
+
+function loadRecentFiles(): string[] {
+  try {
+    const stored = window.localStorage.getItem(RECENT_STORAGE_KEY);
+    if (!stored) {
+      return [];
+    }
+    const parsed: unknown = JSON.parse(stored);
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+    const result: string[] = [];
+    for (const entry of parsed) {
+      if (typeof entry !== "string" || entry.trim() === "") {
+        continue;
+      }
+      const duplicate = result.some(
+        (existing) => existing.toLowerCase() === entry.toLowerCase(),
+      );
+      if (!duplicate) {
+        result.push(entry);
+      }
+      if (result.length >= RECENT_LIMIT) {
+        break;
+      }
+    }
+    return result;
+  } catch {
+    return [];
+  }
+}
+
+function persistRecentFiles(paths: string[]): void {
+  try {
+    window.localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify(paths));
+  } catch {
+    // Storage can be unavailable; the list still works for this window.
+  }
 }
 
 /** Notepad: open and save UTF-8 text files through the VFS. */
@@ -41,9 +91,14 @@ export const notepadApp: AppDefinition = {
     const pathInput = document.createElement("input");
     pathInput.className = "notepad-path";
     pathInput.type = "text";
-    pathInput.value = "C:\\DESKWEB\\DOCS\\README.TXT";
+    pathInput.value = INITIAL_PATH;
     pathInput.spellcheck = false;
     pathInput.setAttribute("aria-label", "File path");
+
+    const newButton = document.createElement("button");
+    newButton.type = "button";
+    newButton.className = "app-button notepad-new";
+    newButton.textContent = "New";
 
     const openButton = document.createElement("button");
     openButton.type = "button";
@@ -55,21 +110,297 @@ export const notepadApp: AppDefinition = {
     saveButton.className = "app-button notepad-save";
     saveButton.textContent = "Save";
 
-    toolbar.append(pathLabel, pathInput, openButton, saveButton);
+    const saveAsButton = document.createElement("button");
+    saveAsButton.type = "button";
+    saveAsButton.className = "app-button notepad-save-as";
+    saveAsButton.textContent = "Save As";
+
+    toolbar.append(
+      pathLabel,
+      pathInput,
+      newButton,
+      openButton,
+      saveButton,
+      saveAsButton,
+    );
+
+    const options = document.createElement("div");
+    options.className = "notepad-options";
+
+    const findToggle = document.createElement("button");
+    findToggle.type = "button";
+    findToggle.className = "app-button notepad-find-toggle";
+    findToggle.textContent = "Find";
+
+    const replaceToggle = document.createElement("button");
+    replaceToggle.type = "button";
+    replaceToggle.className = "app-button notepad-replace-toggle";
+    replaceToggle.textContent = "Replace";
+
+    const wrapLabel = document.createElement("label");
+    wrapLabel.className = "notepad-wrap-label";
+
+    const wrapCheckbox = document.createElement("input");
+    wrapCheckbox.type = "checkbox";
+    wrapCheckbox.className = "notepad-wrap";
+    wrapCheckbox.checked = true;
+    wrapCheckbox.setAttribute("aria-label", "Word wrap");
+
+    const wrapText = document.createElement("span");
+    wrapText.textContent = "Wrap";
+    wrapLabel.append(wrapCheckbox, wrapText);
+
+    const recentLabel = document.createElement("span");
+    recentLabel.className = "notepad-label";
+    recentLabel.textContent = "Recent:";
+
+    const recentSelect = document.createElement("select");
+    recentSelect.className = "notepad-recent";
+    recentSelect.setAttribute("aria-label", "Recent files");
+
+    options.append(
+      findToggle,
+      replaceToggle,
+      wrapLabel,
+      recentLabel,
+      recentSelect,
+    );
+
+    const searchPanel = document.createElement("div");
+    searchPanel.className = "notepad-search";
+    searchPanel.hidden = true;
+
+    const findInput = document.createElement("input");
+    findInput.className = "notepad-find-input";
+    findInput.type = "text";
+    findInput.placeholder = "Find";
+    findInput.spellcheck = false;
+    findInput.setAttribute("aria-label", "Find text");
+
+    const findPrevButton = document.createElement("button");
+    findPrevButton.type = "button";
+    findPrevButton.className = "app-button notepad-find-prev";
+    findPrevButton.textContent = "Prev";
+
+    const findNextButton = document.createElement("button");
+    findNextButton.type = "button";
+    findNextButton.className = "app-button notepad-find-next";
+    findNextButton.textContent = "Next";
+
+    const replaceInput = document.createElement("input");
+    replaceInput.className = "notepad-replace-input";
+    replaceInput.type = "text";
+    replaceInput.placeholder = "Replace with";
+    replaceInput.spellcheck = false;
+    replaceInput.setAttribute("aria-label", "Replace with");
+
+    const replaceOneButton = document.createElement("button");
+    replaceOneButton.type = "button";
+    replaceOneButton.className = "app-button notepad-replace-one";
+    replaceOneButton.textContent = "Replace";
+
+    const replaceAllButton = document.createElement("button");
+    replaceAllButton.type = "button";
+    replaceAllButton.className = "app-button notepad-replace-all";
+    replaceAllButton.textContent = "Replace All";
+
+    const searchCloseButton = document.createElement("button");
+    searchCloseButton.type = "button";
+    searchCloseButton.className = "app-button notepad-search-close";
+    searchCloseButton.textContent = "Close";
+
+    searchPanel.append(
+      findInput,
+      findPrevButton,
+      findNextButton,
+      replaceInput,
+      replaceOneButton,
+      replaceAllButton,
+      searchCloseButton,
+    );
+
+    const editorArea = document.createElement("div");
+    editorArea.className = "notepad-editor-area";
+
+    const gutter = document.createElement("div");
+    gutter.className = "notepad-lines";
+    gutter.setAttribute("aria-hidden", "true");
 
     const editor = document.createElement("textarea");
     editor.className = "notepad-editor";
     editor.spellcheck = false;
+    editor.wrap = "soft";
     editor.setAttribute("aria-label", "Document");
+
+    const measure = document.createElement("div");
+    measure.className = "notepad-measure";
+    measure.setAttribute("aria-hidden", "true");
+
+    editorArea.append(gutter, editor, measure);
 
     const status = document.createElement("div");
     status.className = "notepad-status";
-    status.textContent = "Ready";
 
-    root.append(toolbar, editor, status);
+    const statusText = document.createElement("span");
+    statusText.className = "notepad-status-text";
+    statusText.textContent = "Ready";
+
+    const dirtyBadge = document.createElement("span");
+    dirtyBadge.className = "notepad-dirty";
+    dirtyBadge.textContent = "Modified";
+    dirtyBadge.hidden = true;
+
+    status.append(statusText, dirtyBadge);
+
+    const dialogOverlay = document.createElement("div");
+    dialogOverlay.className = "notepad-dialog-overlay";
+    dialogOverlay.hidden = true;
+
+    const dialogBox = document.createElement("div");
+    dialogBox.className = "notepad-dialog";
+    dialogBox.setAttribute("role", "dialog");
+    dialogBox.setAttribute("aria-modal", "true");
+
+    const dialogTitle = document.createElement("div");
+    dialogTitle.className = "notepad-dialog-title";
+
+    const dialogMessage = document.createElement("div");
+    dialogMessage.className = "notepad-dialog-message";
+
+    const dialogInput = document.createElement("input");
+    dialogInput.className = "notepad-dialog-input";
+    dialogInput.type = "text";
+    dialogInput.spellcheck = false;
+    dialogInput.setAttribute("aria-label", "File path");
+
+    const dialogError = document.createElement("div");
+    dialogError.className = "notepad-dialog-error";
+
+    const dialogActions = document.createElement("div");
+    dialogActions.className = "notepad-dialog-actions";
+
+    const dialogOk = document.createElement("button");
+    dialogOk.type = "button";
+    dialogOk.className = "app-button notepad-dialog-ok";
+
+    const dialogCancel = document.createElement("button");
+    dialogCancel.type = "button";
+    dialogCancel.className = "app-button notepad-dialog-cancel";
+    dialogCancel.textContent = "Cancel";
+
+    dialogActions.append(dialogOk, dialogCancel);
+    dialogBox.append(
+      dialogTitle,
+      dialogMessage,
+      dialogInput,
+      dialogError,
+      dialogActions,
+    );
+    dialogOverlay.append(dialogBox);
+
+    root.append(
+      toolbar,
+      options,
+      searchPanel,
+      editorArea,
+      status,
+      dialogOverlay,
+    );
+
+    let dirty = false;
+    let dialogKind: "discard" | "save-as" | null = null;
+    let dialogBusy = false;
+    let recentFiles = loadRecentFiles();
 
     const setStatus = (message: string): void => {
-      status.textContent = message;
+      statusText.textContent = message;
+    };
+
+    const setDirty = (value: boolean): void => {
+      dirty = value;
+      root.dataset.dirty = value ? "true" : "false";
+      dirtyBadge.hidden = !value;
+    };
+
+    const renderRecent = (): void => {
+      recentSelect.replaceChildren();
+      const placeholder = document.createElement("option");
+      placeholder.value = "";
+      placeholder.textContent = "Recent files...";
+      recentSelect.append(placeholder);
+      for (const recentPath of recentFiles) {
+        const option = document.createElement("option");
+        option.value = recentPath;
+        option.textContent = recentPath.toUpperCase();
+        recentSelect.append(option);
+      }
+      recentSelect.value = "";
+    };
+
+    const addRecent = (filePath: string): void => {
+      if (filePath === "") {
+        return;
+      }
+      const lower = filePath.toLowerCase();
+      recentFiles = [
+        filePath,
+        ...recentFiles.filter((entry) => entry.toLowerCase() !== lower),
+      ].slice(0, RECENT_LIMIT);
+      persistRecentFiles(recentFiles);
+      renderRecent();
+    };
+
+    const updateLineNumbers = (): void => {
+      const lines = editor.value.split("\n");
+      let rowCounts: number[];
+      if (editor.wrap === "off" || lines.length > MAX_MEASURED_LINES) {
+        rowCounts = lines.map(() => 1);
+      } else {
+        measure.replaceChildren();
+        for (const line of lines) {
+          const row = document.createElement("div");
+          row.className = "notepad-measure-line";
+          row.textContent = line;
+          measure.append(row);
+        }
+        measure.style.width =
+          editor.clientWidth > 0 ? `${editor.clientWidth}px` : "";
+        rowCounts = Array.from(measure.children).map((child) => {
+          const height = (child as HTMLElement).offsetHeight;
+          return Math.max(1, Math.round(height / LINE_HEIGHT));
+        });
+      }
+
+      const labels: string[] = [];
+      for (let index = 0; index < lines.length; index += 1) {
+        labels.push(String(index + 1));
+        const rows = rowCounts[index] ?? 1;
+        for (let extra = 1; extra < rows; extra += 1) {
+          labels.push("");
+        }
+      }
+      if (labels.length > 0) {
+        labels[labels.length - 1] =
+          `${labels[labels.length - 1]}${LAST_LINE_GUARD}`;
+      }
+      gutter.textContent = labels.join("\n");
+      gutter.dataset.lines = String(lines.length);
+      gutter.dataset.rows = String(labels.length);
+      gutter.scrollTop = editor.scrollTop;
+    };
+
+    const closeSearch = (): void => {
+      searchPanel.hidden = true;
+    };
+
+    const resetDocument = (): void => {
+      editor.value = "";
+      setDirty(false);
+      pathInput.value = NEW_DOCUMENT_PATH;
+      closeSearch();
+      updateLineNumbers();
+      setStatus("New document");
+      editor.focus();
     };
 
     const openPath = async (rawPath: string): Promise<void> => {
@@ -85,6 +416,9 @@ export const notepadApp: AppDefinition = {
         return;
       }
       editor.value = contentResult.value;
+      setDirty(false);
+      updateLineNumbers();
+      addRecent(pathResult.value);
       setStatus(`Opened ${pathResult.value.toUpperCase()}`);
     };
 
@@ -106,14 +440,334 @@ export const notepadApp: AppDefinition = {
         setStatus(formatVfsError(writeResult.error));
         return;
       }
+      setDirty(false);
+      addRecent(pathResult.value);
       setStatus(`Saved ${pathResult.value.toUpperCase()}`);
     };
 
+    const closeDialog = (): void => {
+      dialogOverlay.hidden = true;
+      dialogKind = null;
+      dialogBusy = false;
+      dialogError.textContent = "";
+    };
+
+    const openDialog = (kind: "discard" | "save-as"): void => {
+      dialogKind = kind;
+      dialogBusy = false;
+      dialogError.textContent = "";
+      if (kind === "discard") {
+        dialogTitle.textContent = "Unsaved changes";
+        dialogMessage.textContent = "Discard unsaved changes?";
+        dialogInput.hidden = true;
+        dialogInput.value = "";
+        dialogOk.textContent = "Discard";
+      } else {
+        dialogTitle.textContent = "Save As";
+        dialogMessage.textContent = "Save the document to:";
+        dialogInput.hidden = false;
+        dialogInput.value = pathInput.value;
+        dialogOk.textContent = "Save";
+      }
+      dialogOverlay.hidden = false;
+      if (kind === "discard") {
+        dialogOk.focus();
+      } else {
+        dialogInput.focus();
+        dialogInput.select();
+      }
+    };
+
+    const cancelDialog = (): void => {
+      if (dialogKind === null || dialogBusy) {
+        return;
+      }
+      closeDialog();
+      editor.focus();
+    };
+
+    const confirmSaveAs = async (): Promise<void> => {
+      if (dialogKind !== "save-as" || dialogBusy) {
+        return;
+      }
+      const rawPath = dialogInput.value.trim();
+      if (rawPath === "") {
+        dialogError.textContent = "Path cannot be empty";
+        dialogInput.focus();
+        return;
+      }
+      const pathResult = ctx.vfs.normalize(rawPath, "c:\\");
+      if (!pathResult.ok) {
+        dialogError.textContent = formatVfsError(pathResult.error);
+        dialogInput.focus();
+        return;
+      }
+      dialogBusy = true;
+      const writeResult = await ctx.vfs.writeFile(
+        pathResult.value,
+        editor.value,
+      );
+      dialogBusy = false;
+      if (!writeResult.ok) {
+        dialogError.textContent = formatVfsError(writeResult.error);
+        dialogInput.focus();
+        return;
+      }
+      pathInput.value = rawPath;
+      setDirty(false);
+      addRecent(pathResult.value);
+      closeDialog();
+      setStatus(`Saved ${pathResult.value.toUpperCase()}`);
+      editor.focus();
+    };
+
+    const confirmDialog = async (): Promise<void> => {
+      if (dialogKind === null || dialogBusy) {
+        return;
+      }
+      if (dialogKind === "discard") {
+        closeDialog();
+        resetDocument();
+        return;
+      }
+      await confirmSaveAs();
+    };
+
+    const requestNew = (): void => {
+      if (dirty) {
+        openDialog("discard");
+        return;
+      }
+      resetDocument();
+    };
+
+    const openSearch = (focus: "find" | "replace"): void => {
+      searchPanel.hidden = false;
+      const selection = editor.value.slice(
+        editor.selectionStart,
+        editor.selectionEnd,
+      );
+      if (focus === "find" && selection !== "" && !selection.includes("\n")) {
+        findInput.value = selection;
+      }
+      if (focus === "replace") {
+        replaceInput.focus();
+        replaceInput.select();
+      } else {
+        findInput.focus();
+        findInput.select();
+      }
+    };
+
+    const findMatch = (query: string, backwards: boolean): boolean => {
+      const text = editor.value;
+      let index = -1;
+      if (backwards) {
+        if (editor.selectionStart > 0) {
+          index = text.lastIndexOf(query, editor.selectionStart - 1);
+        }
+        if (index === -1) {
+          index = text.lastIndexOf(query);
+        }
+      } else {
+        index = text.indexOf(query, editor.selectionEnd);
+        if (index === -1) {
+          index = text.indexOf(query);
+        }
+      }
+      if (index === -1) {
+        return false;
+      }
+      editor.setSelectionRange(index, index + query.length);
+      return true;
+    };
+
+    const findNext = (backwards: boolean): void => {
+      const query = findInput.value;
+      if (query === "") {
+        setStatus("Search text is empty");
+        findInput.focus();
+        return;
+      }
+      const previousFocus =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
+      if (!findMatch(query, backwards)) {
+        setStatus(`Not found: ${query}`);
+        return;
+      }
+      editor.focus();
+      if (
+        previousFocus !== null &&
+        previousFocus !== editor &&
+        root.contains(previousFocus)
+      ) {
+        previousFocus.focus();
+      }
+      setStatus(`Found: ${query}`);
+    };
+
+    const replaceOne = (): void => {
+      const query = findInput.value;
+      if (query === "") {
+        setStatus("Search text is empty");
+        findInput.focus();
+        return;
+      }
+      let start = editor.selectionStart;
+      let end = editor.selectionEnd;
+      if (editor.value.slice(start, end) !== query) {
+        if (!findMatch(query, false)) {
+          setStatus(`Not found: ${query}`);
+          return;
+        }
+        start = editor.selectionStart;
+        end = editor.selectionEnd;
+      }
+      const before = editor.value;
+      editor.setRangeText(replaceInput.value, start, end, "end");
+      if (editor.value === before) {
+        setStatus("No change");
+        return;
+      }
+      setDirty(true);
+      updateLineNumbers();
+      setStatus("Replaced 1 occurrence");
+    };
+
+    const replaceAll = (): void => {
+      const query = findInput.value;
+      if (query === "") {
+        setStatus("Search text is empty");
+        findInput.focus();
+        return;
+      }
+      const parts = editor.value.split(query);
+      if (parts.length === 1) {
+        setStatus(`Not found: ${query}`);
+        return;
+      }
+      const count = parts.length - 1;
+      const nextValue = parts.join(replaceInput.value);
+      if (nextValue !== editor.value) {
+        editor.value = nextValue;
+        setDirty(true);
+        updateLineNumbers();
+      }
+      setStatus(`Replaced ${count} occurrence${count === 1 ? "" : "s"}`);
+    };
+
+    const setWrap = (enabled: boolean): void => {
+      editor.wrap = enabled ? "soft" : "off";
+      updateLineNumbers();
+      setStatus(enabled ? "Word wrap on" : "Word wrap off");
+    };
+
+    renderRecent();
+    setDirty(false);
+    updateLineNumbers();
+
+    newButton.addEventListener("click", () => {
+      requestNew();
+    });
     openButton.addEventListener("click", () => {
       void openFile();
     });
     saveButton.addEventListener("click", () => {
       void saveFile();
+    });
+    saveAsButton.addEventListener("click", () => {
+      openDialog("save-as");
+    });
+    recentSelect.addEventListener("change", () => {
+      const selected = recentSelect.value;
+      if (selected === "") {
+        return;
+      }
+      void openPath(selected).finally(() => {
+        recentSelect.value = "";
+      });
+    });
+    findToggle.addEventListener("click", () => {
+      openSearch("find");
+    });
+    replaceToggle.addEventListener("click", () => {
+      openSearch("replace");
+    });
+    wrapCheckbox.addEventListener("change", () => {
+      setWrap(wrapCheckbox.checked);
+    });
+    findPrevButton.addEventListener("click", () => {
+      findNext(true);
+    });
+    findNextButton.addEventListener("click", () => {
+      findNext(false);
+    });
+    replaceOneButton.addEventListener("click", () => {
+      replaceOne();
+    });
+    replaceAllButton.addEventListener("click", () => {
+      replaceAll();
+    });
+    searchCloseButton.addEventListener("click", () => {
+      closeSearch();
+      editor.focus();
+    });
+    dialogOk.addEventListener("click", () => {
+      void confirmDialog();
+    });
+    dialogCancel.addEventListener("click", () => {
+      cancelDialog();
+    });
+    dialogOverlay.addEventListener("mousedown", (event) => {
+      if (event.target === dialogOverlay) {
+        cancelDialog();
+      }
+    });
+    dialogBox.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        cancelDialog();
+        return;
+      }
+      if (event.key === "Enter") {
+        if (event.target === dialogInput) {
+          event.preventDefault();
+          event.stopPropagation();
+          void confirmDialog();
+        } else if (
+          dialogInput.hidden &&
+          !(event.target instanceof HTMLButtonElement)
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+          void confirmDialog();
+        }
+      }
+    });
+    findInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        findNext(event.shiftKey);
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        closeSearch();
+        editor.focus();
+      }
+    });
+    replaceInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        replaceOne();
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        closeSearch();
+        editor.focus();
+      }
     });
     pathInput.addEventListener("keydown", (event) => {
       if (event.key === "Enter") {
@@ -121,17 +775,95 @@ export const notepadApp: AppDefinition = {
         void openFile();
       }
     });
+    editor.addEventListener("input", () => {
+      setDirty(true);
+      updateLineNumbers();
+      setStatus("Modified");
+    });
+    editor.addEventListener("scroll", () => {
+      gutter.scrollTop = editor.scrollTop;
+    });
     root.addEventListener("keydown", (event) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+      const ctrl = event.ctrlKey || event.metaKey;
+      const key = event.key.toLowerCase();
+      if (dialogKind !== null) {
+        if (
+          ctrl &&
+          (key === "n" ||
+            key === "o" ||
+            key === "s" ||
+            key === "f" ||
+            key === "h")
+        ) {
+          event.preventDefault();
+        }
+        return;
+      }
+      if (event.defaultPrevented) {
+        return;
+      }
+      if (ctrl && !event.altKey) {
+        if (key === "n") {
+          event.preventDefault();
+          requestNew();
+          return;
+        }
+        if (key === "o") {
+          event.preventDefault();
+          pathInput.focus();
+          pathInput.select();
+          setStatus("Open: enter a path and press Enter");
+          return;
+        }
+        if (key === "s") {
+          event.preventDefault();
+          if (event.shiftKey) {
+            openDialog("save-as");
+          } else {
+            void saveFile();
+          }
+          return;
+        }
+        if (key === "f") {
+          event.preventDefault();
+          openSearch("find");
+          return;
+        }
+        if (key === "h") {
+          event.preventDefault();
+          openSearch("replace");
+          return;
+        }
+      }
+      if (event.key === "Escape" && !searchPanel.hidden) {
         event.preventDefault();
-        void saveFile();
+        closeSearch();
+        editor.focus();
       }
     });
 
+    const onWindowResize = (): void => {
+      updateLineNumbers();
+    };
+    window.addEventListener("resize", onWindowResize);
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+      resizeObserver = new ResizeObserver(() => {
+        updateLineNumbers();
+      });
+      resizeObserver.observe(editorArea);
+      resizeObserver.observe(editor);
+    }
+
     return {
       root,
+      dispose() {
+        window.removeEventListener("resize", onWindowResize);
+        resizeObserver?.disconnect();
+      },
       onFocus: () => {
         editor.focus();
+        updateLineNumbers();
       },
       onArgs: (args) => {
         const path = filePathFromArgs(args);
