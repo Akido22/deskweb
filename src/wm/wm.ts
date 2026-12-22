@@ -9,6 +9,7 @@ import type { Shell } from "../shell/shell";
 import type { Result, Vfs } from "../vfs";
 import { Desktop } from "./desktop";
 import { beginPointerDrag } from "./drag";
+import { ContextMenu, type ContextMenuItem } from "./contextmenu";
 import {
   computeTiledRects,
   parseLayout,
@@ -23,6 +24,7 @@ import {
 import { beginResize } from "./resize";
 import { StartMenu } from "./startmenu";
 import { Taskbar } from "./taskbar";
+import { ToastStack } from "./toast";
 import { WindowView } from "./window";
 
 export type { WindowHandle } from "../kernel/apps";
@@ -93,6 +95,29 @@ const DEFAULT_MIN_HEIGHT = 120;
 const CASCADE_START = 40;
 const CASCADE_STEP = 24;
 const CASCADE_MODULO = 6;
+const SNAP_EDGE_PX = 24;
+
+type SnapSide = "left" | "right" | "top";
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) {
+    return false;
+  }
+  if (target.closest("input, textarea, select")) {
+    return true;
+  }
+  return (
+    (target as HTMLElement).isContentEditable === true ||
+    target.closest("[contenteditable]:not([contenteditable='false'])") !== null
+  );
+}
+
+function isLetterKey(event: KeyboardEvent, letter: string): boolean {
+  if (event.key.toLowerCase() === letter) {
+    return true;
+  }
+  return event.code === `Key${letter.toUpperCase()}`;
+}
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
@@ -126,10 +151,17 @@ export class WindowManagerImpl implements WindowManager {
   private desktop: Desktop | null = null;
   private taskbar: Taskbar | null = null;
   private startMenu: StartMenu | null = null;
+  private contextMenu: ContextMenu | null = null;
+  private toasts: ToastStack | null = null;
+  private snapPreview: HTMLDivElement | null = null;
+  private switcherEl: HTMLDivElement | null = null;
 
   private readonly windows = new Map<string, ManagedWindow>();
   private readonly floatingStates = new Map<string, FloatingSnapshot>();
   private focusedId: string | null = null;
+  private switching: { ids: string[]; index: number } | null = null;
+  private switcherEditableFocus: HTMLElement | null = null;
+  private minimizeAllIds: string[] | null = null;
   private nextWindowNumber = 1;
   private openSequence = 0;
   private mode: WindowMode = "floating";
@@ -185,17 +217,258 @@ export class WindowManagerImpl implements WindowManager {
       onWindowClick: (windowId) => {
         this.handleTaskbarClick(windowId);
       },
+      onWindowContextMenu: (windowId, x, y) => {
+        this.showWindowMenu(windowId, x, y);
+      },
+      onTaskbarContextMenu: (x, y) => {
+        this.showTaskbarMenu(x, y);
+      },
+      onMinimizeAll: () => {
+        this.toggleMinimizeAll();
+      },
     });
+
+    this.contextMenu = new ContextMenu(this.doc);
+    this.toasts = new ToastStack(this.doc);
+    this.snapPreview = this.doc.createElement("div");
+    this.snapPreview.className = "wm-snap-preview";
+    this.snapPreview.hidden = true;
+    this.snapPreview.setAttribute("aria-hidden", "true");
+    this.desktop.element.append(this.snapPreview);
+    this.switcherEl = this.doc.createElement("div");
+    this.switcherEl.className = "window-switcher";
+    this.switcherEl.hidden = true;
+    this.switcherEl.setAttribute("role", "listbox");
+    this.switcherEl.setAttribute("aria-label", "Switch window");
 
     this.container.append(
       this.desktop.element,
       this.taskbar.element,
       this.startMenu.element,
+      this.contextMenu.element,
+      this.toasts.element,
+      this.switcherEl,
     );
     root.append(this.container);
     this.mounted = true;
+    this.doc.addEventListener("keydown", this.handleKeyDown);
+    this.doc.addEventListener("keyup", this.handleKeyUp);
+    this.win.addEventListener("blur", this.handleWindowBlur);
 
     void this.restoreLayout();
+  }
+
+  private readonly handleKeyDown = (event: KeyboardEvent): void => {
+    if (
+      !this.mounted ||
+      this.disposed ||
+      !this.container ||
+      this.container.hidden ||
+      event.isComposing
+    ) {
+      return;
+    }
+
+    if (event.key === "Escape") {
+      if (this.closeTransientUi()) {
+        event.preventDefault();
+      }
+      return;
+    }
+
+    const altOnly = event.altKey && !event.ctrlKey && !event.metaKey;
+    const noModifiers =
+      !event.altKey &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.shiftKey;
+
+    if (isEditableTarget(event.target)) {
+      return;
+    }
+
+    if (event.key === "Meta" || event.key === "OS") {
+      if (event.altKey || event.ctrlKey || event.shiftKey) {
+        return;
+      }
+      event.preventDefault();
+      if (!event.repeat) {
+        this.toggleStartMenu();
+      }
+      return;
+    }
+
+    if (altOnly && (event.key === "Tab" || isLetterKey(event, "q"))) {
+      event.preventDefault();
+      this.cycleWindows(event.shiftKey ? -1 : 1);
+      return;
+    }
+
+    if (altOnly && (event.key === "F4" || isLetterKey(event, "w"))) {
+      event.preventDefault();
+      if (!event.repeat) {
+        this.closeFocusedWindow();
+      }
+      return;
+    }
+
+    if (noModifiers && event.key === "F1") {
+      event.preventDefault();
+      if (!event.repeat) {
+        this.toggleStartMenu();
+      }
+    }
+  };
+
+  private readonly handleKeyUp = (event: KeyboardEvent): void => {
+    if (this.switching && event.key === "Alt") {
+      this.endSwitcher();
+    }
+  };
+
+  private readonly handleWindowBlur = (): void => {
+    this.endSwitcher();
+  };
+
+  private closeTransientUi(): boolean {
+    let closed = false;
+    if (this.contextMenu?.isOpen()) {
+      this.contextMenu.close();
+      closed = true;
+    }
+    if (this.switching) {
+      this.endSwitcher();
+      closed = true;
+    }
+    if (this.startMenu?.isOpen()) {
+      this.startMenu.close();
+      closed = true;
+    }
+    return closed;
+  }
+
+  private toggleStartMenu(): void {
+    this.contextMenu?.close();
+    this.endSwitcher();
+    this.startMenu?.toggle();
+  }
+
+  private closeFocusedWindow(): void {
+    if (!this.focusedId) {
+      return;
+    }
+    this.contextMenu?.close();
+    this.close(this.focusedId);
+  }
+
+  private cycleWindows(direction: 1 | -1): void {
+    this.contextMenu?.close();
+    this.startMenu?.close();
+
+    const visible = Array.from(this.windows.values())
+      .filter((win) => !win.state.minimized)
+      .sort((a, b) => b.state.z - a.state.z);
+    if (visible.length === 0) {
+      this.endSwitcher();
+      return;
+    }
+
+    if (!this.switching) {
+      const focusedIndex = visible.findIndex(
+        (win) => win.state.id === this.focusedId,
+      );
+      if (focusedIndex > 0) {
+        const focused = visible[focusedIndex];
+        if (focused) {
+          visible.splice(focusedIndex, 1);
+          visible.unshift(focused);
+        }
+      }
+      this.switching = {
+        ids: visible.map((win) => win.state.id),
+        index: focusedIndex === -1 ? -1 : 0,
+      };
+    }
+
+    const session = this.switching;
+    session.ids = session.ids.filter((id) => {
+      const win = this.windows.get(id);
+      return win !== undefined && !win.state.minimized;
+    });
+    const count = session.ids.length;
+    if (count === 0) {
+      this.endSwitcher();
+      return;
+    }
+    session.index = ((session.index + direction) % count + count) % count;
+    const targetId = session.ids[session.index];
+    if (!targetId) {
+      this.endSwitcher();
+      return;
+    }
+    this.focus(targetId);
+    this.blurEditableForSwitcher();
+    this.showSwitcher();
+  }
+
+  /**
+   * Apps such as Notepad and Terminal focus their editor when their window
+   * gains focus. While cycling, keep keyboard focus on a non-editable target
+   * so the next shortcut is still handled; the editor focus is restored when
+   * the switcher closes.
+   */
+  private blurEditableForSwitcher(): void {
+    const active = this.doc?.activeElement;
+    if (active instanceof HTMLElement && isEditableTarget(active)) {
+      this.switcherEditableFocus = active;
+      active.blur();
+    }
+  }
+
+  private showSwitcher(): void {
+    const session = this.switching;
+    const element = this.switcherEl;
+    if (!session || !element || !this.doc) {
+      return;
+    }
+    element.replaceChildren();
+    const title = this.doc.createElement("div");
+    title.className = "window-switcher-title";
+    title.textContent = "Switch window";
+    element.append(title);
+    for (const [index, id] of session.ids.entries()) {
+      const win = this.windows.get(id);
+      if (!win) {
+        continue;
+      }
+      const item = this.doc.createElement("div");
+      item.className = "window-switcher-item";
+      item.dataset["windowId"] = id;
+      item.textContent = win.state.title;
+      if (index === session.index) {
+        item.classList.add("window-switcher-active");
+      }
+      element.append(item);
+    }
+    element.hidden = false;
+  }
+
+  private endSwitcher(): void {
+    const editableFocus = this.switcherEditableFocus;
+    this.switcherEditableFocus = null;
+    this.switching = null;
+    if (this.switcherEl) {
+      this.switcherEl.hidden = true;
+      this.switcherEl.replaceChildren();
+    }
+    if (editableFocus?.isConnected) {
+      const focused = this.focusedId
+        ? this.windows.get(this.focusedId)
+        : undefined;
+      if (focused?.view.element.contains(editableFocus)) {
+        editableFocus.focus();
+      }
+    }
   }
 
   open(appId: string, args?: unknown): WindowHandle {
@@ -225,6 +498,10 @@ export class WindowManagerImpl implements WindowManager {
 
     const id = `win-${this.nextWindowNumber}`;
     this.nextWindowNumber += 1;
+    // Start the cascade from the default offset once the desktop is empty.
+    if (this.windows.size === 0) {
+      this.openSequence = 0;
+    }
     const rect = this.defaultWindowRect(def);
     const state: WindowState = {
       id,
@@ -351,6 +628,15 @@ export class WindowManagerImpl implements WindowManager {
     this.cancelActivePointer();
     this.windows.delete(windowId);
     this.floatingStates.delete(windowId);
+    if (this.minimizeAllIds) {
+      this.minimizeAllIds = this.minimizeAllIds.filter(
+        (id) => id !== windowId,
+      );
+      if (this.minimizeAllIds.length === 0) {
+        this.minimizeAllIds = null;
+        this.taskbar?.setMinimizeAllActive(false);
+      }
+    }
 
     if (wasFocused) {
       this.focusedId = null;
@@ -632,19 +918,30 @@ export class WindowManagerImpl implements WindowManager {
       return;
     }
     this.disposed = true;
+    this.doc?.removeEventListener("keydown", this.handleKeyDown);
+    this.doc?.removeEventListener("keyup", this.handleKeyUp);
+    this.win?.removeEventListener("blur", this.handleWindowBlur);
+    this.endSwitcher();
     this.cancelActivePointer();
     this.clearSaveTimer();
     this.removeAllWindows();
     this.taskbar?.dispose();
     this.startMenu?.dispose();
+    this.contextMenu?.dispose();
+    this.toasts?.dispose();
     this.desktop?.dispose();
     this.container?.remove();
     this.taskbar = null;
     this.startMenu = null;
+    this.contextMenu = null;
+    this.toasts = null;
+    this.snapPreview = null;
+    this.switcherEl = null;
     this.desktop = null;
     this.container = null;
     this.mounted = false;
     this.focusedId = null;
+    this.minimizeAllIds = null;
   }
 
   /** Shutdown from the Start menu: close windows, hide WM, return to shell. */
@@ -861,9 +1158,9 @@ export class WindowManagerImpl implements WindowManager {
     const startX = win.state.x;
     const startY = win.state.y;
     const area = this.getWorkArea();
-    this.activePointerCleanup = beginPointerDrag(
+    const cleanup = beginPointerDrag(
       event,
-      (dx, dy) => {
+      (dx, dy, moveEvent) => {
         const x = clamp(
           startX + dx,
           0,
@@ -874,6 +1171,9 @@ export class WindowManagerImpl implements WindowManager {
           0,
           Math.max(0, area.h - win.state.h),
         );
+        this.updateSnapPreview(
+          this.snapSideAt(moveEvent.clientX, moveEvent.clientY),
+        );
         if (x === win.state.x && y === win.state.y) {
           return;
         }
@@ -881,11 +1181,119 @@ export class WindowManagerImpl implements WindowManager {
         win.state.y = y;
         this.refreshWindowView(win);
       },
-      () => {
+      (endEvent) => {
+        const side =
+          endEvent.type === "pointercancel"
+            ? null
+            : this.snapSideAt(endEvent.clientX, endEvent.clientY);
+        this.updateSnapPreview(null);
         this.activePointerCleanup = null;
+        if (side) {
+          this.applySnap(win, side);
+        }
         this.scheduleSave();
       },
     );
+    this.activePointerCleanup = () => {
+      cleanup();
+      this.updateSnapPreview(null);
+      this.activePointerCleanup = null;
+    };
+  }
+
+  private getWorkAreaOrigin(): { left: number; top: number } {
+    if (!this.root) {
+      return { left: 0, top: 0 };
+    }
+    const rect = this.root.getBoundingClientRect();
+    return { left: rect.left, top: rect.top };
+  }
+
+  private snapSideAt(clientX: number, clientY: number): SnapSide | null {
+    if (this.mode === "tiled") {
+      return null;
+    }
+    const area = this.getWorkArea();
+    if (area.w <= 0 || area.h <= 0) {
+      return null;
+    }
+    const origin = this.getWorkAreaOrigin();
+    if (
+      clientX < origin.left ||
+      clientX > origin.left + area.w ||
+      clientY < origin.top ||
+      clientY > origin.top + area.h
+    ) {
+      return null;
+    }
+    if (clientY <= origin.top + SNAP_EDGE_PX) {
+      return "top";
+    }
+    if (clientX <= origin.left + SNAP_EDGE_PX) {
+      return "left";
+    }
+    if (clientX >= origin.left + area.w - SNAP_EDGE_PX) {
+      return "right";
+    }
+    return null;
+  }
+
+  private updateSnapPreview(side: SnapSide | null): void {
+    const preview = this.snapPreview;
+    if (!preview) {
+      return;
+    }
+    if (!side) {
+      preview.hidden = true;
+      delete preview.dataset["side"];
+      return;
+    }
+    const area = this.getWorkArea();
+    const half = Math.floor(area.w / 2);
+    let x = 0;
+    let y = 0;
+    let w = area.w;
+    let h = area.h;
+    if (side === "left") {
+      w = half;
+    } else if (side === "right") {
+      x = half;
+      w = area.w - half;
+    }
+    preview.hidden = false;
+    preview.dataset["side"] = side;
+    preview.style.left = `${x}px`;
+    preview.style.top = `${y}px`;
+    preview.style.width = `${w}px`;
+    preview.style.height = `${h}px`;
+  }
+
+  private applySnap(win: ManagedWindow, side: SnapSide): void {
+    if (this.mode === "tiled" || win.state.minimized) {
+      return;
+    }
+    if (side === "top") {
+      if (win.state.maximized) {
+        return;
+      }
+      this.maximize(win.state.id);
+      this.toasts?.show("Window snapped: top");
+      return;
+    }
+    const area = this.getWorkArea();
+    const half = Math.floor(area.w / 2);
+    win.state.x = side === "left" ? 0 : half;
+    win.state.y = 0;
+    win.state.w = side === "left" ? half : area.w - half;
+    win.state.h = area.h;
+    win.state.maximized = false;
+    win.state.prev = undefined;
+    this.focus(win.state.id);
+    this.updateWindowViews();
+    this.toasts?.show(
+      side === "left" ? "Window snapped: left" : "Window snapped: right",
+    );
+    this.scheduleSave();
   }
 
   private beginResize(windowId: string, event: PointerEvent): void {
@@ -942,6 +1350,129 @@ export class WindowManagerImpl implements WindowManager {
     } else {
       this.focus(windowId);
     }
+  }
+
+  private showWindowMenu(windowId: string, x: number, y: number): void {
+    const win = this.windows.get(windowId);
+    if (!win || !this.contextMenu) {
+      return;
+    }
+    const items: ContextMenuItem[] = [
+      {
+        label: win.state.minimized ? "Restore" : "Minimize",
+        action: "window-toggle-minimize",
+      },
+      {
+        label: win.state.maximized ? "Restore" : "Maximize",
+        action: "window-toggle-maximize",
+        disabled: this.mode === "tiled",
+      },
+      { label: "Close", action: "window-close" },
+    ];
+    this.contextMenu.show(items, x, y, (action) => {
+      const current = this.windows.get(windowId);
+      if (!current) {
+        return;
+      }
+      if (action === "window-toggle-minimize") {
+        if (current.state.minimized) {
+          this.focus(windowId);
+        } else {
+          this.minimize(windowId);
+        }
+      } else if (action === "window-toggle-maximize") {
+        if (current.state.maximized) {
+          this.restore(windowId);
+        } else {
+          this.maximize(windowId);
+        }
+      } else if (action === "window-close") {
+        this.close(windowId);
+      }
+    });
+  }
+
+  private showTaskbarMenu(x: number, y: number): void {
+    if (!this.contextMenu) {
+      return;
+    }
+    const items: ContextMenuItem[] = [
+      { label: "Minimize all windows", action: "minimize-all" },
+      { label: "Restore all windows", action: "restore-all" },
+      {
+        label: `Window mode: ${this.mode === "tiled" ? "Tiled" : "Floating"}`,
+        action: "toggle-mode",
+      },
+      { label: "Shut down", action: "shutdown" },
+    ];
+    this.contextMenu.show(items, x, y, (action) => {
+      if (action === "minimize-all") {
+        this.minimizeAllWindows();
+      } else if (action === "restore-all") {
+        this.restoreAllWindows();
+      } else if (action === "toggle-mode") {
+        this.setMode(this.mode === "tiled" ? "floating" : "tiled");
+      } else if (action === "shutdown") {
+        this.shutdown();
+      }
+    });
+  }
+
+  private toggleMinimizeAll(): void {
+    if (this.minimizeAllIds !== null) {
+      this.restoreMinimizeAll();
+    } else {
+      this.minimizeAllWindows();
+    }
+  }
+
+  private minimizeAllWindows(): void {
+    const visible = Array.from(this.windows.values()).filter(
+      (win) => !win.state.minimized,
+    );
+    if (visible.length === 0) {
+      return;
+    }
+    this.minimizeAllIds = visible.map((win) => win.state.id);
+    for (const win of visible) {
+      this.minimize(win.state.id);
+    }
+    this.taskbar?.setMinimizeAllActive(true);
+    this.toasts?.show("All windows minimized");
+  }
+
+  private restoreMinimizeAll(): void {
+    const ids = this.minimizeAllIds ?? [];
+    this.minimizeAllIds = null;
+    this.taskbar?.setMinimizeAllActive(false);
+    let restored = 0;
+    for (const id of ids) {
+      const win = this.windows.get(id);
+      if (win?.state.minimized) {
+        this.focus(id);
+        restored += 1;
+      }
+    }
+    if (restored > 0) {
+      this.toasts?.show("All windows restored");
+    }
+    this.scheduleSave();
+  }
+
+  private restoreAllWindows(): void {
+    this.minimizeAllIds = null;
+    this.taskbar?.setMinimizeAllActive(false);
+    const minimized = Array.from(this.windows.values()).filter(
+      (win) => win.state.minimized,
+    );
+    if (minimized.length === 0) {
+      return;
+    }
+    for (const win of minimized) {
+      this.focus(win.state.id);
+    }
+    this.toasts?.show("All windows restored");
+    this.scheduleSave();
   }
 
   private openFromUi(appId: string): void {
@@ -1011,6 +1542,8 @@ export class WindowManagerImpl implements WindowManager {
     this.windows.clear();
     this.floatingStates.clear();
     this.focusedId = null;
+    this.minimizeAllIds = null;
+    this.taskbar?.setMinimizeAllActive(false);
     this.taskbar?.setActive(null);
   }
 

@@ -4,8 +4,8 @@
 
 export function beginPointerDrag(
   event: PointerEvent,
-  onMove: (dx: number, dy: number) => void,
-  onEnd: () => void,
+  onMove: (dx: number, dy: number, moveEvent: PointerEvent) => void,
+  onEnd: (endEvent: PointerEvent) => void,
 ): () => void {
   const startX = event.clientX;
   const startY = event.clientY;
@@ -21,10 +21,14 @@ export function beginPointerDrag(
     if (!active) {
       return;
     }
-    onMove(moveEvent.clientX - startX, moveEvent.clientY - startY);
+    onMove(
+      moveEvent.clientX - startX,
+      moveEvent.clientY - startY,
+      moveEvent,
+    );
   };
 
-  const finish = (): void => {
+  const finish = (endEvent: PointerEvent): void => {
     if (!active) {
       return;
     }
@@ -32,7 +36,7 @@ export function beginPointerDrag(
     doc.removeEventListener("pointermove", move);
     doc.removeEventListener("pointerup", finish);
     doc.removeEventListener("pointercancel", finish);
-    onEnd();
+    onEnd(endEvent);
   };
 
   doc.addEventListener("pointermove", move);

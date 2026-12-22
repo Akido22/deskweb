@@ -66,6 +66,14 @@ export class StartMenu {
     });
     this.element.append(shutdownButton);
 
+    const hint = doc.createElement("div");
+    hint.className = "start-menu-hint";
+    hint.textContent = "F1 Start · Alt+Q Switch · Alt+W Close";
+    hint.title =
+      "Alt+Tab / Shift+Alt+Tab switch windows; Alt+F4 closes; Meta opens Start. " +
+      "Browser-safe: Alt+Q / Shift+Alt+Q, Alt+W, F1. Escape closes menus.";
+    this.element.append(hint);
+
     this.updateModeLabel();
   }
 

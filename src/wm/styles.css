@@ -321,3 +321,149 @@
 .wm-window-tiled {
   box-shadow: none;
 }
+
+.taskbar-minimize-all {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 24px;
+  margin: 0 4px;
+  padding: 0;
+  border: 1px solid #000000;
+  border-radius: 0;
+  background: var(--color-button-bg);
+  color: #000000;
+  font-family: "Courier New", monospace;
+  font-size: 12px;
+  line-height: 20px;
+  cursor: pointer;
+}
+
+.taskbar-minimize-all:hover {
+  background: var(--color-button-hover);
+}
+
+.taskbar-minimize-all.taskbar-minimize-all-active {
+  background: var(--deskweb-beige);
+}
+
+.start-menu-hint {
+  margin-top: 2px;
+  padding: 4px 8px;
+  border-top: 1px solid var(--color-taskbar-border);
+  font-family: "Courier New", monospace;
+  font-size: 10px;
+  line-height: 13px;
+  color: #000000;
+}
+
+.wm-snap-preview {
+  position: absolute;
+  z-index: 1;
+  border: 2px solid #000000;
+  border-radius: 0;
+  background: rgba(0, 0, 0, 0.12);
+  pointer-events: none;
+}
+
+.context-menu {
+  position: fixed;
+  z-index: 50;
+  min-width: 160px;
+  padding: 2px 0;
+  background: var(--color-taskbar-bg);
+  border: 2px solid var(--color-taskbar-border);
+  border-radius: 0;
+  box-shadow: 2px 2px 0 #000000;
+}
+
+.context-menu-item {
+  display: block;
+  width: 100%;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #000000;
+  font-family: "Courier New", monospace;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.context-menu-item:hover:not(:disabled) {
+  background: var(--ega-blue);
+  color: var(--ega-white);
+}
+
+.context-menu-item:disabled {
+  color: #808080;
+  cursor: default;
+}
+
+.window-switcher {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 60;
+  min-width: 220px;
+  max-width: 320px;
+  padding: 4px;
+  background: var(--color-taskbar-bg);
+  border: 2px solid var(--color-taskbar-border);
+  border-radius: 0;
+  box-shadow: 2px 2px 0 #000000;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.window-switcher-title {
+  padding: 2px 6px 4px;
+  font-family: "Courier New", monospace;
+  font-size: 12px;
+  line-height: 16px;
+  color: #000000;
+}
+
+.window-switcher-item {
+  padding: 4px 8px;
+  font-family: "Courier New", monospace;
+  font-size: 12px;
+  line-height: 16px;
+  color: #000000;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.window-switcher-item.window-switcher-active {
+  background: var(--ega-blue);
+  color: var(--ega-white);
+}
+
+.wm-toasts {
+  position: absolute;
+  right: 10px;
+  bottom: 40px;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  max-width: 280px;
+  pointer-events: none;
+}
+
+.wm-toast {
+  padding: 4px 8px;
+  border: 1px solid #000000;
+  border-radius: 0;
+  background: var(--color-button-bg);
+  color: #000000;
+  font-family: "Courier New", monospace;
+  font-size: 12px;
+  line-height: 16px;
+  box-shadow: 2px 2px 0 #000000;
+  pointer-events: none;
+}

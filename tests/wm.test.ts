@@ -12,6 +12,7 @@ import {
   type WindowManagerImpl,
   type WindowState,
 } from "../src/wm/wm";
+import { TOAST_TTL_MS } from "../src/wm/toast";
 
 interface AppCounters {
   created: number;
@@ -197,6 +198,50 @@ function stateOf(wm: WindowManagerImpl, id: string): WindowState {
     throw new Error(`Window ${id} has no state`);
   }
   return state;
+}
+
+function pressKey(
+  key: string,
+  options: KeyboardEventInit = {},
+  target: EventTarget = document,
+): KeyboardEvent {
+  const event = new KeyboardEvent("keydown", {
+    key,
+    bubbles: true,
+    cancelable: true,
+    ...options,
+  });
+  target.dispatchEvent(event);
+  return event;
+}
+
+function releaseKey(key: string, target: EventTarget = document): void {
+  target.dispatchEvent(
+    new KeyboardEvent("keyup", { key, bubbles: true, cancelable: true }),
+  );
+}
+
+function contextClick(target: EventTarget, clientX = 100, clientY = 100): void {
+  target.dispatchEvent(
+    new MouseEvent("contextmenu", {
+      bubbles: true,
+      cancelable: true,
+      button: 2,
+      clientX,
+      clientY,
+    }),
+  );
+}
+
+function menuLabels(root: HTMLElement): Array<string | null> {
+  return Array.from(
+    root.querySelectorAll<HTMLElement>(".context-menu-item"),
+    (item) => item.textContent,
+  );
+}
+
+function focusedWindowId(wm: WindowManagerImpl): string | undefined {
+  return wm.list().find((info) => info.focused)?.id;
 }
 
 beforeEach(() => {
@@ -630,5 +675,387 @@ describe("WindowManager chrome", () => {
     vi.setSystemTime(new Date(2026, 0, 1, 9, 6, 0));
     vi.advanceTimersByTime(30_000);
     expect(clock?.textContent).toBe("09:06");
+  });
+});
+
+describe("WindowManager keyboard shortcuts", () => {
+  it("Alt+Q and Shift+Alt+Q cycle visible windows and show the switcher", () => {
+    const env = setupEnvironment();
+    const notepad = env.wm.open("notepad");
+    const calc = env.wm.open("calc");
+    const fm = env.wm.open("fm");
+    const switcher = env.root.querySelector<HTMLElement>(".window-switcher");
+    expect(switcher?.hidden).toBe(true);
+
+    pressKey("q", { altKey: true });
+    expect(focusedWindowId(env.wm)).toBe(calc.id);
+    expect(switcher?.hidden).toBe(false);
+    expect(
+      env.root.querySelector(".window-switcher-item.window-switcher-active")
+        ?.textContent,
+    ).toBe("Calculator");
+
+    pressKey("q", { altKey: true });
+    expect(focusedWindowId(env.wm)).toBe(notepad.id);
+    pressKey("q", { altKey: true });
+    expect(focusedWindowId(env.wm)).toBe(fm.id);
+
+    pressKey("Escape");
+    expect(switcher?.hidden).toBe(true);
+    expect(focusedWindowId(env.wm)).toBe(fm.id);
+    releaseKey("Alt");
+
+    pressKey("q", { altKey: true, shiftKey: true });
+    expect(focusedWindowId(env.wm)).toBe(calc.id);
+    releaseKey("Alt");
+    expect(switcher?.hidden).toBe(true);
+  });
+
+  it("skips minimized windows while cycling", () => {
+    const env = setupEnvironment();
+    const notepad = env.wm.open("notepad");
+    const calc = env.wm.open("calc");
+    const fm = env.wm.open("fm");
+    calc.minimize();
+
+    pressKey("q", { altKey: true });
+    expect(focusedWindowId(env.wm)).toBe(notepad.id);
+    pressKey("q", { altKey: true });
+    expect(focusedWindowId(env.wm)).toBe(fm.id);
+    pressKey("q", { altKey: true });
+    expect(focusedWindowId(env.wm)).toBe(notepad.id);
+    releaseKey("Alt");
+  });
+
+  it("Alt+Tab switches, Alt+F4 closes the focused window and F1/Meta toggle Start", () => {
+    const env = setupEnvironment();
+    const notepad = env.wm.open("notepad");
+    const calc = env.wm.open("calc");
+    const startMenu = env.root.querySelector<HTMLElement>(".start-menu");
+
+    pressKey("Tab", { altKey: true });
+    expect(focusedWindowId(env.wm)).toBe(notepad.id);
+    releaseKey("Alt");
+
+    pressKey("Tab", { altKey: true, shiftKey: true });
+    expect(focusedWindowId(env.wm)).toBe(calc.id);
+    releaseKey("Alt");
+
+    pressKey("F4", { altKey: true });
+    expect(env.wm.list().map((info) => info.id)).toEqual([notepad.id]);
+    expect(focusedWindowId(env.wm)).toBe(notepad.id);
+
+    pressKey("F1");
+    expect(startMenu?.hidden).toBe(false);
+    pressKey("F1");
+    expect(startMenu?.hidden).toBe(true);
+
+    pressKey("Meta", { metaKey: true });
+    expect(startMenu?.hidden).toBe(false);
+    pressKey("Meta", { metaKey: true });
+    expect(startMenu?.hidden).toBe(true);
+  });
+
+  it("ignores shortcuts while typing, but Escape still closes WM overlays", () => {
+    const env = setupEnvironment();
+    const notepad = env.wm.open("notepad");
+    const calc = env.wm.open("calc");
+    const input = document.createElement("input");
+    document.body.append(input);
+    input.focus();
+    const startMenu = env.root.querySelector<HTMLElement>(".start-menu");
+
+    const altQ = pressKey("q", { altKey: true }, input);
+    expect(altQ.defaultPrevented).toBe(false);
+    expect(focusedWindowId(env.wm)).toBe(calc.id);
+
+    const f1 = pressKey("F1", {}, input);
+    expect(f1.defaultPrevented).toBe(false);
+    expect(startMenu?.hidden).toBe(true);
+
+    const altW = pressKey("w", { altKey: true }, input);
+    expect(altW.defaultPrevented).toBe(false);
+    expect(env.wm.list().map((info) => info.id)).toEqual([
+      notepad.id,
+      calc.id,
+    ]);
+
+    const escape = pressKey("Escape", {}, input);
+    expect(escape.defaultPrevented).toBe(false);
+
+    pressKey("F1");
+    expect(startMenu?.hidden).toBe(false);
+    input.focus();
+    pressKey("Escape", {}, input);
+    expect(startMenu?.hidden).toBe(true);
+    input.remove();
+  });
+});
+
+describe("WindowManager snapping", () => {
+  it("shows a preview and snaps to the left/right half or maximizes at the top", () => {
+    const env = setupEnvironment();
+    const handle = env.wm.open("notepad");
+    const area = env.wm.getWorkArea();
+    const half = Math.floor(area.w / 2);
+    const preview = env.root.querySelector<HTMLElement>(".wm-snap-preview");
+
+    dispatchPointer(titlebar(env.root, handle.id), "pointerdown", 100, 100);
+    dispatchPointer(document, "pointermove", 5, 200);
+    expect(preview?.hidden).toBe(false);
+    expect(preview?.dataset["side"]).toBe("left");
+    dispatchPointer(document, "pointerup", 5, 200);
+    expect(preview?.hidden).toBe(true);
+    expect(stateOf(env.wm, handle.id)).toMatchObject({
+      x: 0,
+      y: 0,
+      w: half,
+      h: area.h,
+      maximized: false,
+    });
+    expect(env.root.querySelector(".wm-toast")?.textContent).toBe(
+      "Window snapped: left",
+    );
+
+    dragWindow(env.root, handle.id, 100, 100, 300, 300);
+    expect(stateOf(env.wm, handle.id)).toMatchObject({
+      x: 200,
+      y: 0,
+      maximized: false,
+    });
+
+    dragWindow(env.root, handle.id, 100, 100, area.w - 5, 200);
+    expect(stateOf(env.wm, handle.id)).toMatchObject({
+      x: half,
+      y: 0,
+      w: area.w - half,
+      h: area.h,
+      maximized: false,
+    });
+
+    dragWindow(env.root, handle.id, 100, 100, 300, 3);
+    expect(stateOf(env.wm, handle.id)).toMatchObject({
+      x: 0,
+      y: 0,
+      w: area.w,
+      h: area.h,
+      maximized: true,
+    });
+    expect(stateOf(env.wm, handle.id).prev).toBeDefined();
+    expect(env.root.querySelector(".wm-toast:last-child")?.textContent).toBe(
+      "Window snapped: top",
+    );
+  });
+
+  it("does not snap or show a preview in tiled mode", () => {
+    const env = setupEnvironment();
+    const handle = env.wm.open("notepad");
+    env.wm.open("calc");
+    env.wm.setMode("tiled");
+    const before = stateOf(env.wm, handle.id);
+    dragWindow(env.root, handle.id, 100, 100, 5, 3);
+    expect(env.root.querySelector<HTMLElement>(".wm-snap-preview")?.hidden).toBe(
+      true,
+    );
+    expect(stateOf(env.wm, handle.id)).toMatchObject({
+      x: before.x,
+      y: before.y,
+      w: before.w,
+      h: before.h,
+    });
+  });
+});
+
+describe("WindowManager taskbar context menus", () => {
+  it("shows state-aware window actions and applies them", () => {
+    const env = setupEnvironment();
+    const handle = env.wm.open("notepad");
+    const button = env.root.querySelector<HTMLButtonElement>(
+      `.taskbar-window-button[data-window-id="${handle.id}"]`,
+    );
+    if (!button) {
+      throw new Error("taskbar button is missing");
+    }
+    const menu = env.root.querySelector<HTMLElement>(".context-menu");
+
+    contextClick(button);
+    expect(menu?.hidden).toBe(false);
+    expect(menuLabels(env.root)).toEqual(["Minimize", "Maximize", "Close"]);
+
+    env.root
+      .querySelector<HTMLButtonElement>(
+        '.context-menu-item[data-action="window-toggle-maximize"]',
+      )
+      ?.click();
+    expect(menu?.hidden).toBe(true);
+    expect(stateOf(env.wm, handle.id).maximized).toBe(true);
+
+    contextClick(button);
+    expect(menuLabels(env.root)).toEqual(["Minimize", "Restore", "Close"]);
+    env.root
+      .querySelector<HTMLButtonElement>(
+        '.context-menu-item[data-action="window-toggle-maximize"]',
+      )
+      ?.click();
+    expect(stateOf(env.wm, handle.id).maximized).toBe(false);
+
+    contextClick(button);
+    env.root
+      .querySelector<HTMLButtonElement>(
+        '.context-menu-item[data-action="window-toggle-minimize"]',
+      )
+      ?.click();
+    expect(stateOf(env.wm, handle.id).minimized).toBe(true);
+    expect(windowElement(env.root, handle.id).hidden).toBe(true);
+
+    contextClick(button);
+    expect(menuLabels(env.root)).toEqual(["Restore", "Maximize", "Close"]);
+    env.root
+      .querySelector<HTMLButtonElement>(
+        '.context-menu-item[data-action="window-toggle-minimize"]',
+      )
+      ?.click();
+    expect(stateOf(env.wm, handle.id).minimized).toBe(false);
+    expect(focusedWindowId(env.wm)).toBe(handle.id);
+  });
+
+  it("shows the taskbar background menu, clamps it to the viewport, and closes on outside click or Escape", () => {
+    const env = setupEnvironment();
+    env.wm.open("notepad");
+    env.wm.open("calc");
+    const windowsEl = env.root.querySelector<HTMLElement>(".taskbar-windows");
+    if (!windowsEl) {
+      throw new Error("taskbar windows container is missing");
+    }
+    const menu = env.root.querySelector<HTMLElement>(".context-menu");
+    if (!menu) {
+      throw new Error("context menu is missing");
+    }
+    Object.defineProperty(menu, "offsetWidth", {
+      configurable: true,
+      value: 200,
+    });
+    Object.defineProperty(menu, "offsetHeight", {
+      configurable: true,
+      value: 100,
+    });
+
+    contextClick(windowsEl, window.innerWidth - 5, window.innerHeight - 5);
+    expect(menu.hidden).toBe(false);
+    expect(menu.style.left).toBe(`${window.innerWidth - 200}px`);
+    expect(menu.style.top).toBe(`${window.innerHeight - 100}px`);
+    expect(menuLabels(env.root)).toEqual([
+      "Minimize all windows",
+      "Restore all windows",
+      "Window mode: Floating",
+      "Shut down",
+    ]);
+
+    env.root
+      .querySelector<HTMLButtonElement>(
+        '.context-menu-item[data-action="toggle-mode"]',
+      )
+      ?.click();
+    expect(env.wm.getMode()).toBe("tiled");
+    expect(menu.hidden).toBe(true);
+
+    contextClick(windowsEl);
+    expect(menuLabels(env.root)).toContain("Window mode: Tiled");
+    document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    expect(menu.hidden).toBe(true);
+
+    contextClick(windowsEl);
+    expect(menu.hidden).toBe(false);
+    pressKey("Escape");
+    expect(menu.hidden).toBe(true);
+
+    contextClick(windowsEl);
+    document.body.click();
+    expect(menu.hidden).toBe(true);
+    expect(env.wm.list()).toHaveLength(2);
+  });
+
+  it("minimizes and restores all windows from the taskbar background menu", () => {
+    const env = setupEnvironment();
+    const notepad = env.wm.open("notepad");
+    const calc = env.wm.open("calc");
+    notepad.minimize();
+    const windowsEl = env.root.querySelector<HTMLElement>(".taskbar-windows");
+    if (!windowsEl) {
+      throw new Error("taskbar windows container is missing");
+    }
+
+    contextClick(windowsEl);
+    env.root
+      .querySelector<HTMLButtonElement>(
+        '.context-menu-item[data-action="minimize-all"]',
+      )
+      ?.click();
+    expect(stateOf(env.wm, notepad.id).minimized).toBe(true);
+    expect(stateOf(env.wm, calc.id).minimized).toBe(true);
+
+    contextClick(windowsEl);
+    env.root
+      .querySelector<HTMLButtonElement>(
+        '.context-menu-item[data-action="restore-all"]',
+      )
+      ?.click();
+    expect(stateOf(env.wm, notepad.id).minimized).toBe(false);
+    expect(stateOf(env.wm, calc.id).minimized).toBe(false);
+  });
+});
+
+describe("WindowManager minimize all and toasts", () => {
+  it("minimize-all restores only the windows it minimized", () => {
+    const env = setupEnvironment();
+    const notepad = env.wm.open("notepad");
+    const calc = env.wm.open("calc");
+    const fm = env.wm.open("fm");
+    calc.minimize();
+    const button = env.root.querySelector<HTMLButtonElement>(
+      ".taskbar-minimize-all",
+    );
+    expect(button?.title).toBe("Minimize all windows");
+    expect(button?.getAttribute("aria-label")).toBe("Minimize all windows");
+
+    button?.click();
+    expect(stateOf(env.wm, notepad.id).minimized).toBe(true);
+    expect(stateOf(env.wm, fm.id).minimized).toBe(true);
+    expect(stateOf(env.wm, calc.id).minimized).toBe(true);
+    expect(button?.title).toBe("Restore all windows");
+    expect(env.root.querySelector(".wm-toast")?.textContent).toBe(
+      "All windows minimized",
+    );
+
+    const paint = env.wm.open("paint");
+    button?.click();
+    expect(stateOf(env.wm, notepad.id).minimized).toBe(false);
+    expect(stateOf(env.wm, fm.id).minimized).toBe(false);
+    expect(stateOf(env.wm, calc.id).minimized).toBe(true);
+    expect(stateOf(env.wm, paint.id).minimized).toBe(false);
+    expect(button?.title).toBe("Minimize all windows");
+    expect(env.root.querySelector(".wm-toast:last-child")?.textContent).toBe(
+      "All windows restored",
+    );
+  });
+
+  it("shows toasts in a polite live region and auto-hides them", () => {
+    vi.useFakeTimers();
+    const env = setupEnvironment();
+    const handle = env.wm.open("notepad");
+    const stack = env.root.querySelector<HTMLElement>(".wm-toasts");
+    expect(stack?.getAttribute("aria-live")).toBe("polite");
+    expect(env.root.querySelectorAll(".wm-toast")).toHaveLength(0);
+
+    dispatchPointer(titlebar(env.root, handle.id), "pointerdown", 100, 100);
+    dispatchPointer(document, "pointermove", 5, 200);
+    dispatchPointer(document, "pointerup", 5, 200);
+    expect(env.root.querySelectorAll(".wm-toast")).toHaveLength(1);
+    expect(env.root.querySelector(".wm-toast")?.textContent).toBe(
+      "Window snapped: left",
+    );
+
+    vi.advanceTimersByTime(TOAST_TTL_MS);
+    expect(env.root.querySelectorAll(".wm-toast")).toHaveLength(0);
   });
 });

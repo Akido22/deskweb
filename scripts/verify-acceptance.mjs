@@ -308,6 +308,440 @@ try {
     "all windows close and taskbar buttons disappear",
   );
 
+  // --- WM UX: browser-safe shortcuts, snapping, context menus, minimize-all, toasts ---
+  const activeWindowTitle = async () => {
+    const active = page.locator(".wm-window-active").first();
+    if ((await active.count()) === 0) {
+      return null;
+    }
+    return (await active.locator(".wm-title").textContent()) ?? null;
+  };
+  const toastTexts = async () => page.locator(".wm-toast").allTextContents();
+  const openTaskbarMenu = async () => {
+    await page
+      .locator(".taskbar-windows")
+      .click({ button: "right", position: { x: 4, y: 4 } });
+  };
+  const contextMenuLabels = async () =>
+    page.locator(".context-menu-item").allTextContents();
+
+  await openViaStart("notepad");
+  await openViaStart("calc");
+  await openViaStart("fm");
+  check(
+    (await activeWindowTitle()) === "File Manager",
+    "last opened window is active",
+  );
+
+  await page.keyboard.press("F1");
+  check(
+    await page.locator(".start-menu").isVisible(),
+    "F1 opens the Start menu",
+  );
+  await page.keyboard.press("Escape");
+  check(
+    await page.locator(".start-menu").isHidden(),
+    "Escape closes the Start menu",
+  );
+  await page.keyboard.press("F1");
+  await page.keyboard.press("F1");
+  check(
+    await page.locator(".start-menu").isHidden(),
+    "F1 closes the Start menu again",
+  );
+
+  await page.keyboard.down("Alt");
+  await page.keyboard.press("q");
+  check(
+    (await activeWindowTitle()) === "Calculator",
+    "Alt+Q focuses the next visible window",
+  );
+  check(
+    await page.locator(".window-switcher").isVisible(),
+    "window switcher overlay appears while cycling",
+  );
+  await page.keyboard.press("q");
+  check(
+    (await activeWindowTitle()) === "Notepad",
+    "Alt+Q keeps cycling through visible windows",
+  );
+  await page.keyboard.press("q");
+  check(
+    (await activeWindowTitle()) === "File Manager",
+    "Alt+Q wraps around to the first window",
+  );
+  await page.keyboard.up("Alt");
+  check(
+    await page.locator(".window-switcher").isHidden(),
+    "window switcher hides when Alt is released",
+  );
+
+  await page.keyboard.down("Shift");
+  await page.keyboard.down("Alt");
+  await page.keyboard.press("q");
+  check(
+    (await activeWindowTitle()) === "Calculator",
+    "Shift+Alt+Q cycles windows backwards",
+  );
+  await page.keyboard.up("Alt");
+  await page.keyboard.up("Shift");
+
+  await page.keyboard.down("Alt");
+  await page.keyboard.press("q");
+  check(
+    await page.locator(".window-switcher").isVisible(),
+    "window switcher opens again",
+  );
+  await page.keyboard.press("Escape");
+  check(
+    await page.locator(".window-switcher").isHidden(),
+    "Escape closes the window switcher",
+  );
+  await page.keyboard.up("Alt");
+
+  await page.keyboard.press("Alt+w");
+  check(
+    (await activeWindowTitle()) === "Calculator" &&
+      (await windowByTitle("File Manager").count()) === 0,
+    "Alt+W closes the active window and focuses the next one",
+  );
+
+  const snapWindow = windowByTitle("Calculator");
+  const snapWindowId = await snapWindow.getAttribute("data-window-id");
+  const snapTitlebar = snapWindow.locator(".wm-titlebar");
+  let titlebarBox = await snapTitlebar.boundingBox();
+  if (!titlebarBox) {
+    throw new Error("Calculator titlebar is not visible");
+  }
+  await page.mouse.move(
+    titlebarBox.x + titlebarBox.width / 2,
+    titlebarBox.y + titlebarBox.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.move(4, 300, { steps: 8 });
+  check(
+    await page.locator(".wm-snap-preview").isVisible(),
+    "dragging to the left edge shows a snap preview",
+  );
+  check(
+    (await page.locator(".wm-snap-preview").getAttribute("data-side")) ===
+      "left",
+    "snap preview marks the left half",
+  );
+  await page.mouse.up();
+  const leftSnapBox = await snapWindow.boundingBox();
+  check(
+    leftSnapBox !== null &&
+      Math.abs(leftSnapBox.x) <= 1 &&
+      Math.abs(leftSnapBox.y) <= 1 &&
+      Math.abs(leftSnapBox.width - WORK_AREA.width / 2) <= 1 &&
+      Math.abs(leftSnapBox.height - WORK_AREA.height) <= 1,
+    "left snap fills the left half of the work area",
+    JSON.stringify(leftSnapBox),
+  );
+  check(
+    await snapWindow.evaluate(
+      (element) => !element.classList.contains("wm-window-maximized"),
+    ),
+    "half-snapped window stays a normal window",
+  );
+  check(
+    (await toastTexts()).some((text) => text.includes("Window snapped")),
+    "snapping shows a toast notification",
+  );
+  await page.waitForFunction(
+    () => document.querySelectorAll(".wm-toast").length === 0,
+    undefined,
+    { timeout: 5_000 },
+  );
+  pass("toasts auto-hide after a timeout");
+
+  titlebarBox = await snapTitlebar.boundingBox();
+  if (!titlebarBox) {
+    throw new Error("Calculator titlebar is not visible after the left snap");
+  }
+  await page.mouse.move(
+    titlebarBox.x + titlebarBox.width / 2,
+    titlebarBox.y + titlebarBox.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.move(VIEWPORT.width - 4, 300, { steps: 8 });
+  check(
+    (await page.locator(".wm-snap-preview").getAttribute("data-side")) ===
+      "right",
+    "snap preview marks the right half",
+  );
+  await page.mouse.up();
+  const rightSnapBox = await snapWindow.boundingBox();
+  check(
+    rightSnapBox !== null &&
+      Math.abs(rightSnapBox.x - WORK_AREA.width / 2) <= 1 &&
+      Math.abs(rightSnapBox.y) <= 1 &&
+      Math.abs(rightSnapBox.width - WORK_AREA.width / 2) <= 1 &&
+      Math.abs(rightSnapBox.height - WORK_AREA.height) <= 1,
+    "right snap fills the right half of the work area",
+    JSON.stringify(rightSnapBox),
+  );
+
+  titlebarBox = await snapTitlebar.boundingBox();
+  const boxBeforeMove = await snapWindow.boundingBox();
+  if (!titlebarBox) {
+    throw new Error("Calculator titlebar is not visible after the right snap");
+  }
+  await page.mouse.move(
+    titlebarBox.x + titlebarBox.width / 2,
+    titlebarBox.y + titlebarBox.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.move(
+    titlebarBox.x + titlebarBox.width / 2 - 120,
+    titlebarBox.y + titlebarBox.height / 2 + 120,
+    { steps: 8 },
+  );
+  await page.mouse.up();
+  const boxAfterMove = await snapWindow.boundingBox();
+  check(
+    boxBeforeMove !== null &&
+      boxAfterMove !== null &&
+      Math.abs(boxAfterMove.x - boxBeforeMove.x) > 5,
+    "half-snapped window can be dragged again",
+    `${JSON.stringify(boxBeforeMove)} -> ${JSON.stringify(boxAfterMove)}`,
+  );
+
+  titlebarBox = await snapTitlebar.boundingBox();
+  if (!titlebarBox) {
+    throw new Error("Calculator titlebar is not visible before the top snap");
+  }
+  await page.mouse.move(
+    titlebarBox.x + titlebarBox.width / 2,
+    titlebarBox.y + titlebarBox.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.move(VIEWPORT.width / 2, 4, { steps: 8 });
+  check(
+    (await page.locator(".wm-snap-preview").getAttribute("data-side")) ===
+      "top",
+    "top snap preview marks a maximize zone",
+  );
+  await page.mouse.up();
+  const maximizedBox = await snapWindow.boundingBox();
+  check(
+    maximizedBox !== null &&
+      Math.abs(maximizedBox.x) <= 1 &&
+      Math.abs(maximizedBox.y) <= 1 &&
+      Math.abs(maximizedBox.width - WORK_AREA.width) <= 1 &&
+      Math.abs(maximizedBox.height - WORK_AREA.height) <= 1 &&
+      (await snapWindow.evaluate((element) =>
+        element.classList.contains("wm-window-maximized"),
+      )),
+    "top snap maximizes the window",
+    JSON.stringify(maximizedBox),
+  );
+
+  const calcButton = page.locator(
+    `.taskbar-window-button[data-window-id="${snapWindowId}"]`,
+  );
+  await calcButton.click({ button: "right" });
+  check(
+    await page.locator(".context-menu").isVisible(),
+    "right-clicking a taskbar button opens a context menu",
+  );
+  check(
+    JSON.stringify(await contextMenuLabels()) ===
+      JSON.stringify(["Minimize", "Restore", "Close"]),
+    "window context menu reflects the maximized state",
+    (await contextMenuLabels()).join(", "),
+  );
+  await page
+    .locator('.context-menu-item[data-action="window-toggle-maximize"]')
+    .click();
+  check(
+    await snapWindow.evaluate(
+      (element) => !element.classList.contains("wm-window-maximized"),
+    ),
+    "window context menu restores a maximized window",
+  );
+  check(
+    await page.locator(".context-menu").isHidden(),
+    "context menu closes after choosing an item",
+  );
+  await calcButton.click({ button: "right" });
+  check(
+    (await contextMenuLabels())[0] === "Minimize",
+    "restored window context menu offers Minimize",
+  );
+  await page
+    .locator('.context-menu-item[data-action="window-toggle-minimize"]')
+    .click();
+  check(
+    (await snapWindow.isHidden()) && (await calcButton.count()) === 1,
+    "window context menu minimizes a window and keeps its taskbar button",
+  );
+  await calcButton.click({ button: "right" });
+  check(
+    (await contextMenuLabels())[0] === "Restore",
+    "minimized window context menu offers Restore",
+  );
+  await page
+    .locator('.context-menu-item[data-action="window-toggle-minimize"]')
+    .click();
+  check(
+    await snapWindow.isVisible(),
+    "window context menu restores a minimized window",
+  );
+
+  const uxNotepadWindow = windowByTitle("Notepad");
+  await calcButton.click({ button: "right" });
+  await page
+    .locator('.context-menu-item[data-action="window-toggle-minimize"]')
+    .click();
+  check(
+    (await snapWindow.isHidden()) && (await uxNotepadWindow.isVisible()),
+    "one window can be minimized before minimize-all",
+  );
+  const minimizeAllButton = page.locator(".taskbar-minimize-all");
+  check(
+    (await minimizeAllButton.getAttribute("title")) ===
+      "Minimize all windows" &&
+      (await minimizeAllButton.getAttribute("aria-label")) ===
+        "Minimize all windows",
+    "minimize-all button has a title and aria-label",
+  );
+  await minimizeAllButton.click();
+  check(
+    (await uxNotepadWindow.isHidden()) && (await snapWindow.isHidden()),
+    "minimize-all minimizes every visible window",
+  );
+  check(
+    (await minimizeAllButton.getAttribute("title")) ===
+      "Restore all windows" &&
+      (await toastTexts()).includes("All windows minimized"),
+    "minimize-all toggles its label and shows a toast",
+  );
+  await openViaStart("terminal");
+  const uxTerminalWindow = windowByTitle("Terminal");
+  const terminalWindowId = await uxTerminalWindow.getAttribute(
+    "data-window-id",
+  );
+  check(
+    await uxTerminalWindow.isVisible(),
+    "a new window can open while all others are minimized",
+  );
+  await minimizeAllButton.click();
+  check(
+    (await uxNotepadWindow.isVisible()) &&
+      (await snapWindow.isHidden()) &&
+      (await uxTerminalWindow.isVisible()),
+    "second minimize-all click restores only the windows it minimized",
+  );
+  check(
+    (await minimizeAllButton.getAttribute("title")) ===
+      "Minimize all windows" &&
+      (await toastTexts()).includes("All windows restored"),
+    "restoring minimized windows resets the label and shows a toast",
+  );
+
+  await openTaskbarMenu();
+  check(
+    await page.locator(".context-menu").isVisible(),
+    "right-clicking the empty taskbar opens its context menu",
+  );
+  check(
+    JSON.stringify(await contextMenuLabels()) ===
+      JSON.stringify([
+        "Minimize all windows",
+        "Restore all windows",
+        "Window mode: Floating",
+        "Shut down",
+      ]),
+    "taskbar context menu lists window actions, mode and shutdown",
+    (await contextMenuLabels()).join(", "),
+  );
+  const taskbarMenuBox = await page
+    .locator(".context-menu")
+    .boundingBox();
+  check(
+    taskbarMenuBox !== null &&
+      taskbarMenuBox.x >= 0 &&
+      taskbarMenuBox.y >= 0 &&
+      taskbarMenuBox.x + taskbarMenuBox.width <= VIEWPORT.width + 1 &&
+      taskbarMenuBox.y + taskbarMenuBox.height <= VIEWPORT.height + 1,
+    "taskbar context menu stays inside the viewport",
+    JSON.stringify(taskbarMenuBox),
+  );
+  await page.locator(".taskbar-clock").click();
+  check(
+    await page.locator(".context-menu").isHidden(),
+    "clicking outside closes the taskbar context menu",
+  );
+  await openTaskbarMenu();
+  await page.keyboard.press("Escape");
+  check(
+    await page.locator(".context-menu").isHidden(),
+    "Escape closes the taskbar context menu",
+  );
+
+  await openTaskbarMenu();
+  await page
+    .locator('.context-menu-item[data-action="toggle-mode"]')
+    .click();
+  check(
+    (await page.locator(".wm-window.wm-window-tiled").count()) > 0,
+    "taskbar context menu switches to tiled mode",
+  );
+  await openTaskbarMenu();
+  check(
+    (await contextMenuLabels()).includes("Window mode: Tiled"),
+    "taskbar context menu shows the current window mode",
+  );
+  await page
+    .locator('.context-menu-item[data-action="toggle-mode"]')
+    .click();
+  check(
+    (await page.locator(".wm-window.wm-window-tiled").count()) === 0,
+    "taskbar context menu switches back to floating mode",
+  );
+
+  await openTaskbarMenu();
+  await page
+    .locator('.context-menu-item[data-action="minimize-all"]')
+    .click();
+  check(
+    await page
+      .locator(".wm-window")
+      .evaluateAll((elements) =>
+        elements.every((element) => element instanceof HTMLElement && element.hidden),
+      ),
+    "taskbar context menu minimizes all windows",
+  );
+  await openTaskbarMenu();
+  await page
+    .locator('.context-menu-item[data-action="restore-all"]')
+    .click();
+  check(
+    await page
+      .locator(".wm-window")
+      .evaluateAll((elements) =>
+        elements.every((element) => element instanceof HTMLElement && !element.hidden),
+      ),
+    "taskbar context menu restores all windows",
+  );
+
+  const terminalButton = page.locator(
+    `.taskbar-window-button[data-window-id="${terminalWindowId}"]`,
+  );
+  await terminalButton.click({ button: "right" });
+  await page.locator('.context-menu-item[data-action="window-close"]').click();
+  check(
+    (await windowByTitle("Terminal").count()) === 0,
+    "window context menu closes a window",
+  );
+  await closeAllWindows();
+  check(
+    (await page.locator(".taskbar-window-button").count()) === 0,
+    "WM UX scenario cleans up all windows",
+  );
+
   await openViaStart("fm");
   const fileManagerWindow = windowByTitle("File Manager");
   await fileManagerWindow

@@ -3,15 +3,20 @@ import { createIconElement } from "./window";
 export interface TaskbarOptions {
   onStart(): void;
   onWindowClick(windowId: string): void;
+  onWindowContextMenu(windowId: string, x: number, y: number): void;
+  onTaskbarContextMenu(x: number, y: number): void;
+  onMinimizeAll(): void;
 }
 
 /**
- * Bottom taskbar: Start button, one button per open window, and the HH:MM clock.
+ * Bottom taskbar: Start button, one button per open window, a minimize-all
+ * toggle, and the HH:MM clock.
  */
 export class Taskbar {
   readonly element: HTMLDivElement;
   private readonly windowsEl: HTMLDivElement;
   private readonly clockEl: HTMLDivElement;
+  private readonly minimizeAllButton: HTMLButtonElement;
   private readonly buttons = new Map<string, HTMLButtonElement>();
   private readonly clockTimer: ReturnType<typeof setInterval>;
 
@@ -26,7 +31,8 @@ export class Taskbar {
     startButton.type = "button";
     startButton.className = "taskbar-start";
     startButton.textContent = "Start";
-    startButton.title = "Start menu";
+    startButton.title = "Start menu (F1)";
+    startButton.setAttribute("aria-label", "Start menu");
     startButton.addEventListener("click", (event) => {
       event.stopPropagation();
       this.options.onStart();
@@ -35,11 +41,43 @@ export class Taskbar {
     this.windowsEl = doc.createElement("div");
     this.windowsEl.className = "taskbar-windows";
 
+    this.minimizeAllButton = doc.createElement("button");
+    this.minimizeAllButton.type = "button";
+    this.minimizeAllButton.className = "taskbar-minimize-all";
+    this.minimizeAllButton.textContent = "▁";
+    this.minimizeAllButton.setAttribute("aria-pressed", "false");
+    this.minimizeAllButton.addEventListener("click", (event) => {
+      event.stopPropagation();
+      this.options.onMinimizeAll();
+    });
+    this.setMinimizeAllActive(false);
+
     this.clockEl = doc.createElement("div");
     this.clockEl.className = "taskbar-clock";
     this.clockEl.title = "Clock";
 
-    this.element.append(startButton, this.windowsEl, this.clockEl);
+    this.element.addEventListener("contextmenu", (event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) {
+        return;
+      }
+      if (
+        target.closest(
+          ".taskbar-window-button, .taskbar-start, .taskbar-minimize-all, .taskbar-clock",
+        )
+      ) {
+        return;
+      }
+      event.preventDefault();
+      this.options.onTaskbarContextMenu(event.clientX, event.clientY);
+    });
+
+    this.element.append(
+      startButton,
+      this.windowsEl,
+      this.minimizeAllButton,
+      this.clockEl,
+    );
     this.updateClock();
     this.clockTimer = setInterval(() => {
       this.updateClock();
@@ -64,6 +102,11 @@ export class Taskbar {
 
     button.addEventListener("click", () => {
       this.options.onWindowClick(windowId);
+    });
+    button.addEventListener("contextmenu", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      this.options.onWindowContextMenu(windowId, event.clientX, event.clientY);
     });
     this.buttons.set(windowId, button);
     this.windowsEl.append(button);
@@ -98,6 +141,17 @@ export class Taskbar {
       button.classList.toggle("taskbar-window-active", active);
       button.setAttribute("aria-pressed", String(active));
     }
+  }
+
+  setMinimizeAllActive(active: boolean): void {
+    const label = active ? "Restore all windows" : "Minimize all windows";
+    this.minimizeAllButton.title = label;
+    this.minimizeAllButton.setAttribute("aria-label", label);
+    this.minimizeAllButton.setAttribute("aria-pressed", String(active));
+    this.minimizeAllButton.classList.toggle(
+      "taskbar-minimize-all-active",
+      active,
+    );
   }
 
   updateClock(): void {

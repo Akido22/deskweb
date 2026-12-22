@@ -46,6 +46,14 @@ All notable changes to DeskWeb are documented in this file.
   F2 and context-menu Rename, Copy/Cut/Paste, in-window delete confirmation,
   PNG image preview (text preview preserved), right-click context menus and
   drag-and-drop moves onto folder rows and the folder tree.
+- WM UX: keyboard shortcuts for cycling visible windows (Alt+Tab /
+  Shift+Alt+Tab with a switcher overlay, Alt+F4 to close, Meta for the Start
+  menu, Escape for overlays) plus browser-safe duplicates (Alt+Q /
+  Shift+Alt+Q, Alt+W, F1) documented in the Start menu; edge snapping with a
+  preview zone (left/right half, top maximize, taskbar-aware work area);
+  taskbar context menus for window buttons and empty space; a minimize-all
+  toggle that restores only the windows it minimized; and a polite,
+  auto-dismissing toast stack for snap and minimize-all notifications.
 
 ### Fixed
 
@@ -60,7 +68,7 @@ All notable changes to DeskWeb are documented in this file.
 
 ### Verification
 
-- `pnpm test`: 158 tests across 7 files.
+- `pnpm test`: 169 tests across 7 files.
 - `pnpm typecheck` and `pnpm build`: successful.
 - `pnpm verify:offline`: service-worker offline reload passed.
-- `pnpm verify:acceptance`: 141 browser checks passed with no console errors.
+- `pnpm verify:acceptance`: 192 browser checks passed with no console errors.
