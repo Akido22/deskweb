@@ -5,6 +5,10 @@
 
 export interface KeyEvent {
   key: "Tab" | "ArrowUp" | "ArrowDown" | "Enter" | string;
+  ctrlKey?: boolean;
+  shiftKey?: boolean;
+  altKey?: boolean;
+  metaKey?: boolean;
   preventDefault(): void;
 }
 
@@ -21,6 +25,10 @@ export interface TerminalIO {
   refreshPrompt?(): void;
   offLine?(handler: (line: string) => void): void;
   offKey?(handler: (ev: KeyEvent) => void): void;
+
+  // Optional clipboard hooks used by Shell for Ctrl+Shift+C / Ctrl+Shift+V.
+  copySelection?(): void;
+  pasteClipboard?(): void | Promise<void>;
 }
 
 export interface TerminalOptions {
@@ -125,6 +133,66 @@ export class DomTerminalIO implements TerminalIO {
     this.promptEl.textContent = this.promptProvider();
   }
 
+  /**
+   * Copy selected output text (or the input line) to the clipboard.
+   * Falls back to a hidden textarea when navigator.clipboard is unavailable.
+   */
+  copySelection(): void {
+    let text = "";
+    if (typeof window !== "undefined") {
+      const selection = window.getSelection();
+      const selected = selection?.toString() ?? "";
+      const anchor = selection?.anchorNode;
+      if (selected.length > 0 && anchor && this.wrapper.contains(anchor)) {
+        text = selected;
+      }
+    }
+    if (text.length === 0) {
+      const start = this.inputEl.selectionStart ?? 0;
+      const end = this.inputEl.selectionEnd ?? 0;
+      text =
+        end > start
+          ? this.inputEl.value.slice(start, end)
+          : this.inputEl.value;
+    }
+    if (text.length === 0) {
+      return;
+    }
+    this.writeClipboard(text);
+  }
+
+  /**
+   * Insert clipboard text at the current input cursor. When the async
+   * Clipboard API is unavailable or denied, try the legacy paste command.
+   */
+  async pasteClipboard(): Promise<void> {
+    try {
+      if (
+        typeof navigator !== "undefined" &&
+        navigator.clipboard?.readText
+      ) {
+        const text = await navigator.clipboard.readText();
+        this.insertInputText(text);
+        return;
+      }
+    } catch {
+      // Permission denied or insecure context: fall through to the fallback.
+    }
+    try {
+      if (
+        typeof document.execCommand === "function" &&
+        document.execCommand("paste")
+      ) {
+        return;
+      }
+    } catch {
+      // Ignore: the legacy command may be disabled by the browser.
+    }
+    console.warn(
+      "[shell] Clipboard paste is unavailable; use Ctrl+V or the context menu.",
+    );
+  }
+
   focus(): void {
     this.inputEl.focus();
   }
@@ -148,9 +216,54 @@ export class DomTerminalIO implements TerminalIO {
     this.outputEl.scrollTop = this.outputEl.scrollHeight;
   }
 
+  private insertInputText(text: string): void {
+    const start = this.inputEl.selectionStart ?? this.inputEl.value.length;
+    const end = this.inputEl.selectionEnd ?? start;
+    this.inputEl.setRangeText(text, start, end, "end");
+    this.inputEl.focus();
+  }
+
+  private writeClipboard(text: string): void {
+    if (
+      typeof navigator !== "undefined" &&
+      navigator.clipboard?.writeText
+    ) {
+      void navigator.clipboard.writeText(text).catch(() => {
+        this.writeClipboardFallback(text);
+      });
+      return;
+    }
+    this.writeClipboardFallback(text);
+  }
+
+  private writeClipboardFallback(text: string): void {
+    try {
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.append(area);
+      area.select();
+      const copied =
+        typeof document.execCommand === "function" &&
+        document.execCommand("copy");
+      area.remove();
+      if (!copied) {
+        console.warn("[shell] Clipboard copy is unavailable.");
+      }
+    } catch {
+      console.warn("[shell] Clipboard copy is unavailable.");
+    }
+  }
+
   private readonly handleKeyDown = (event: KeyboardEvent): void => {
     const keyEvent: KeyEvent = {
       key: event.key,
+      ctrlKey: event.ctrlKey,
+      shiftKey: event.shiftKey,
+      altKey: event.altKey,
+      metaKey: event.metaKey,
       preventDefault: () => {
         event.preventDefault();
       },

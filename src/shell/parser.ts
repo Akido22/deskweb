@@ -1,8 +1,11 @@
 /**
  * DOS-shell line parser (SHELL_SPEC §2–3).
+ * Supports `;`, `&&` and `|` separators plus `>` redirection.
  */
 
 export const MAX_LINE_LENGTH = 1024;
+
+export type CommandOperator = ";" | "&&" | "|";
 
 export interface ParsedCommand {
   /** Command name in lowercase. */
@@ -11,6 +14,8 @@ export interface ParsedCommand {
   args: string[];
   /** Redirect target after `>` (not normalized here). */
   redirect?: string;
+  /** Connector between the previous command and this one. */
+  operator?: CommandOperator;
   /** Original command fragment, trimmed. */
   raw: string;
 }
@@ -18,6 +23,7 @@ export interface ParsedCommand {
 export type ParseErrorCode =
   | "E_UNCLOSED_QUOTE"
   | "E_EMPTY_REDIRECT"
+  | "E_EMPTY_COMMAND"
   | "E_LINE_TOO_LONG";
 
 export interface ParseError {
@@ -36,6 +42,15 @@ type QuotedResult =
 
 function isWhitespace(char: string): boolean {
   return char === " " || char === "\t";
+}
+
+function isSeparatorStart(line: string, index: number): boolean {
+  const char = line[index] ?? "";
+  return (
+    char === ";" ||
+    char === "|" ||
+    (char === "&" && line[index + 1] === "&")
+  );
 }
 
 function parseQuoted(line: string, start: number): QuotedResult {
@@ -67,7 +82,7 @@ function parseError(code: ParseErrorCode, message: string): ParseResult {
 }
 
 /**
- * Parse one shell line into all `;`-separated commands.
+ * Parse one shell line into commands connected by `;`, `&&` or `|`.
  * Any parse error yields an empty `commands` array and populated `errors`.
  */
 export function parseLine(line: string): ParseResult {
@@ -80,6 +95,7 @@ export function parseLine(line: string): ParseResult {
 
   const commands: ParsedCommand[] = [];
   let index = 0;
+  let pendingOperator: CommandOperator | undefined;
 
   while (true) {
     while (index < line.length && isWhitespace(line[index] ?? "")) {
@@ -88,10 +104,41 @@ export function parseLine(line: string): ParseResult {
     if (index >= line.length) {
       break;
     }
-    if (line[index] === ";") {
+
+    const char = line[index] ?? "";
+
+    if (char === ";") {
+      if (pendingOperator === "&&" || pendingOperator === "|") {
+        return parseError(
+          "E_EMPTY_COMMAND",
+          "Missing command after operator",
+        );
+      }
+      pendingOperator = ";";
       index += 1;
       continue;
     }
+
+    if (char === "&" && line[index + 1] === "&") {
+      if (pendingOperator !== undefined || commands.length === 0) {
+        return parseError("E_EMPTY_COMMAND", "Unexpected operator");
+      }
+      pendingOperator = "&&";
+      index += 2;
+      continue;
+    }
+
+    if (char === "|") {
+      if (pendingOperator !== undefined || commands.length === 0) {
+        return parseError("E_EMPTY_COMMAND", "Unexpected operator");
+      }
+      pendingOperator = "|";
+      index += 1;
+      continue;
+    }
+
+    const operator = commands.length > 0 ? pendingOperator : undefined;
+    pendingOperator = undefined;
 
     const commandStart = index;
     const words: string[] = [];
@@ -107,21 +154,20 @@ export function parseLine(line: string): ParseResult {
         break;
       }
 
-      const char = line[index] ?? "";
-      if (char === ";") {
+      const current = line[index] ?? "";
+      if (isSeparatorStart(line, index)) {
         commandEnd = index;
-        index += 1;
         break;
       }
 
-      if (char === ">") {
+      if (current === ">") {
         index += 1;
         while (index < line.length && isWhitespace(line[index] ?? "")) {
           index += 1;
         }
         if (
           index >= line.length ||
-          line[index] === ";" ||
+          isSeparatorStart(line, index) ||
           line[index] === ">"
         ) {
           return parseError(
@@ -143,7 +189,7 @@ export function parseLine(line: string): ParseResult {
           while (
             index < line.length &&
             !isWhitespace(line[index] ?? "") &&
-            line[index] !== ";" &&
+            !isSeparatorStart(line, index) &&
             line[index] !== ">"
           ) {
             index += 1;
@@ -167,7 +213,7 @@ export function parseLine(line: string): ParseResult {
         continue;
       }
 
-      if (char === '"') {
+      if (current === '"') {
         const quoted = parseQuoted(line, index);
         if (!quoted.ok) {
           return { commands: [], errors: [quoted.error] };
@@ -183,7 +229,7 @@ export function parseLine(line: string): ParseResult {
         !isWhitespace(line[index] ?? "") &&
         line[index] !== '"' &&
         line[index] !== ">" &&
-        line[index] !== ";"
+        !isSeparatorStart(line, index)
       ) {
         index += 1;
       }
@@ -204,8 +250,15 @@ export function parseLine(line: string): ParseResult {
       if (redirect !== undefined) {
         command.redirect = redirect;
       }
+      if (operator !== undefined) {
+        command.operator = operator;
+      }
       commands.push(command);
     }
+  }
+
+  if (pendingOperator === "&&" || pendingOperator === "|") {
+    return parseError("E_EMPTY_COMMAND", "Missing command after operator");
   }
 
   return { commands, errors: [] };

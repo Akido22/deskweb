@@ -18,6 +18,14 @@ All notable changes to DeskWeb are documented in this file.
   `IndexedDbVfs` with a 200 ms debounce.
 - DOS shell with parser, `;` chains, `>` redirection, quoted paths, command
   history, Tab completion, `TerminalIO` abstraction, and all 0.8 commands.
+- Shell expansion: `ren`, `tree`, `more`, `find`, `date`, `time`, `set`,
+  `alias`, `unalias`, and `history [pattern]` commands; `&&` and `|`
+  operators (pipes feed stdin to the next command); `%VAR%` expansion;
+  session-only environment variables and command aliases with recursion
+  protection; Ctrl+Shift+C / Ctrl+Shift+V terminal clipboard shortcuts with
+  fallbacks; shared-prefix Tab completion for commands, aliases, and paths.
+  `more` is a simplified non-interactive pager that inserts `-- More --`
+  markers every 20 lines; aliases expand to a single command.
 - Window manager with a beige desktop, taskbar, Start menu, window focus,
   z-order, drag, resize, minimize/maximize/restore, floating/tiled modes,
   and layout persistence.
@@ -68,7 +76,7 @@ All notable changes to DeskWeb are documented in this file.
 
 ### Verification
 
-- `pnpm test`: 169 tests across 7 files.
+- `pnpm test`: 212 tests across 7 files.
 - `pnpm typecheck` and `pnpm build`: successful.
 - `pnpm verify:offline`: service-worker offline reload passed.
-- `pnpm verify:acceptance`: 192 browser checks passed with no console errors.
+- `pnpm verify:acceptance`: 218 browser checks passed with no console errors.

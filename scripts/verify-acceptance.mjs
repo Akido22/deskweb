@@ -60,7 +60,10 @@ try {
     headless: true,
     args: ["--no-sandbox"],
   });
-  const context = await browser.newContext({ viewport: VIEWPORT });
+  const context = await browser.newContext({
+    viewport: VIEWPORT,
+    permissions: ["clipboard-read", "clipboard-write"],
+  });
   page = await context.newPage();
   const consoleErrors = [];
   page.on("console", (message) => {
@@ -252,6 +255,67 @@ try {
   await runShellCommand("importfs snapshot.json", "VFS imported");
   await runShellCommand("type keep.txt", "snapshot");
   await runShellCommand("echo persisted > persist.txt");
+  await runShellCommand("date", "Current date is");
+  await runShellCommand("time", "Current time is");
+  await runShellCommand("tree C:\\DESKWEB", "README.TXT");
+  await runShellCommand("find README C:\\DESKWEB", "README.TXT");
+  await runShellCommand("echo rename > ren-src.txt");
+  await runShellCommand("ren ren-src.txt ren-dst.txt");
+  await runShellCommand("type ren-dst.txt", "rename");
+  await runShellCommand("del ren-dst.txt");
+  await runShellCommand(
+    "type C:\\DESKWEB\\DOCS\\README.TXT | more",
+    "Welcome to DeskWeb",
+  );
+  await runShellCommand("dir | more", "Directory of C:\\");
+  await runShellCommand("find README C:\\DESKWEB | more", "README.TXT");
+  await runShellCommand("set SHELLVAR=hello");
+  await runShellCommand("echo %SHELLVAR%", "hello");
+  await runShellCommand("echo percent 100%", "100%");
+  await runShellCommand("set SHELLVAR=");
+  await runShellCommand("echo after [%SHELLVAR%]", "[%SHELLVAR%]");
+  await runShellCommand("alias hi=echo alias-ok");
+  await runShellCommand("hi", "alias-ok");
+  await runShellCommand("alias", "hi=echo alias-ok");
+  await runShellCommand("unalias hi");
+  await runShellCommand("history SHELLVAR", "set SHELLVAR=hello");
+  await runShellCommand("echo first && echo second", "second");
+  await shellInput.click();
+  await shellInput.fill("cls");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(
+    () =>
+      (document.querySelector("#shell-host .terminal-output")?.textContent ??
+        "") === "",
+  );
+  await runShellCommand(
+    "type missing.txt && tree C:\\DESKWEB",
+    "File not found",
+  );
+  check(
+    !((await shellOutput.textContent()) ?? "").includes("Directory tree for"),
+    "&& skips the next command after a failure",
+  );
+
+  const clipboardMarker = "__ACCEPT_CLIPBOARD__";
+  await page.evaluate(
+    (text) => navigator.clipboard.writeText(text),
+    `echo ${clipboardMarker}`,
+  );
+  await shellInput.click();
+  await shellInput.fill("");
+  await page.keyboard.press("Control+Shift+V");
+  await page.waitForFunction(
+    (expected) =>
+      document.querySelector("#shell-host .terminal-input")?.value ===
+      expected,
+    `echo ${clipboardMarker}`,
+    { timeout: 5_000 },
+  );
+  pass("Ctrl+Shift+V pastes clipboard text into the shell input");
+  await page.keyboard.press("Enter");
+  await waitForMarker(clipboardMarker, 2);
+  pass("Ctrl+Shift+V pasted command runs");
 
   await shellInput.fill("win");
   await page.keyboard.press("Enter");

@@ -124,4 +124,71 @@ describe("shell parser", () => {
       redirect: "my file.txt",
     });
   });
+
+  it("parses && between commands", () => {
+    const result = parseLine("echo first && echo second");
+    expect(result.errors).toEqual([]);
+    expect(result.commands).toHaveLength(2);
+    expect(result.commands[1]).toMatchObject({
+      name: "echo",
+      args: ["second"],
+      operator: "&&",
+    });
+    expect(result.commands[0]?.operator).toBeUndefined();
+  });
+
+  it("parses pipes between commands", () => {
+    const result = parseLine("dir | more");
+    expect(result.errors).toEqual([]);
+    expect(result.commands.map((command) => command.name)).toEqual([
+      "dir",
+      "more",
+    ]);
+    expect(result.commands[1]?.operator).toBe("|");
+  });
+
+  it("parses mixed semicolons, && and pipes", () => {
+    const result = parseLine("dir; ver && type a.txt | more");
+    expect(result.commands.map((command) => command.operator)).toEqual([
+      undefined,
+      ";",
+      "&&",
+      "|",
+    ]);
+  });
+
+  it("does not treat && or | inside quotes as operators", () => {
+    const result = parseLine('echo "a | b && c"');
+    expect(result.commands).toHaveLength(1);
+    expect(result.commands[0]).toMatchObject({
+      name: "echo",
+      args: ["a | b && c"],
+    });
+  });
+
+  it("allows redirects combined with pipes", () => {
+    const result = parseLine("type a.txt | more > out.txt");
+    expect(result.commands).toHaveLength(2);
+    expect(result.commands[1]).toMatchObject({
+      name: "more",
+      operator: "|",
+      redirect: "out.txt",
+    });
+  });
+
+  it("reports missing commands after && or |", () => {
+    expect(parseLine("echo hi &&").errors[0]?.code).toBe("E_EMPTY_COMMAND");
+    expect(parseLine("dir |").errors[0]?.code).toBe("E_EMPTY_COMMAND");
+    expect(parseLine("&& ver").errors[0]?.code).toBe("E_EMPTY_COMMAND");
+    expect(parseLine("dir || ver").errors[0]?.code).toBe("E_EMPTY_COMMAND");
+  });
+
+  it("still ignores empty semicolon parts around operators", () => {
+    const result = parseLine("dir;; echo hi ;");
+    expect(result.errors).toEqual([]);
+    expect(result.commands.map((command) => command.name)).toEqual([
+      "dir",
+      "echo",
+    ]);
+  });
 });

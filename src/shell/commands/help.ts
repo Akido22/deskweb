@@ -15,10 +15,23 @@ const HELP_LINES = [
   "  del <file>           Delete a file",
   "  copy <src> <dst>     Copy a file",
   "  move <src> <dst>     Move a file",
+  "  ren <src> <dst>      Rename or move a file/folder",
+  "  tree [path]          Show a recursive directory tree (limited)",
+  "  more <file>          Print a file or pipe input (-- More -- every 20 lines)",
+  "  find <pattern> [path] Search names recursively (case-insensitive substring)",
+  "  date                 Show the current date",
+  "  time                 Show the current time",
+  "  set [NAME[=value]]   Show or set environment variables (%NAME%)",
+  "  alias [NAME=command] Show or define command aliases",
+  "  unalias <name>       Remove a command alias",
+  "  history [pattern]    Show command history, optionally filtered",
   "  run <app> [args...]  Start an application (GUI mode)",
   "  win                  Switch to the GUI",
   "  exportfs [file]      Export the VFS as JSON",
   "  importfs <file>      Import a VFS JSON file",
+  "",
+  "Operators: ; (next), && (if previous succeeded), | (pipe), > (redirect)",
+  "Variables and aliases last for the current shell session only.",
 ];
 
 export const help: CommandHandler = async (ctx) => {

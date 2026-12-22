@@ -28,6 +28,12 @@ export interface ShellContext {
   mode: ShellMode;
   requestWinMode(): void;
   requestExit(): void;
+  /** Text supplied by the previous pipeline stage, when present. */
+  stdin?: string;
+  /** Session-only environment variables; names are uppercase. */
+  variables: Map<string, string>;
+  /** Session-only command aliases; names are lowercase. */
+  aliases: Map<string, string>;
 }
 
 export interface ShellStartOptions {
@@ -45,15 +51,52 @@ export interface ShellOptions {
   requestExit?: () => void;
 }
 
+type ResolvedCommand =
+  | { ok: true; command: ParsedCommand }
+  | { ok: false; message: string };
+
+interface CapturedIO {
+  io: TerminalIO;
+  output(): string;
+}
+
+const MAX_VARIABLE_EXPANSIONS = 8;
+const VARIABLE_PATTERN = /%([A-Za-z_][A-Za-z0-9_]*)%/g;
+
 function parserErrorMessage(error: ParseError): string {
   switch (error.code) {
     case "E_UNCLOSED_QUOTE":
       return "Unclosed quote";
     case "E_EMPTY_REDIRECT":
       return "Missing redirect target";
+    case "E_EMPTY_COMMAND":
+      return error.message;
     case "E_LINE_TOO_LONG":
       return "Line too long (maximum 1024 characters)";
   }
+}
+
+function commonPrefix(values: readonly string[]): string {
+  const first = values[0];
+  if (first === undefined) {
+    return "";
+  }
+  let prefix = first;
+  for (const value of values.slice(1)) {
+    let index = 0;
+    while (
+      index < prefix.length &&
+      index < value.length &&
+      prefix[index]?.toLowerCase() === value[index]?.toLowerCase()
+    ) {
+      index += 1;
+    }
+    prefix = prefix.slice(0, index);
+    if (prefix.length === 0) {
+      break;
+    }
+  }
+  return prefix;
 }
 
 /**
@@ -70,18 +113,25 @@ export class Shell {
     );
     const initialCwd = cwdResult.ok ? cwdResult.value : ROOT_PATH;
 
+    const variables = new Map<string, string>();
+    variables.set("PATH", "C:\\DESKWEB");
+    variables.set("CD", initialCwd.toUpperCase());
+
     this.context = {
       vfs: options.vfs,
       io: options.io,
       cwd: initialCwd,
       setCwd: (path: string) => {
         this.context.cwd = path;
+        this.context.variables.set("CD", path.toUpperCase());
       },
       history: options.history ?? new CommandHistory(),
       apps: options.apps,
       mode: options.mode ?? "fullscreen",
       requestWinMode: options.requestWinMode ?? (() => undefined),
       requestExit: options.requestExit ?? (() => undefined),
+      variables,
+      aliases: new Map(),
     };
   }
 
@@ -133,8 +183,37 @@ export class Shell {
       }
 
       this.context.history.add(line);
-      for (const command of parsed.commands) {
-        await this.executeCommand(command);
+
+      let lastExit: CommandExit = 0;
+      let index = 0;
+      while (index < parsed.commands.length) {
+        const command = parsed.commands[index];
+        if (command === undefined) {
+          break;
+        }
+
+        let pipelineEnd = index;
+        while (
+          pipelineEnd + 1 < parsed.commands.length &&
+          parsed.commands[pipelineEnd + 1]?.operator === "|"
+        ) {
+          pipelineEnd += 1;
+        }
+
+        if (command.operator === "&&" && lastExit !== 0) {
+          lastExit = 1;
+          index = pipelineEnd + 1;
+          continue;
+        }
+
+        if (pipelineEnd === index) {
+          lastExit = await this.executeCommand(command);
+        } else {
+          lastExit = await this.executePipeline(
+            parsed.commands.slice(index, pipelineEnd + 1),
+          );
+        }
+        index = pipelineEnd + 1;
       }
     } catch (error) {
       this.context.io.writeLine(
@@ -146,8 +225,9 @@ export class Shell {
   }
 
   /**
-   * Complete the current word (Tab): command name in the first word,
-   * otherwise a path relative to cwd. Multiple matches are printed.
+   * Complete the current word (Tab): command name or alias in the first word,
+   * otherwise a path relative to cwd. Multiple matches are printed and the
+   * longest common prefix is inserted when it improves the line.
    */
   async completeLine(line: string): Promise<string> {
     const lastSpace = Math.max(line.lastIndexOf(" "), line.lastIndexOf("\t"));
@@ -157,14 +237,19 @@ export class Shell {
 
     if (beforeToken.length === 0) {
       const prefix = token.toLowerCase();
-      const matches = getCommandNames().filter((name) =>
-        name.startsWith(prefix),
-      );
+      const names = Array.from(
+        new Set([...getCommandNames(), ...this.context.aliases.keys()]),
+      ).sort();
+      const matches = names.filter((name) => name.startsWith(prefix));
       if (matches.length === 1) {
         return `${line.slice(0, tokenStart)}${matches[0]} `;
       }
       if (matches.length > 1) {
         this.context.io.writeLine(matches.join("  "));
+        const shared = commonPrefix(matches);
+        if (shared.length > prefix.length) {
+          return `${line.slice(0, tokenStart)}${shared}`;
+        }
       }
       return line;
     }
@@ -203,9 +288,15 @@ export class Shell {
       return line;
     }
     if (matches.length > 1) {
-      this.context.io.writeLine(
-        matches.map((entry) => entry.name).join("  "),
-      );
+      const names = matches.map((entry) => entry.name);
+      this.context.io.writeLine(names.join("  "));
+      const shared = commonPrefix(names);
+      if (shared.length > basePrefix.length) {
+        const prefix = hasSeparator
+          ? token.slice(0, separatorIndex + 1)
+          : "";
+        return `${line.slice(0, tokenStart)}${prefix}${shared}`;
+      }
       return line;
     }
 
@@ -228,6 +319,20 @@ export class Shell {
 
   private readonly handleKey = (event: KeyEvent): void => {
     const io = this.context.io;
+
+    if (event.ctrlKey && event.shiftKey) {
+      const key = event.key.toLowerCase();
+      if (key === "c") {
+        event.preventDefault();
+        io.copySelection?.();
+        return;
+      }
+      if (key === "v") {
+        event.preventDefault();
+        void io.pasteClipboard?.();
+        return;
+      }
+    }
 
     if (event.key === "ArrowUp" || event.key === "ArrowDown") {
       if (!io.setInputLine) {
@@ -262,32 +367,14 @@ export class Shell {
     }
   };
 
-  private async executeCommand(command: ParsedCommand): Promise<void> {
-    const handler = getCommand(command.name);
-    if (!handler) {
-      this.context.io.writeLine(
-        `Bad command or file name: ${command.name}`,
-      );
-      return;
-    }
-
-    if (command.redirect === undefined) {
-      await this.invokeHandler(
-        handler,
-        this.context,
-        command.args,
-        undefined,
-      );
-      return;
-    }
-
-    const captured: string[] = [];
-    const captureIO: TerminalIO = {
+  private createCapturedIO(): CapturedIO {
+    const chunks: string[] = [];
+    const io: TerminalIO = {
       write: (text: string) => {
-        captured.push(text);
+        chunks.push(text);
       },
       writeLine: (text: string) => {
-        captured.push(`${text}\n`);
+        chunks.push(`${text}\n`);
       },
       clear: () => undefined,
       onLine: (lineHandler) => {
@@ -297,29 +384,121 @@ export class Shell {
         this.context.io.onKey?.(keyHandler);
       },
     };
-    const commandContext: ShellContext = {
-      ...this.context,
-      io: captureIO,
+    return { io, output: () => chunks.join("") };
+  }
+
+  private makeContext(
+    io: TerminalIO,
+    stdin: string | undefined,
+  ): ShellContext {
+    const context: ShellContext = { ...this.context, io };
+    if (stdin !== undefined) {
+      context.stdin = stdin;
+    }
+    return context;
+  }
+
+  private expandVariables(text: string): string {
+    let current = text;
+    for (let pass = 0; pass < MAX_VARIABLE_EXPANSIONS; pass += 1) {
+      if (!current.includes("%")) {
+        break;
+      }
+      let changed = false;
+      const next = current.replace(
+        VARIABLE_PATTERN,
+        (match: string, name: string) => {
+          const value = this.context.variables.get(name.toUpperCase());
+          if (value === undefined) {
+            return match;
+          }
+          if (value !== match) {
+            changed = true;
+          }
+          return value;
+        },
+      );
+      current = next;
+      if (!changed) {
+        break;
+      }
+    }
+    return current;
+  }
+
+  private resolveAliases(
+    command: ParsedCommand,
+    stack: ReadonlySet<string>,
+  ): ResolvedCommand {
+    const alias = this.context.aliases.get(command.name);
+    if (alias === undefined) {
+      return { ok: true, command };
+    }
+    if (stack.has(command.name)) {
+      return {
+        ok: false,
+        message: `Alias recursion detected: ${command.name}`,
+      };
+    }
+
+    const parsed = parseLine(alias);
+    if (parsed.errors.length > 0 || parsed.commands.length !== 1) {
+      return { ok: false, message: `Invalid alias: ${command.name}` };
+    }
+    const aliasCommand = parsed.commands[0];
+    if (aliasCommand === undefined) {
+      return { ok: false, message: `Invalid alias: ${command.name}` };
+    }
+
+    const nextStack = new Set(stack);
+    nextStack.add(command.name);
+
+    const combined: ParsedCommand = {
+      name: aliasCommand.name,
+      args: [...aliasCommand.args, ...command.args],
+      raw: command.raw,
     };
+    const redirect = aliasCommand.redirect ?? command.redirect;
+    if (redirect !== undefined) {
+      combined.redirect = redirect;
+    }
+    return this.resolveAliases(combined, nextStack);
+  }
 
-    await this.invokeHandler(
-      handler,
-      commandContext,
-      command.args,
-      command.redirect,
-    );
+  private prepareCommand(command: ParsedCommand): ResolvedCommand {
+    const resolved = this.resolveAliases(command, new Set());
+    if (!resolved.ok) {
+      return resolved;
+    }
+    const prepared: ParsedCommand = {
+      name: resolved.command.name,
+      args: resolved.command.args.map((arg) => this.expandVariables(arg)),
+      raw: resolved.command.raw,
+    };
+    if (resolved.command.redirect !== undefined) {
+      prepared.redirect = this.expandVariables(resolved.command.redirect);
+    }
+    if (resolved.command.operator !== undefined) {
+      prepared.operator = resolved.command.operator;
+    }
+    return { ok: true, command: prepared };
+  }
 
-    const output = captured.join("");
+  private async writeRedirectOutput(
+    redirect: string,
+    output: string,
+    exit: CommandExit,
+  ): Promise<CommandExit> {
     const targetResult = this.context.vfs.normalize(
-      command.redirect,
+      redirect,
       this.context.cwd,
     );
     if (!targetResult.ok) {
       this.flushCaptured(output);
       this.context.io.writeLine(
-        `Cannot write to ${command.redirect}: ${targetResult.error.code}`,
+        `Cannot write to ${redirect}: ${targetResult.error.code}`,
       );
-      return;
+      return 1;
     }
 
     const writeResult = await this.context.vfs.writeFile(
@@ -329,9 +508,112 @@ export class Shell {
     if (!writeResult.ok) {
       this.flushCaptured(output);
       this.context.io.writeLine(
-        `Cannot write to ${command.redirect}: ${writeResult.error.code}`,
+        `Cannot write to ${redirect}: ${writeResult.error.code}`,
+      );
+      return 1;
+    }
+    return exit;
+  }
+
+  private async executeCommand(command: ParsedCommand): Promise<CommandExit> {
+    const prepared = this.prepareCommand(command);
+    if (!prepared.ok) {
+      this.context.io.writeLine(prepared.message);
+      return 1;
+    }
+    const effective = prepared.command;
+
+    const handler = getCommand(effective.name);
+    if (!handler) {
+      this.context.io.writeLine(
+        `Bad command or file name: ${effective.name}`,
+      );
+      return 1;
+    }
+
+    if (effective.redirect === undefined) {
+      return this.invokeHandler(
+        handler,
+        this.context,
+        effective.args,
+        undefined,
       );
     }
+
+    const captured = this.createCapturedIO();
+    const commandContext = this.makeContext(captured.io, undefined);
+    const exit = await this.invokeHandler(
+      handler,
+      commandContext,
+      effective.args,
+      effective.redirect,
+    );
+    return this.writeRedirectOutput(
+      effective.redirect,
+      captured.output(),
+      exit,
+    );
+  }
+
+  private async executePipeline(
+    stages: ParsedCommand[],
+  ): Promise<CommandExit> {
+    let stdin: string | undefined;
+    let lastExit: CommandExit = 0;
+
+    for (let index = 0; index < stages.length; index += 1) {
+      const stage = stages[index];
+      if (stage === undefined) {
+        continue;
+      }
+      const prepared = this.prepareCommand(stage);
+      if (!prepared.ok) {
+        this.context.io.writeLine(prepared.message);
+        return 1;
+      }
+      const effective = prepared.command;
+
+      const handler = getCommand(effective.name);
+      if (!handler) {
+        this.context.io.writeLine(
+          `Bad command or file name: ${effective.name}`,
+        );
+        return 1;
+      }
+
+      const isLast = index === stages.length - 1;
+      if (isLast && effective.redirect === undefined) {
+        lastExit = await this.invokeHandler(
+          handler,
+          this.makeContext(this.context.io, stdin),
+          effective.args,
+          undefined,
+        );
+        continue;
+      }
+
+      const captured = this.createCapturedIO();
+      const exit = await this.invokeHandler(
+        handler,
+        this.makeContext(captured.io, stdin),
+        effective.args,
+        effective.redirect,
+      );
+      const output = captured.output();
+      if (effective.redirect !== undefined) {
+        lastExit = await this.writeRedirectOutput(
+          effective.redirect,
+          output,
+          exit,
+        );
+        stdin = "";
+      } else {
+        lastExit = exit;
+        stdin = output;
+      }
+    }
+
+    return lastExit;
   }
 
   private async invokeHandler(
