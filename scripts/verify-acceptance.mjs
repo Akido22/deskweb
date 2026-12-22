@@ -384,7 +384,18 @@ try {
     "Start menu closes on Escape",
   );
 
-  const appIds = ["notepad", "calc", "fm", "terminal", "paint", "about", "settings"];
+  const appIds = [
+    "notepad",
+    "calc",
+    "fm",
+    "terminal",
+    "paint",
+    "about",
+    "settings",
+    "taskmgr",
+    "clock",
+    "recycle",
+  ];
   for (const appId of appIds) {
     await openViaStart(appId);
   }
@@ -398,10 +409,13 @@ try {
       "Paint",
       "About",
       "Settings",
+      "Task Manager",
+      "Clock",
+      "Recycle Bin",
     ].every(
       (title) => windowTitles.includes(title),
     ),
-    "all seven application windows open",
+    "all ten application windows open",
     windowTitles.join(", "),
   );
   await closeAllWindows();
@@ -410,6 +424,75 @@ try {
       (await page.locator(".taskbar-window-button").count()) === 0,
     "all windows close and taskbar buttons disappear",
   );
+
+  // --- System apps: Task Manager and Clock / Calendar ---
+  await openViaStart("notepad");
+  await openViaStart("taskmgr");
+  const taskManagerWindow = windowByTitle("Task Manager");
+  await taskManagerWindow
+    .locator('.taskmgr-row[data-app-id="notepad"]')
+    .waitFor({ timeout: 5_000 });
+  const taskManagerRows = await taskManagerWindow.locator(".taskmgr-row").count();
+  check(
+    taskManagerRows >= 2 &&
+      (await taskManagerWindow.locator(".taskmgr-state").count()) ===
+        taskManagerRows,
+    "Task Manager lists open windows with states",
+    String(taskManagerRows),
+  );
+  await taskManagerWindow
+    .locator('.taskmgr-row[data-app-id="notepad"]')
+    .click();
+  await taskManagerWindow.locator(".taskmgr-end").click();
+  await page.waitForFunction(
+    () =>
+      ![...document.querySelectorAll(".wm-window .wm-title")].some(
+        (element) => element.textContent === "Notepad",
+      ),
+    undefined,
+    { timeout: 5_000 },
+  );
+  check(
+    (await windowByTitle("Notepad").count()) === 0,
+    "Task Manager End Task closes the selected window",
+  );
+  check(
+    (await taskManagerWindow.count()) === 1,
+    "Task Manager stays open after ending another task",
+  );
+  await closeAllWindows();
+
+  await openViaStart("clock");
+  const clockWindow = windowByTitle("Clock");
+  const clockTime = (await clockWindow.locator(".clock-time").textContent()) ?? "";
+  check(
+    /^\d{2}:\d{2}:\d{2}( [AP]M)?$/.test(clockTime),
+    "Clock shows a live time with seconds",
+    clockTime,
+  );
+  const clockToday = clockWindow.locator(".clock-day-today");
+  check(
+    (await clockToday.count()) === 1 &&
+      /^\d{1,2}$/.test((await clockToday.textContent()) ?? ""),
+    "Clock highlights today's date",
+  );
+  const clockMonthBefore =
+    (await clockWindow.locator(".clock-month").textContent()) ?? "";
+  await clockWindow.locator(".clock-next").click();
+  const clockMonthAfter =
+    (await clockWindow.locator(".clock-month").textContent()) ?? "";
+  check(
+    clockMonthAfter !== clockMonthBefore,
+    "Clock Next month changes the calendar",
+    `${clockMonthBefore} -> ${clockMonthAfter}`,
+  );
+  await clockWindow.locator(".clock-today").click();
+  check(
+    ((await clockWindow.locator(".clock-month").textContent()) ?? "") ===
+      clockMonthBefore,
+    "Clock Today returns to the current month",
+  );
+  await closeAllWindows();
 
   // --- WM UX: browser-safe shortcuts, snapping, context menus, minimize-all, toasts ---
   const activeWindowTitle = async () => {
@@ -1691,6 +1774,80 @@ try {
   );
   await closeAllWindows();
 
+  // --- Recycle Bin: delete -> restore -> delete -> empty ---
+  await openViaStart("recycle");
+  const recycleWindow = windowByTitle("Recycle Bin");
+  const recycleRow = recycleWindow.locator(
+    '.recycle-row[data-name="SAMPLE.TXT" i]',
+  );
+  await recycleRow.waitFor({ timeout: 5_000 });
+  const recycleOriginal =
+    (await recycleRow.locator(".recycle-original").textContent()) ?? "";
+  check(
+    /dst/i.test(recycleOriginal) &&
+      ((await recycleRow.locator(".recycle-type").textContent()) ?? "") ===
+        "File" &&
+      ((await recycleRow.locator(".recycle-deleted").textContent()) ?? "")
+        .length > 0,
+    "Recycle Bin shows the name, original path, deletion date and type",
+    recycleOriginal,
+  );
+  await recycleRow.click();
+  await recycleWindow.locator(".recycle-restore").click();
+  await recycleRow.waitFor({ state: "detached", timeout: 5_000 });
+  check(
+    /restored sample\.txt/i.test(
+      (await recycleWindow.locator(".recycle-status").textContent()) ?? "",
+    ),
+    "Recycle Bin restores the selected item",
+  );
+
+  await openViaStart("fm");
+  const fmRecycle = windowByTitle("File Manager");
+  await fmRecycle
+    .locator('.fm-entry[data-name="DST"]')
+    .waitFor({ timeout: 5_000 });
+  await fmRecycle.locator('.fm-entry[data-name="DST"]').dblclick();
+  await waitForFmPath("C:\\DST");
+  await fmRecycle
+    .locator('.fm-entry[data-name="SAMPLE.TXT" i]')
+    .waitFor({ timeout: 5_000 });
+  check(
+    (await fmRecycle.locator('.fm-entry[data-name="SAMPLE.TXT" i]').count()) ===
+      1,
+    "Restored file returns to its original folder",
+  );
+  await fmRecycle.locator('.fm-entry[data-name="SAMPLE.TXT" i]').click();
+  await fmRecycle.locator(".fm-delete").click();
+  await fmRecycle.locator(".fm-dialog-ok").click();
+  await fmRecycle
+    .locator('.fm-entry[data-name="SAMPLE.TXT" i]')
+    .waitFor({ state: "detached", timeout: 5_000 });
+  await page
+    .locator(".taskbar-window-button")
+    .filter({ hasText: "Recycle Bin" })
+    .click();
+  await recycleWindow.locator(".recycle-refresh").click();
+  await recycleRow.waitFor({ timeout: 5_000 });
+  check(
+    (await recycleWindow.locator(".recycle-row").count()) >= 1,
+    "Deleting from File Manager adds the file to the Recycle Bin",
+  );
+  await recycleWindow.locator(".recycle-empty").click();
+  check(
+    await recycleWindow.locator(".recycle-confirm").isVisible(),
+    "Empty Recycle Bin asks for confirmation",
+  );
+  await recycleWindow.locator(".recycle-empty-confirm").click();
+  await recycleWindow
+    .locator(".recycle-empty-message")
+    .waitFor({ state: "visible", timeout: 5_000 });
+  check(
+    (await recycleWindow.locator(".recycle-row").count()) === 0,
+    "Empty Recycle Bin removes every item",
+  );
+  await closeAllWindows();
+
   await openViaStart("terminal");
   const terminalWindow = windowByTitle("Terminal");
   await terminalWindow.locator(".terminal-input").click();
@@ -2127,6 +2284,69 @@ try {
       Math.abs(reloadedTerminalBox.y - savedTerminalBox.y) <= 1,
     "terminal window position is restored after reload",
   );
+
+  // --- VFS backup download and restore ---
+  await openViaStart("settings");
+  const backupDownloadPromise = page.waitForEvent("download");
+  await page.locator(".settings-backup-download").click();
+  const backupDownload = await backupDownloadPromise;
+  const backupPath = await backupDownload.path();
+  check(
+    backupDownload.suggestedFilename() === "deskweb-backup.json" &&
+      backupPath !== null,
+    "Settings downloads a VFS backup JSON file",
+    backupDownload.suggestedFilename(),
+  );
+
+  await openViaStart("fm");
+  const fmBackup = windowByTitle("File Manager");
+  await fmBackup
+    .locator('.fm-entry[data-name="DESKWEB"]')
+    .waitFor({ timeout: 5_000 });
+  await fmBackup.locator(".fm-name-input").fill("BACKUP_NEW.TXT");
+  await fmBackup.locator(".fm-new-file").click();
+  await fmBackup
+    .locator('.fm-entry[data-name="BACKUP_NEW.TXT"]')
+    .waitFor({ timeout: 5_000 });
+
+  await page
+    .locator(".taskbar-window-button")
+    .filter({ hasText: "Settings" })
+    .click();
+  const backupChooserPromise = page.waitForEvent("filechooser");
+  await page.locator(".settings-backup-restore").click();
+  const backupChooser = await backupChooserPromise;
+  await backupChooser.setFiles(backupPath);
+  const backupConfirm = page.locator(
+    '.settings-confirm[data-confirm="backup"]',
+  );
+  await backupConfirm.waitFor({ state: "visible", timeout: 5_000 });
+  check(
+    await backupConfirm.isVisible(),
+    "Restore VFS from backup asks for overwrite confirmation",
+  );
+  await backupConfirm.locator(".settings-confirm-yes").click();
+  await page.waitForSelector("#boot-screen", { timeout: 10_000 });
+  await skipBootToShell();
+  await runShellCommand("type BACKUP_NEW.TXT", "File not found");
+  await runShellCommand("type persist.txt", "persisted");
+  check(
+    ((await shellOutput.textContent()) ?? "").includes("persisted"),
+    "VFS restore from backup replaces the filesystem",
+  );
+  await page.keyboard.type("win");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => {
+    const wm = document.querySelector("#wm");
+    const host = document.querySelector("#shell-host");
+    return (
+      wm instanceof HTMLElement &&
+      !wm.hidden &&
+      host instanceof HTMLElement &&
+      host.hidden
+    );
+  });
+  pass("shell command: win returns to GUI after backup restore");
 
   // --- VFS reset (at the end: it replaces the filesystem with the factory seed) ---
   await openViaStart("settings");

@@ -101,6 +101,9 @@ export interface SerializedFileNode {
 export type SerializedNode = SerializedDirNode | SerializedFileNode;
 
 export const ROOT_PATH = "c:\\";
+/** Service directory holding Recycle Bin items; hidden from normal listings. */
+export const RECYCLE_DIR_NAME = ".deskweb-recycle";
+export const RECYCLE_ROOT_PATH = `c:\\${RECYCLE_DIR_NAME}`;
 export const MAX_NAME_LENGTH = 64;
 export const MAX_FILE_BYTES = 1024 * 1024;
 export const MAX_DEPTH = 16;

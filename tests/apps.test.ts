@@ -84,16 +84,19 @@ afterEach(() => {
 });
 
 describe("application registration", () => {
-  it("registers all seven singleton applications", () => {
+  it("registers all ten singleton applications", () => {
     const apps = new AppRegistryImpl();
     registerApps(apps);
     expect(apps.list().map((definition) => definition.id).sort()).toEqual([
       "about",
       "calc",
+      "clock",
       "fm",
       "notepad",
       "paint",
+      "recycle",
       "settings",
+      "taskmgr",
       "terminal",
     ]);
     expect(apps.list().every((definition) => definition.singleton === true)).toBe(

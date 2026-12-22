@@ -6,6 +6,7 @@ import {
   MAX_NODES,
   normalizePathResult,
   ok,
+  RECYCLE_DIR_NAME,
   ROOT_PATH,
   validateName,
   type DirEntry,
@@ -508,6 +509,7 @@ export abstract class BaseVfs implements Vfs {
         return fail("E_NOT_A_DIR", "Not a directory", resolvedRes.value.path);
       }
 
+      const isRoot = resolvedRes.value.segments.length === 0;
       const entries: DirEntry[] = Array.from(
         nodeRes.value.children.values(),
         (child) => ({
@@ -516,6 +518,9 @@ export abstract class BaseVfs implements Vfs {
           size: child.type === "file" ? child.size : 0,
           mtime: child.mtime,
         }),
+      ).filter(
+        (entry) =>
+          !(isRoot && entry.name.toLowerCase() === RECYCLE_DIR_NAME),
       );
       entries.sort((a, b) => {
         if (a.type !== b.type) {

@@ -15,6 +15,19 @@ export function formatTaskbarClock(now: Date, clock24: boolean): string {
   return `${pad2(hours12)}:${minutes} ${hours24 < 12 ? "AM" : "PM"}`;
 }
 
+/** "16:10:36" in 24-hour mode, "04:10:36 PM" in 12-hour mode. */
+export function formatClockTime(
+  now: Date,
+  clock24: boolean,
+  withSeconds = true,
+): string {
+  const hours24 = now.getHours();
+  const hours = clock24 ? hours24 : hours24 % 12 === 0 ? 12 : hours24 % 12;
+  const seconds = withSeconds ? `:${pad2(now.getSeconds())}` : "";
+  const suffix = clock24 ? "" : ` ${hours24 < 12 ? "AM" : "PM"}`;
+  return `${pad2(hours)}:${pad2(now.getMinutes())}${seconds}${suffix}`;
+}
+
 const DAY_NAMES = [
   "Sunday",
   "Monday",

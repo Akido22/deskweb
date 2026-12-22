@@ -2,6 +2,7 @@ import type { AppDefinition } from "../kernel/apps";
 import { FILE_OPEN_EVENT, kernelBus } from "../kernel/bus";
 import { formatVfsError } from "../shell/format";
 import type { DirEntry } from "../vfs";
+import { moveToRecycle } from "../vfs/recycle";
 import { validateName } from "../vfs/types";
 
 interface TreeFolder {
@@ -874,9 +875,7 @@ export const fileManagerApp: AppDefinition = {
 
       const targetPath = resolveEntry(target);
       dialogBusy = true;
-      const result = await ctx.vfs.rm(targetPath, {
-        recursive: target.type === "dir",
-      });
+      const result = await moveToRecycle(ctx.vfs, targetPath);
       dialogBusy = false;
       if (!result.ok) {
         const message = formatVfsError(result.error);
@@ -891,7 +890,7 @@ export const fileManagerApp: AppDefinition = {
       ) {
         setClipboard(null);
       }
-      const message = `Deleted ${targetPath.toUpperCase()}`;
+      const message = `Deleted ${targetPath.toUpperCase()} (moved to Recycle Bin)`;
       closeDialog();
       setStatus(message);
       await refresh({ status: message });

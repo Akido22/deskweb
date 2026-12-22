@@ -1144,3 +1144,304 @@
   font-size: 11px;
   line-height: 16px;
 }
+
+/* Task Manager */
+
+.app-taskmgr {
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  background: #c0c0c0;
+}
+
+.taskmgr-toolbar {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-bottom: 1px solid #808080;
+}
+
+.taskmgr-summary {
+  flex: 0 0 auto;
+  padding: 5px 6px;
+  border-bottom: 1px solid #808080;
+  background: #c0c0c0;
+  font-size: 11px;
+}
+
+.taskmgr-table {
+  flex: 0 0 auto;
+  width: 100%;
+  border-collapse: collapse;
+  background: #ffffff;
+  table-layout: fixed;
+}
+
+.taskmgr-table th,
+.taskmgr-table td {
+  padding: 3px 5px;
+  border: 1px solid #808080;
+  text-align: left;
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.taskmgr-table th {
+  background: #c0c0c0;
+  font-weight: bold;
+}
+
+.taskmgr-table th:nth-child(1),
+.taskmgr-id {
+  width: 74px;
+}
+
+.taskmgr-table th:nth-child(3),
+.taskmgr-app-id {
+  width: 80px;
+}
+
+.taskmgr-table th:nth-child(4),
+.taskmgr-state {
+  width: 84px;
+}
+
+.taskmgr-row {
+  cursor: pointer;
+}
+
+.taskmgr-row:hover {
+  background: #e0e0e0;
+}
+
+.taskmgr-row-selected,
+.taskmgr-row-selected:hover {
+  background: var(--color-accent, #000080);
+  color: #ffffff;
+}
+
+.taskmgr-empty {
+  flex: 0 0 auto;
+  padding: 12px;
+  background: #ffffff;
+  color: #000000;
+}
+
+.taskmgr-status {
+  flex: 0 0 auto;
+  min-height: 22px;
+  margin-top: auto;
+  padding: 3px 6px;
+  border-top: 2px solid #808080;
+  color: var(--color-accent, #000080);
+  font-size: 11px;
+}
+
+.taskmgr-section-title {
+  flex: 0 0 auto;
+  padding: 5px 6px 2px;
+  border-top: 1px solid #808080;
+  font-weight: bold;
+}
+
+.taskmgr-apps {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 0;
+  padding: 2px 6px 8px 20px;
+  font-size: 11px;
+}
+
+/* Clock / Calendar */
+
+.app-clock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  overflow: auto;
+  background: #c0c0c0;
+}
+
+.clock-panel {
+  flex: 0 0 auto;
+  width: 100%;
+  padding: 6px;
+  border: 2px solid #808080;
+  background: #ffffff;
+  text-align: center;
+}
+
+.clock-time {
+  font-size: 30px;
+  font-weight: bold;
+  line-height: 1.15;
+  letter-spacing: 1px;
+}
+
+.clock-date {
+  margin-top: 3px;
+  font-size: 12px;
+}
+
+.clock-calendar {
+  flex: 0 0 auto;
+  width: 100%;
+  max-width: 340px;
+}
+
+.clock-calendar-header {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-bottom: 4px;
+}
+
+.clock-month {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: center;
+  font-weight: bold;
+}
+
+.clock-weekdays,
+.clock-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+
+.clock-weekday {
+  padding: 2px 0;
+  border: 1px solid #808080;
+  background: #c0c0c0;
+  text-align: center;
+  font-weight: bold;
+  font-size: 11px;
+}
+
+.clock-day {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  border: 1px solid #808080;
+  background: #ffffff;
+  font-size: 12px;
+}
+
+.clock-day-outside {
+  background: #e0e0e0;
+  color: #808080;
+}
+
+.clock-day-today {
+  background: var(--color-accent, #000080);
+  color: #ffffff;
+  font-weight: bold;
+}
+
+/* Recycle Bin */
+
+.app-recycle {
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  background: #c0c0c0;
+}
+
+.recycle-toolbar {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-bottom: 1px solid #808080;
+}
+
+.recycle-confirm {
+  flex: 0 0 auto;
+  margin: 4px;
+  padding: 6px;
+  border: 2px solid #000000;
+  background: #ffffff;
+}
+
+.recycle-confirm-text {
+  margin: 0 0 6px;
+  font-size: 12px;
+}
+
+.recycle-confirm-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.recycle-table {
+  flex: 0 0 auto;
+  width: 100%;
+  border-collapse: collapse;
+  background: #ffffff;
+}
+
+.recycle-table th,
+.recycle-table td {
+  padding: 3px 5px;
+  border: 1px solid #808080;
+  text-align: left;
+  font-size: 11px;
+}
+
+.recycle-table th {
+  background: #c0c0c0;
+  font-weight: bold;
+}
+
+.recycle-row {
+  cursor: pointer;
+}
+
+.recycle-row:hover {
+  background: #e0e0e0;
+}
+
+.recycle-row-selected,
+.recycle-row-selected:hover {
+  background: var(--color-accent, #000080);
+  color: #ffffff;
+}
+
+.recycle-type {
+  width: 64px;
+}
+
+.recycle-empty-message {
+  flex: 0 0 auto;
+  padding: 18px;
+  background: #ffffff;
+  text-align: center;
+}
+
+.recycle-status {
+  flex: 0 0 auto;
+  min-height: 22px;
+  margin-top: auto;
+  padding: 3px 6px;
+  border-top: 2px solid #808080;
+  color: var(--color-accent, #000080);
+  font-size: 11px;
+}
+
+.settings-backup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}

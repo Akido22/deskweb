@@ -63,6 +63,24 @@ All notable changes to DeskWeb are documented in this file.
   F2 and context-menu Rename, Copy/Cut/Paste, in-window delete confirmation,
   PNG image preview (text preview preserved), right-click context menus and
   drag-and-drop moves onto folder rows and the folder tree.
+- System applications: Task Manager (`📊`) lists open windows with their app
+  id and focused/minimized/maximized/normal state and can end the selected
+  task through a new read-only `AppContext.system` window API; Clock (`🕒`)
+  shows a live clock, the current date and a navigable month calendar with
+  today highlighting and 12/24-hour support; Recycle Bin (`🗑️`) lists deleted
+  files and folders with name, original path, deletion date and type, with
+  restore, restore-all, refresh and confirmed empty actions.
+- File Manager deletes now move files and folders to the Recycle Bin instead
+  of removing them permanently. Recycle Bin data is stored in the hidden VFS
+  service folder `C:\.deskweb-recycle` with an `_index.json` metadata file, so
+  it survives reloads through IndexedDbVfs, is included in VFS backups and is
+  hidden from normal root listings; the shell `del` command remains permanent
+  by DOS semantics.
+- Settings → Data: Download VFS backup saves the exported VFS JSON as
+  `deskweb-backup.json`; Restore VFS from backup asks for overwrite
+  confirmation, imports the chosen local JSON file and reloads the desktop.
+  The new Task Manager, Clock and Recycle Bin apps are available from the
+  Start menu.
 - WM UX: keyboard shortcuts for cycling visible windows (Alt+Tab /
   Shift+Alt+Tab with a switcher overlay, Alt+F4 to close, Meta for the Start
   menu, Escape for overlays) plus browser-safe duplicates (Alt+Q /
@@ -85,7 +103,7 @@ All notable changes to DeskWeb are documented in this file.
 
 ### Verification
 
-- `pnpm test`: 223 tests across 8 files.
+- `pnpm test`: 236 tests across 9 files.
 - `pnpm typecheck` and `pnpm build`: successful.
 - `pnpm verify:offline`: service-worker offline reload passed.
-- `pnpm verify:acceptance`: 245 browser checks passed with no console errors.
+- `pnpm verify:acceptance`: 264 browser checks passed with no console errors.

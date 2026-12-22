@@ -7,6 +7,8 @@ export type EventHandler = (payload: unknown) => void;
 export const APP_OPEN_EVENT = "app:open";
 export const FILE_OPEN_EVENT = "file:open";
 export const POWER_OFF_EVENT = "system:power-off";
+/** Emitted by the WM whenever the open window list or its state changes. */
+export const WINDOW_CHANGE_EVENT = "wm:windows-changed";
 
 export interface AppOpenEvent {
   appId: string;

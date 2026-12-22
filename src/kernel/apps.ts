@@ -17,11 +17,32 @@ export interface WindowHandle {
   getSize(): { w: number; h: number };
 }
 
+/** Read-only snapshot of a window exposed through the system API. */
+export interface SystemWindow {
+  id: string;
+  appId: string;
+  title: string;
+  minimized: boolean;
+  maximized: boolean;
+  focused: boolean;
+}
+
+/**
+ * Minimal window-manager surface for system applications such as Task Manager.
+ * Applications must not inspect the DOM to discover or close other windows.
+ */
+export interface SystemApi {
+  listWindows(): SystemWindow[];
+  closeWindow(windowId: string): void;
+}
+
 export interface AppContext {
   vfs: Vfs;
   shell: Shell;
   apps: AppRegistry;
   window: WindowHandle;
+  /** Optional for backwards compatibility with test stubs and older hosts. */
+  system?: SystemApi;
 }
 
 export interface AppInstance {

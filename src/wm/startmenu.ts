@@ -12,6 +12,9 @@ const START_APPS = [
   { appId: "paint", label: "Paint" },
   { appId: "terminal", label: "Terminal" },
   { appId: "settings", label: "Settings" },
+  { appId: "taskmgr", label: "Task Manager" },
+  { appId: "clock", label: "Clock" },
+  { appId: "recycle", label: "Recycle Bin" },
 ];
 
 /** Start menu with app launches, window mode toggle and Shutdown. */

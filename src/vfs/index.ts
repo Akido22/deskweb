@@ -9,6 +9,8 @@ export {
   MAX_FILE_BYTES,
   MAX_NAME_LENGTH,
   MAX_NODES,
+  RECYCLE_DIR_NAME,
+  RECYCLE_ROOT_PATH,
   ROOT_PATH,
   VfsOperationError,
 } from "./types";

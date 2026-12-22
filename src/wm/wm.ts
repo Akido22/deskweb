@@ -5,6 +5,7 @@ import type {
   AppRegistry,
   WindowHandle,
 } from "../kernel/apps";
+import { WINDOW_CHANGE_EVENT, kernelBus } from "../kernel/bus";
 import type { Shell } from "../shell/shell";
 import type { Result, Vfs } from "../vfs";
 import { Desktop } from "./desktop";
@@ -577,6 +578,12 @@ export class WindowManagerImpl implements WindowManager {
       shell: this.shell,
       apps: this.apps,
       window: handle,
+      system: {
+        listWindows: () => this.list(),
+        closeWindow: (windowId: string) => {
+          this.close(windowId);
+        },
+      },
     };
 
     let instance: AppInstance;
@@ -1575,6 +1582,7 @@ export class WindowManagerImpl implements WindowManager {
     if (!this.mounted || this.restoring || this.disposed) {
       return;
     }
+    kernelBus.emit(WINDOW_CHANGE_EVENT);
     if (this.saveTimer !== null) {
       clearTimeout(this.saveTimer);
     }

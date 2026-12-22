@@ -15,6 +15,12 @@ import {
   type ThemeName,
 } from "../settings/store";
 import { resetVfsToFactorySeed, resetWindowLayout } from "../settings/resets";
+import {
+  BACKUP_FILENAME,
+  downloadVfsBackup,
+  readBackupFile,
+  restoreVfsFromBackup,
+} from "../settings/backup";
 import { SHORTCUTS } from "../settings/shortcuts";
 import { formatSettingsDateTime } from "../settings/time";
 
@@ -292,6 +298,7 @@ export const settingsApp: AppDefinition = {
 
     interface ConfirmPanel {
       panel: HTMLDivElement;
+      text: HTMLParagraphElement;
       yes: HTMLButtonElement;
       no: HTMLButtonElement;
     }
@@ -310,8 +317,10 @@ export const settingsApp: AppDefinition = {
       const yes = createButton("app-button settings-confirm-yes", confirmLabel);
       buttons.append(no, yes);
       panel.append(text, buttons);
-      return { panel, yes, no };
+      return { panel, text, yes, no };
     };
+
+    let hideBackupPanel = (): void => undefined;
 
     const vfsButton = createButton(
       "app-button settings-reset-vfs",
@@ -323,6 +332,7 @@ export const settingsApp: AppDefinition = {
       "Reset VFS",
     );
     vfsButton.addEventListener("click", () => {
+      hideBackupPanel();
       layoutConfirm.panel.hidden = true;
       layoutButton.disabled = false;
       vfsConfirm.panel.hidden = false;
@@ -355,6 +365,118 @@ export const settingsApp: AppDefinition = {
       ),
     );
 
+    let pendingBackup: { name: string; text: string } | null = null;
+    const backupDownloadButton = createButton(
+      "app-button settings-backup-download",
+      "Download VFS backup",
+    );
+    const backupRestoreButton = createButton(
+      "app-button settings-backup-restore",
+      "Restore VFS from backup...",
+    );
+    const backupActions = make("div", "settings-backup-actions");
+    backupActions.append(backupDownloadButton, backupRestoreButton);
+    const backupFileInput = make("input", "settings-backup-file");
+    backupFileInput.type = "file";
+    backupFileInput.accept = ".json,application/json";
+    backupFileInput.hidden = true;
+    const backupConfirm = createConfirm(
+      "backup",
+      `Restore the filesystem from a backup file? All current files and folders will be replaced.`,
+      "Restore VFS",
+    );
+    hideBackupPanel = () => {
+      backupConfirm.panel.hidden = true;
+      backupConfirm.yes.disabled = false;
+      backupRestoreButton.disabled = false;
+      pendingBackup = null;
+    };
+
+    backupDownloadButton.addEventListener("click", () => {
+      hideBackupPanel();
+      vfsConfirm.panel.hidden = true;
+      vfsButton.disabled = false;
+      layoutConfirm.panel.hidden = true;
+      layoutButton.disabled = false;
+      backupDownloadButton.disabled = true;
+      setStatus("Preparing VFS backup...");
+      void (async () => {
+        const result = await downloadVfsBackup(ctx.vfs);
+        backupDownloadButton.disabled = false;
+        setStatus(
+          result.ok
+            ? `VFS backup downloaded as ${BACKUP_FILENAME}.`
+            : `VFS backup failed: ${result.error.message}`,
+        );
+      })();
+    });
+    backupRestoreButton.addEventListener("click", () => {
+      hideBackupPanel();
+      vfsConfirm.panel.hidden = true;
+      vfsButton.disabled = false;
+      layoutConfirm.panel.hidden = true;
+      layoutButton.disabled = false;
+      backupFileInput.click();
+    });
+    backupFileInput.addEventListener("change", () => {
+      const file = backupFileInput.files?.[0];
+      backupFileInput.value = "";
+      if (!file) {
+        return;
+      }
+      void (async () => {
+        try {
+          const text = await readBackupFile(file);
+          pendingBackup = { name: file.name, text };
+          backupConfirm.text.textContent = `Restore VFS from ${file.name}? All current files and folders will be replaced by the backup. The desktop reloads afterwards.`;
+          backupConfirm.panel.hidden = false;
+          backupRestoreButton.disabled = true;
+          setStatus(`Backup file ${file.name} loaded. Confirm the restore.`);
+        } catch (error) {
+          pendingBackup = null;
+          setStatus(
+            `Could not read backup file: ${
+              error instanceof Error ? error.message : String(error)
+            }`,
+          );
+        }
+      })();
+    });
+    backupConfirm.no.addEventListener("click", () => {
+      hideBackupPanel();
+      setStatus("VFS restore cancelled.");
+    });
+    backupConfirm.yes.addEventListener("click", () => {
+      const pending = pendingBackup;
+      if (!pending) {
+        hideBackupPanel();
+        setStatus("No backup file selected.");
+        return;
+      }
+      backupConfirm.yes.disabled = true;
+      setStatus("Restoring VFS from backup...");
+      void (async () => {
+        const result = await restoreVfsFromBackup(ctx.vfs, pending.text);
+        if (!result.ok) {
+          setStatus(`VFS restore failed: ${result.error.message}`);
+          backupConfirm.yes.disabled = false;
+          backupRestoreButton.disabled = false;
+          return;
+        }
+        pendingBackup = null;
+        setStatus("Filesystem restored from backup. Reloading...");
+        win?.dispatchEvent(new Event(RELOAD_REQUEST_EVENT));
+      })();
+    });
+    data.append(
+      createRow("VFS backup", backupActions),
+      backupFileInput,
+      backupConfirm.panel,
+      createHelp(
+        `Download saves the current files as ${BACKUP_FILENAME}. Restore replaces all current files and folders with the chosen backup; the desktop reloads afterwards. Both actions are local and never use the network.`,
+      ),
+    );
+
     const layoutButton = createButton(
       "app-button settings-reset-layout",
       "Reset window layout...",
@@ -365,6 +487,7 @@ export const settingsApp: AppDefinition = {
       "Reset layout",
     );
     layoutButton.addEventListener("click", () => {
+      hideBackupPanel();
       vfsConfirm.panel.hidden = true;
       vfsButton.disabled = false;
       layoutConfirm.panel.hidden = false;
