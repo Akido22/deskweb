@@ -648,6 +648,7 @@
 }
 
 .app-paint {
+  position: relative;
   display: flex;
   flex-direction: column;
   background: #c0c0c0;
@@ -659,17 +660,25 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
+  max-height: 60%;
   padding: 4px;
   border-bottom: 1px solid #808080;
+  overflow-y: auto;
 }
 
 .paint-actions,
-.paint-colors {
+.paint-colors,
+.paint-row {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 4px;
   min-width: 0;
+}
+
+.paint-toolbar .app-button:disabled {
+  color: #808080;
+  cursor: default;
 }
 
 .paint-path {
@@ -711,22 +720,131 @@
   outline-offset: -3px;
 }
 
+.paint-tool-active {
+  border-color: #000080;
+  background: #e0e0e0;
+  font-weight: bold;
+}
+
+.paint-color-picker {
+  width: 40px;
+  height: 22px;
+  padding: 0;
+  border: 2px solid #808080;
+  border-radius: 0;
+  background: #c0c0c0;
+  cursor: pointer;
+}
+
+.paint-current-color {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  border: 2px solid #000000;
+}
+
+.paint-current-hex {
+  flex: 0 0 auto;
+  font-size: 12px;
+}
+
+.paint-zoom {
+  height: 22px;
+  padding: 0 2px;
+  border: 2px solid #808080;
+  border-radius: 0;
+  background: #ffffff;
+  color: #000000;
+  font-family: "Courier New", monospace;
+  font-size: 12px;
+}
+
 .paint-canvas-wrap {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
-  align-items: center;
-  justify-content: center;
   padding: 8px;
   overflow: auto;
   background: #808080;
 }
 
+.paint-stage {
+  position: relative;
+  flex: 0 0 auto;
+  margin: auto;
+  line-height: 0;
+}
+
 .paint-canvas {
   flex: 0 0 auto;
+  display: block;
   background: #ffffff;
   image-rendering: pixelated;
   cursor: crosshair;
+}
+
+.paint-grid {
+  position: absolute;
+  inset: 0;
+  flex: 0 0 auto;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.paint-dialog-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  background: #808080;
+}
+
+.paint-dialog {
+  width: 100%;
+  max-width: 320px;
+  padding: 8px;
+  border: 2px solid #000000;
+  background: #c0c0c0;
+  box-shadow: 2px 2px 0 #000000;
+}
+
+.paint-dialog-title {
+  margin-bottom: 6px;
+  font-weight: bold;
+}
+
+.paint-dialog-message {
+  margin-bottom: 6px;
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+.paint-dialog-input {
+  width: 100%;
+  height: 22px;
+  padding: 1px 4px;
+  border: 2px solid #808080;
+  border-radius: 0;
+  background: #ffffff;
+  color: #000000;
+  font-family: "Courier New", monospace;
+  font-size: 12px;
+}
+
+.paint-dialog-error {
+  min-height: 16px;
+  margin-top: 4px;
+  color: #800000;
+}
+
+.paint-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: 6px;
 }
 
 .paint-status {

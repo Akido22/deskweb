@@ -519,6 +519,205 @@ try {
     "Paint draws pixels with the brush",
     String(paintedPixels),
   );
+  const paintPixelAt = (x, y) =>
+    paintCanvas.evaluate(
+      (element, point) => {
+        const context = element.getContext("2d");
+        if (!context) {
+          return null;
+        }
+        return Array.from(
+          context.getImageData(point.x, point.y, 1, 1).data,
+        );
+      },
+      { x, y },
+    );
+  const paintPoint = async (x, y) => {
+    const box = await paintCanvas.boundingBox();
+    if (!box) {
+      throw new Error("Paint canvas has no layout box");
+    }
+    return {
+      x: box.x + ((x + 0.5) * box.width) / 320,
+      y: box.y + ((y + 0.5) * box.height) / 200,
+    };
+  };
+  const countOpaquePixels = () =>
+    paintCanvas.evaluate((element) => {
+      const context = element.getContext("2d");
+      if (!context) {
+        return -1;
+      }
+      const data = context.getImageData(
+        0,
+        0,
+        element.width,
+        element.height,
+      ).data;
+      let count = 0;
+      for (let index = 0; index < data.length; index += 4) {
+        if (data[index + 3] > 0) {
+          count += 1;
+        }
+      }
+      return count;
+    });
+
+  await paintWindow.locator(".paint-undo").click();
+  const undonePixels = await countOpaquePixels();
+  check(
+    undonePixels === 0,
+    "Paint Undo removes the last brush stroke",
+    String(undonePixels),
+  );
+  await paintWindow.locator(".paint-redo").click();
+  const redonePixels = await countOpaquePixels();
+  check(
+    redonePixels > 0,
+    "Paint Redo restores the brush stroke",
+    String(redonePixels),
+  );
+
+  await paintWindow.locator(".paint-clear").click();
+  await paintWindow.locator('.paint-swatch[data-color="#ff0000"]').click();
+  check(
+    (await paintWindow
+      .locator(".paint-current-color")
+      .getAttribute("data-color")) === "#ff0000",
+    "Paint shows the selected color",
+  );
+  await paintWindow.locator('.paint-tool[data-tool="line"]').click();
+  check(
+    await paintWindow
+      .locator('.paint-tool[data-tool="line"]')
+      .evaluate((element) => element.classList.contains("paint-tool-active")),
+    "Paint highlights the selected tool",
+  );
+  const lineFrom = await paintPoint(20, 20);
+  const lineTo = await paintPoint(200, 20);
+  await page.mouse.move(lineFrom.x, lineFrom.y);
+  await page.mouse.down();
+  await page.mouse.move(lineTo.x, lineTo.y, { steps: 6 });
+  await page.mouse.up();
+  const linePixel = await paintPixelAt(100, 20);
+  check(
+    Array.isArray(linePixel) &&
+      linePixel[0] === 255 &&
+      linePixel[1] === 0 &&
+      linePixel[2] === 0,
+    "Paint line tool draws the selected shape",
+    JSON.stringify(linePixel),
+  );
+
+  await paintWindow.locator('.paint-swatch[data-color="#0000ff"]').click();
+  await paintWindow.locator('.paint-tool[data-tool="fill"]').click();
+  const fillPoint = await paintPoint(300, 180);
+  await page.mouse.move(fillPoint.x, fillPoint.y);
+  await page.mouse.down();
+  await page.mouse.up();
+  const fillPixel = await paintPixelAt(300, 180);
+  check(
+    Array.isArray(fillPixel) &&
+      fillPixel[0] === 0 &&
+      fillPixel[1] === 0 &&
+      fillPixel[2] === 255,
+    "Paint Bucket Fill floods the canvas",
+    JSON.stringify(fillPixel),
+  );
+  const lineAfterFill = await paintPixelAt(100, 20);
+  check(
+    Array.isArray(lineAfterFill) &&
+      lineAfterFill[0] === 255 &&
+      lineAfterFill[1] === 0 &&
+      lineAfterFill[2] === 0,
+    "Paint Bucket Fill respects the existing line",
+  );
+
+  await paintWindow.locator('.paint-tool[data-tool="eraser"]').click();
+  const eraseFrom = await paintPoint(30, 50);
+  const eraseTo = await paintPoint(150, 50);
+  await page.mouse.move(eraseFrom.x, eraseFrom.y);
+  await page.mouse.down();
+  await page.mouse.move(eraseTo.x, eraseTo.y, { steps: 6 });
+  await page.mouse.up();
+  const erasedPixel = await paintPixelAt(80, 50);
+  check(
+    Array.isArray(erasedPixel) &&
+      erasedPixel[0] === 255 &&
+      erasedPixel[1] === 255 &&
+      erasedPixel[2] === 255,
+    "Paint Eraser clears pixels",
+    JSON.stringify(erasedPixel),
+  );
+
+  await paintWindow.locator(".paint-zoom").selectOption("400");
+  const zoomedCanvas = await paintCanvas.evaluate((element) => ({
+    width: element.style.width,
+    height: element.style.height,
+    imageRendering: getComputedStyle(element).imageRendering,
+  }));
+  check(
+    zoomedCanvas.width === "1280px" && zoomedCanvas.height === "800px",
+    "Paint Zoom 400% scales the 320×200 canvas",
+    JSON.stringify(zoomedCanvas),
+  );
+  check(
+    zoomedCanvas.imageRendering === "pixelated",
+    "Paint keeps the canvas pixelated when zoomed",
+    zoomedCanvas.imageRendering,
+  );
+  check(
+    (await paintWindow.locator(".paint-grid").evaluate((element) => element.hidden)) ===
+      true,
+    "Paint grid is hidden by default",
+  );
+  await paintWindow.locator(".paint-grid-toggle").click();
+  check(
+    (await paintWindow.locator(".paint-grid").evaluate((element) => element.hidden)) ===
+      false,
+    "Paint Grid toggle shows the overlay",
+  );
+  const dataUrlWithGrid = await paintCanvas.evaluate((element) =>
+    element.toDataURL("image/png"),
+  );
+  await paintWindow.locator(".paint-grid-toggle").click();
+  const dataUrlWithoutGrid = await paintCanvas.evaluate((element) =>
+    element.toDataURL("image/png"),
+  );
+  check(
+    dataUrlWithGrid === dataUrlWithoutGrid,
+    "Paint grid overlay is not part of the saved PNG",
+  );
+
+  await paintWindow.locator('.paint-swatch[data-color="#000000"]').click();
+  await paintWindow.locator('.paint-tool[data-tool="pencil"]').click();
+  await paintCanvas.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    const clientX = rect.left + ((10 + 0.5) * rect.width) / element.width;
+    const clientY = rect.top + ((10 + 0.5) * rect.height) / element.height;
+    const options = {
+      clientX,
+      clientY,
+      button: 0,
+      buttons: 1,
+      pointerId: 1,
+      bubbles: true,
+    };
+    element.dispatchEvent(new PointerEvent("pointerdown", options));
+    element.dispatchEvent(
+      new PointerEvent("pointerup", { ...options, buttons: 0 }),
+    );
+  });
+  const zoomedPixel = await paintPixelAt(10, 10);
+  check(
+    Array.isArray(zoomedPixel) &&
+      zoomedPixel[0] === 0 &&
+      zoomedPixel[1] === 0 &&
+      zoomedPixel[2] === 0 &&
+      zoomedPixel[3] === 255,
+    "Paint maps pointer coordinates correctly at 400% zoom",
+    JSON.stringify(zoomedPixel),
+  );
   check(
     (await paintWindow.locator(".paint-path").inputValue()) ===
       "C:\\DESKWEB\\DOCS\\PAINT.PNG",
@@ -604,6 +803,35 @@ try {
     paintPngSignature === "89504e470d0a1a0a",
     "Paint Download writes a real PNG file",
     paintPngSignature,
+  );
+
+  await paintWindow.locator(".paint-save-as").click();
+  await paintWindow
+    .locator(".paint-dialog-overlay")
+    .waitFor({ state: "visible", timeout: 5_000 });
+  await paintWindow
+    .locator(".paint-dialog-input")
+    .fill("C:\\ACCEPT\\SECOND.PNG");
+  await paintWindow.locator(".paint-dialog-ok").click();
+  await page.waitForFunction(
+    () =>
+      (
+        document.querySelector(".wm-window .paint-status")?.textContent ?? ""
+      ).includes("SECOND.PNG"),
+    undefined,
+    { timeout: 5_000 },
+  );
+  check(
+    (await paintWindow.locator(".paint-path").inputValue()) ===
+      "C:\\ACCEPT\\SECOND.PNG",
+    "Paint Save As switches to the new file path",
+  );
+  const afterSaveAsDataUrl = await paintCanvas.evaluate((element) =>
+    element.toDataURL("image/png"),
+  );
+  check(
+    afterSaveAsDataUrl === savedPaintDataUrl,
+    "Paint Save As keeps the current image in the canvas",
   );
 
   await paintWindow.locator(".paint-clear").click();

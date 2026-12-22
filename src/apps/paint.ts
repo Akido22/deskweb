@@ -25,6 +25,25 @@ const CANVAS_HEIGHT = 200;
 const DEFAULT_PNG_PATH = "C:\\DESKWEB\\DOCS\\PAINT.PNG";
 const PNG_DATA_URL = /^data:image\/png;base64,[A-Za-z0-9+/=\s]+$/;
 const PNG_EXTENSION = /\.png$/i;
+const HISTORY_LIMIT = 40;
+const ZOOM_LEVELS = [100, 200, 400] as const;
+
+type PaintTool =
+  | "pencil"
+  | "line"
+  | "rectangle"
+  | "ellipse"
+  | "fill"
+  | "eraser";
+
+const PAINT_TOOLS: Array<{ id: PaintTool; label: string }> = [
+  { id: "pencil", label: "Pencil" },
+  { id: "line", label: "Line" },
+  { id: "rectangle", label: "Rectangle" },
+  { id: "ellipse", label: "Ellipse" },
+  { id: "fill", label: "Fill" },
+  { id: "eraser", label: "Eraser" },
+];
 
 function filePathFromArgs(args: unknown): string | null {
   if (typeof args === "string") {
@@ -56,6 +75,20 @@ function fileNameFromPath(path: string): string {
   return name.length > 0 ? name : "PAINT.PNG";
 }
 
+function parseHexRgba(value: string): [number, number, number, number] {
+  const match = /^#([0-9a-f]{6})$/i.exec(value.trim());
+  if (!match) {
+    return [0, 0, 0, 255];
+  }
+  const hex = match[1] ?? "000000";
+  return [
+    Number.parseInt(hex.slice(0, 2), 16),
+    Number.parseInt(hex.slice(2, 4), 16),
+    Number.parseInt(hex.slice(4, 6), 16),
+    255,
+  ];
+}
+
 /** Paint: 320×200 canvas with the 16-color EGA palette and PNG VFS support. */
 export const paintApp: AppDefinition = {
   id: "paint",
@@ -73,7 +106,7 @@ export const paintApp: AppDefinition = {
     toolbar.className = "paint-toolbar";
 
     const actions = document.createElement("div");
-    actions.className = "paint-actions";
+    actions.className = "paint-actions paint-row";
 
     const pathLabel = document.createElement("span");
     pathLabel.className = "paint-label";
@@ -90,6 +123,11 @@ export const paintApp: AppDefinition = {
     saveButton.type = "button";
     saveButton.className = "app-button paint-save";
     saveButton.textContent = "Save";
+
+    const saveAsButton = document.createElement("button");
+    saveAsButton.type = "button";
+    saveAsButton.className = "app-button paint-save-as";
+    saveAsButton.textContent = "Save As";
 
     const openButton = document.createElement("button");
     openButton.type = "button";
@@ -110,13 +148,58 @@ export const paintApp: AppDefinition = {
       pathLabel,
       pathInput,
       saveButton,
+      saveAsButton,
       openButton,
       downloadButton,
       clearButton,
     );
 
+    const historyRow = document.createElement("div");
+    historyRow.className = "paint-row";
+
+    const historyLabel = document.createElement("span");
+    historyLabel.className = "paint-label";
+    historyLabel.textContent = "History:";
+
+    const undoButton = document.createElement("button");
+    undoButton.type = "button";
+    undoButton.className = "app-button paint-undo";
+    undoButton.textContent = "Undo";
+    undoButton.title = "Undo (Ctrl+Z)";
+    undoButton.disabled = true;
+
+    const redoButton = document.createElement("button");
+    redoButton.type = "button";
+    redoButton.className = "app-button paint-redo";
+    redoButton.textContent = "Redo";
+    redoButton.title = "Redo (Ctrl+Y)";
+    redoButton.disabled = true;
+
+    historyRow.append(historyLabel, undoButton, redoButton);
+
+    const toolsRow = document.createElement("div");
+    toolsRow.className = "paint-row";
+
+    const toolsLabel = document.createElement("span");
+    toolsLabel.className = "paint-label";
+    toolsLabel.textContent = "Tools:";
+    toolsRow.append(toolsLabel);
+
+    const toolButtons = new Map<PaintTool, HTMLButtonElement>();
+    for (const tool of PAINT_TOOLS) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "app-button paint-tool";
+      button.dataset["tool"] = tool.id;
+      button.textContent = tool.label;
+      button.setAttribute("aria-pressed", tool.id === "pencil" ? "true" : "false");
+      button.title = tool.label;
+      toolsRow.append(button);
+      toolButtons.set(tool.id, button);
+    }
+
     const colors = document.createElement("div");
-    colors.className = "paint-colors";
+    colors.className = "paint-colors paint-row";
 
     const label = document.createElement("span");
     label.className = "paint-label";
@@ -125,11 +208,74 @@ export const paintApp: AppDefinition = {
     const palette = document.createElement("div");
     palette.className = "paint-palette";
 
-    colors.append(label, palette);
-    toolbar.append(actions, colors);
+    const customLabel = document.createElement("span");
+    customLabel.className = "paint-label";
+    customLabel.textContent = "Custom:";
+
+    const colorPicker = document.createElement("input");
+    colorPicker.className = "paint-color-picker";
+    colorPicker.type = "color";
+    colorPicker.value = "#000000";
+    colorPicker.setAttribute("aria-label", "Custom color");
+
+    const currentLabel = document.createElement("span");
+    currentLabel.className = "paint-label";
+    currentLabel.textContent = "Current:";
+
+    const currentSwatch = document.createElement("span");
+    currentSwatch.className = "paint-current-color";
+    currentSwatch.dataset["color"] = "#000000";
+    currentSwatch.style.backgroundColor = "#000000";
+    currentSwatch.title = "#000000";
+
+    const currentHex = document.createElement("span");
+    currentHex.className = "paint-current-hex";
+    currentHex.textContent = "#000000";
+
+    colors.append(
+      label,
+      palette,
+      customLabel,
+      colorPicker,
+      currentLabel,
+      currentSwatch,
+      currentHex,
+    );
+
+    const viewRow = document.createElement("div");
+    viewRow.className = "paint-view paint-row";
+
+    const zoomLabel = document.createElement("span");
+    zoomLabel.className = "paint-label";
+    zoomLabel.textContent = "Zoom:";
+
+    const zoomSelect = document.createElement("select");
+    zoomSelect.className = "paint-zoom";
+    zoomSelect.setAttribute("aria-label", "Zoom level");
+    for (const level of ZOOM_LEVELS) {
+      const option = document.createElement("option");
+      option.value = String(level);
+      option.textContent = `${level}%`;
+      zoomSelect.append(option);
+    }
+    zoomSelect.value = "100";
+
+    const gridButton = document.createElement("button");
+    gridButton.type = "button";
+    gridButton.className = "app-button paint-grid-toggle";
+    gridButton.textContent = "Grid";
+    gridButton.setAttribute("aria-pressed", "false");
+    gridButton.title = "Toggle pixel grid overlay";
+
+    viewRow.append(zoomLabel, zoomSelect, gridButton);
+
+    toolbar.append(actions, historyRow, toolsRow, colors, viewRow);
 
     const canvasWrap = document.createElement("div");
     canvasWrap.className = "paint-canvas-wrap";
+
+    const stage = document.createElement("div");
+    stage.className = "paint-stage";
 
     const canvas = document.createElement("canvas");
     canvas.className = "paint-canvas";
@@ -137,19 +283,85 @@ export const paintApp: AppDefinition = {
     canvas.height = CANVAS_HEIGHT;
     canvas.tabIndex = 0;
     canvas.setAttribute("aria-label", "Paint canvas");
-    canvasWrap.append(canvas);
+
+    const gridCanvas = document.createElement("canvas");
+    gridCanvas.className = "paint-grid";
+    gridCanvas.width = CANVAS_WIDTH;
+    gridCanvas.height = CANVAS_HEIGHT;
+    gridCanvas.hidden = true;
+    gridCanvas.setAttribute("aria-hidden", "true");
+
+    stage.append(canvas, gridCanvas);
+    canvasWrap.append(stage);
 
     const status = document.createElement("div");
     status.className = "paint-status";
     status.textContent = "Ready";
 
-    root.append(toolbar, canvasWrap, status);
+    const dialogOverlay = document.createElement("div");
+    dialogOverlay.className = "paint-dialog-overlay";
+    dialogOverlay.hidden = true;
+
+    const dialogBox = document.createElement("div");
+    dialogBox.className = "paint-dialog";
+    dialogBox.setAttribute("role", "dialog");
+    dialogBox.setAttribute("aria-modal", "true");
+
+    const dialogTitle = document.createElement("div");
+    dialogTitle.className = "paint-dialog-title";
+
+    const dialogMessage = document.createElement("div");
+    dialogMessage.className = "paint-dialog-message";
+
+    const dialogInput = document.createElement("input");
+    dialogInput.className = "paint-dialog-input";
+    dialogInput.type = "text";
+    dialogInput.spellcheck = false;
+    dialogInput.setAttribute("aria-label", "Save as path");
+
+    const dialogError = document.createElement("div");
+    dialogError.className = "paint-dialog-error";
+
+    const dialogActions = document.createElement("div");
+    dialogActions.className = "paint-dialog-actions";
+
+    const dialogOk = document.createElement("button");
+    dialogOk.type = "button";
+    dialogOk.className = "app-button paint-dialog-ok";
+    dialogOk.textContent = "Save";
+
+    const dialogCancel = document.createElement("button");
+    dialogCancel.type = "button";
+    dialogCancel.className = "app-button paint-dialog-cancel";
+    dialogCancel.textContent = "Cancel";
+
+    dialogActions.append(dialogOk, dialogCancel);
+    dialogBox.append(
+      dialogTitle,
+      dialogMessage,
+      dialogInput,
+      dialogError,
+      dialogActions,
+    );
+    dialogOverlay.append(dialogBox);
+
+    root.append(toolbar, canvasWrap, status, dialogOverlay);
 
     let currentColor = "#000000";
+    let currentTool: PaintTool = "pencil";
+    let zoomPercent = 100;
+    let showGrid = false;
     let drawing = false;
     let lastX = 0;
     let lastY = 0;
+    let shapeStartX = 0;
+    let shapeStartY = 0;
+    let shapeSnapshot: ImageData | null = null;
     let cachedContext: CanvasRenderingContext2D | null | undefined;
+    let dialogMode: "save-as" | "overwrite" | null = null;
+    let pendingSavePath = "";
+    let history: ImageData[] = [];
+    let historyIndex = -1;
 
     const setStatus = (message: string): void => {
       status.textContent = message;
@@ -174,11 +386,12 @@ export const paintApp: AppDefinition = {
       context: CanvasRenderingContext2D,
       x: number,
       y: number,
+      color: string,
     ): void => {
       if (x < 0 || y < 0 || x >= CANVAS_WIDTH || y >= CANVAS_HEIGHT) {
         return;
       }
-      context.fillStyle = currentColor;
+      context.fillStyle = color;
       context.fillRect(x, y, 1, 1);
     };
 
@@ -188,6 +401,7 @@ export const paintApp: AppDefinition = {
       fromY: number,
       toX: number,
       toY: number,
+      color: string,
     ): void => {
       let x = Math.floor(fromX);
       let y = Math.floor(fromY);
@@ -200,7 +414,7 @@ export const paintApp: AppDefinition = {
       let error = dx - dy;
 
       while (true) {
-        plot(context, x, y);
+        plot(context, x, y, color);
         if (x === endX && y === endY) {
           break;
         }
@@ -216,6 +430,157 @@ export const paintApp: AppDefinition = {
       }
     };
 
+    const drawRectangle = (
+      context: CanvasRenderingContext2D,
+      fromX: number,
+      fromY: number,
+      toX: number,
+      toY: number,
+      color: string,
+    ): void => {
+      const left = Math.min(Math.floor(fromX), Math.floor(toX));
+      const right = Math.max(Math.floor(fromX), Math.floor(toX));
+      const top = Math.min(Math.floor(fromY), Math.floor(toY));
+      const bottom = Math.max(Math.floor(fromY), Math.floor(toY));
+      drawLine(context, left, top, right, top, color);
+      drawLine(context, right, top, right, bottom, color);
+      drawLine(context, right, bottom, left, bottom, color);
+      drawLine(context, left, bottom, left, top, color);
+    };
+
+    const drawEllipse = (
+      context: CanvasRenderingContext2D,
+      fromX: number,
+      fromY: number,
+      toX: number,
+      toY: number,
+      color: string,
+    ): void => {
+      const left = Math.min(Math.floor(fromX), Math.floor(toX));
+      const right = Math.max(Math.floor(fromX), Math.floor(toX));
+      const top = Math.min(Math.floor(fromY), Math.floor(toY));
+      const bottom = Math.max(Math.floor(fromY), Math.floor(toY));
+      const centerX = (left + right) / 2;
+      const centerY = (top + bottom) / 2;
+      const radiusX = (right - left) / 2;
+      const radiusY = (bottom - top) / 2;
+      if (radiusX < 0.5 && radiusY < 0.5) {
+        plot(context, Math.round(centerX), Math.round(centerY), color);
+        return;
+      }
+      if (radiusX < 0.5) {
+        drawLine(
+          context,
+          Math.round(centerX),
+          top,
+          Math.round(centerX),
+          bottom,
+          color,
+        );
+        return;
+      }
+      if (radiusY < 0.5) {
+        drawLine(
+          context,
+          left,
+          Math.round(centerY),
+          right,
+          Math.round(centerY),
+          color,
+        );
+        return;
+      }
+      const steps = Math.max(32, Math.ceil((radiusX + radiusY) * 8));
+      for (let step = 0; step <= steps; step += 1) {
+        const angle = (step / steps) * Math.PI * 2;
+        plot(
+          context,
+          Math.round(centerX + radiusX * Math.cos(angle)),
+          Math.round(centerY + radiusY * Math.sin(angle)),
+          color,
+        );
+      }
+    };
+
+    const floodFill = (
+      context: CanvasRenderingContext2D,
+      startX: number,
+      startY: number,
+      color: string,
+    ): boolean => {
+      const x = Math.floor(startX);
+      const y = Math.floor(startY);
+      if (x < 0 || y < 0 || x >= CANVAS_WIDTH || y >= CANVAS_HEIGHT) {
+        return false;
+      }
+      if (typeof context.getImageData !== "function") {
+        return false;
+      }
+      let image: ImageData;
+      try {
+        image = context.getImageData(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+      } catch {
+        return false;
+      }
+      const data = image.data;
+      const [targetR, targetG, targetB, targetA] = parseHexRgba(color);
+      const startIndex = (y * CANVAS_WIDTH + x) * 4;
+      const startR = data[startIndex];
+      const startG = data[startIndex + 1];
+      const startB = data[startIndex + 2];
+      const startA = data[startIndex + 3];
+      if (
+        startR === targetR &&
+        startG === targetG &&
+        startB === targetB &&
+        startA === targetA
+      ) {
+        return false;
+      }
+      const stack: number[] = [y * CANVAS_WIDTH + x];
+      const visited = new Uint8Array(CANVAS_WIDTH * CANVAS_HEIGHT);
+      let filled = false;
+      while (stack.length > 0) {
+        const position = stack.pop();
+        if (position === undefined || visited[position] === 1) {
+          continue;
+        }
+        visited[position] = 1;
+        const offset = position * 4;
+        if (
+          data[offset] !== startR ||
+          data[offset + 1] !== startG ||
+          data[offset + 2] !== startB ||
+          data[offset + 3] !== startA
+        ) {
+          continue;
+        }
+        data[offset] = targetR;
+        data[offset + 1] = targetG;
+        data[offset + 2] = targetB;
+        data[offset + 3] = targetA;
+        filled = true;
+        const px = position % CANVAS_WIDTH;
+        const py = (position - px) / CANVAS_WIDTH;
+        if (px > 0) {
+          stack.push(position - 1);
+        }
+        if (px < CANVAS_WIDTH - 1) {
+          stack.push(position + 1);
+        }
+        if (py > 0) {
+          stack.push(position - CANVAS_WIDTH);
+        }
+        if (py < CANVAS_HEIGHT - 1) {
+          stack.push(position + CANVAS_WIDTH);
+        }
+      }
+      if (filled) {
+        context.putImageData(image, 0, 0);
+      }
+      return filled;
+    };
+
     const pointerPoint = (
       event: PointerEvent,
     ): { x: number; y: number } => {
@@ -228,6 +593,98 @@ export const paintApp: AppDefinition = {
       };
     };
 
+    const captureSnapshot = (): ImageData | null => {
+      const context = getContext();
+      if (!context || typeof context.getImageData !== "function") {
+        return null;
+      }
+      try {
+        return context.getImageData(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+      } catch {
+        return null;
+      }
+    };
+
+    const syncHistoryButtons = (): void => {
+      undoButton.disabled = historyIndex <= 0;
+      redoButton.disabled = historyIndex >= history.length - 1;
+    };
+
+    const resetHistory = (): void => {
+      history = [];
+      historyIndex = -1;
+      const snapshot = captureSnapshot();
+      if (snapshot) {
+        history.push(snapshot);
+        historyIndex = 0;
+      }
+      syncHistoryButtons();
+    };
+
+    const pushHistory = (): void => {
+      const snapshot = captureSnapshot();
+      if (!snapshot) {
+        return;
+      }
+      if (historyIndex < history.length - 1) {
+        history = history.slice(0, historyIndex + 1);
+      }
+      history.push(snapshot);
+      if (history.length > HISTORY_LIMIT) {
+        history = history.slice(history.length - HISTORY_LIMIT);
+      }
+      historyIndex = history.length - 1;
+      syncHistoryButtons();
+    };
+
+    const restoreHistory = (index: number): void => {
+      const snapshot = history[index];
+      const context = getContext();
+      if (!snapshot || !context || typeof context.putImageData !== "function") {
+        return;
+      }
+      context.putImageData(snapshot, 0, 0);
+      historyIndex = index;
+      syncHistoryButtons();
+    };
+
+    const undo = (): void => {
+      if (historyIndex <= 0) {
+        return;
+      }
+      restoreHistory(historyIndex - 1);
+      setStatus("Undo");
+    };
+
+    const redo = (): void => {
+      if (historyIndex >= history.length - 1) {
+        return;
+      }
+      restoreHistory(historyIndex + 1);
+      setStatus("Redo");
+    };
+
+    const activeStrokeColor = (): string =>
+      currentTool === "eraser" ? "#ffffff" : currentColor;
+
+    const drawShape = (
+      context: CanvasRenderingContext2D,
+      tool: PaintTool,
+      fromX: number,
+      fromY: number,
+      toX: number,
+      toY: number,
+      color: string,
+    ): void => {
+      if (tool === "line") {
+        drawLine(context, fromX, fromY, toX, toY, color);
+      } else if (tool === "rectangle") {
+        drawRectangle(context, fromX, fromY, toX, toY, color);
+      } else if (tool === "ellipse") {
+        drawEllipse(context, fromX, fromY, toX, toY, color);
+      }
+    };
+
     canvas.addEventListener("pointerdown", (event) => {
       if (event.button !== 0) {
         return;
@@ -238,10 +695,35 @@ export const paintApp: AppDefinition = {
       }
       event.preventDefault();
       const point = pointerPoint(event);
+      const pixelX = Math.floor(point.x);
+      const pixelY = Math.floor(point.y);
+      if (currentTool === "fill") {
+        const filled = floodFill(context, pixelX, pixelY, currentColor);
+        if (filled) {
+          pushHistory();
+          setStatus("Filled");
+        }
+        return;
+      }
       drawing = true;
       lastX = point.x;
       lastY = point.y;
-      plot(context, Math.floor(point.x), Math.floor(point.y));
+      if (currentTool === "pencil" || currentTool === "eraser") {
+        plot(context, pixelX, pixelY, activeStrokeColor());
+      } else {
+        shapeStartX = point.x;
+        shapeStartY = point.y;
+        shapeSnapshot = captureSnapshot();
+        drawShape(
+          context,
+          currentTool,
+          shapeStartX,
+          shapeStartY,
+          point.x,
+          point.y,
+          activeStrokeColor(),
+        );
+      }
       if (typeof canvas.setPointerCapture === "function") {
         try {
           canvas.setPointerCapture(event.pointerId);
@@ -260,17 +742,83 @@ export const paintApp: AppDefinition = {
         return;
       }
       const point = pointerPoint(event);
-      drawLine(context, lastX, lastY, point.x, point.y);
-      lastX = point.x;
-      lastY = point.y;
+      if (currentTool === "pencil" || currentTool === "eraser") {
+        drawLine(
+          context,
+          lastX,
+          lastY,
+          point.x,
+          point.y,
+          activeStrokeColor(),
+        );
+        lastX = point.x;
+        lastY = point.y;
+        return;
+      }
+      if (shapeSnapshot && typeof context.putImageData === "function") {
+        context.putImageData(shapeSnapshot, 0, 0);
+      }
+      drawShape(
+        context,
+        currentTool,
+        shapeStartX,
+        shapeStartY,
+        point.x,
+        point.y,
+        activeStrokeColor(),
+      );
     });
 
-    const stopDrawing = (): void => {
+    const finishDrawing = (event: PointerEvent): void => {
+      if (!drawing) {
+        return;
+      }
+      const context = getContext();
+      const point = pointerPoint(event);
       drawing = false;
+      if (context) {
+        if (currentTool !== "pencil" && currentTool !== "eraser") {
+          if (shapeSnapshot && typeof context.putImageData === "function") {
+            context.putImageData(shapeSnapshot, 0, 0);
+          }
+          drawShape(
+            context,
+            currentTool,
+            shapeStartX,
+            shapeStartY,
+            point.x,
+            point.y,
+            activeStrokeColor(),
+          );
+        }
+      }
+      shapeSnapshot = null;
+      pushHistory();
     };
-    canvas.addEventListener("pointerup", stopDrawing);
-    canvas.addEventListener("pointercancel", stopDrawing);
-    canvas.addEventListener("pointerleave", stopDrawing);
+
+    canvas.addEventListener("pointerup", finishDrawing);
+    canvas.addEventListener("pointercancel", finishDrawing);
+
+    const updateCurrentColorDisplay = (): void => {
+      currentSwatch.dataset["color"] = currentColor;
+      currentSwatch.style.backgroundColor = currentColor;
+      currentSwatch.title = currentColor;
+      currentHex.textContent = currentColor;
+      colorPicker.value = currentColor;
+      for (const button of palette.querySelectorAll<HTMLButtonElement>(
+        ".paint-swatch",
+      )) {
+        button.classList.toggle(
+          "paint-swatch-active",
+          button.dataset["color"] === currentColor,
+        );
+      }
+    };
+
+    const setCurrentColor = (color: string): void => {
+      currentColor = color.toLowerCase();
+      updateCurrentColorDisplay();
+    };
 
     for (const color of EGA_COLORS) {
       const swatch = document.createElement("button");
@@ -280,20 +828,92 @@ export const paintApp: AppDefinition = {
       swatch.style.backgroundColor = color;
       swatch.title = color;
       swatch.setAttribute("aria-label", `Color ${color}`);
-      swatch.classList.toggle("paint-swatch-active", color === currentColor);
       swatch.addEventListener("click", () => {
-        currentColor = color;
-        for (const button of palette.querySelectorAll<HTMLButtonElement>(
-          ".paint-swatch",
-        )) {
-          button.classList.toggle(
-            "paint-swatch-active",
-            button.dataset["color"] === currentColor,
-          );
-        }
+        setCurrentColor(color);
+        setStatus(`Color ${color}`);
       });
       palette.append(swatch);
     }
+    updateCurrentColorDisplay();
+
+    colorPicker.addEventListener("input", () => {
+      setCurrentColor(colorPicker.value);
+    });
+    colorPicker.addEventListener("change", () => {
+      setCurrentColor(colorPicker.value);
+    });
+
+    const selectTool = (tool: PaintTool): void => {
+      currentTool = tool;
+      for (const [id, button] of toolButtons) {
+        const active = id === tool;
+        button.classList.toggle("paint-tool-active", active);
+        button.setAttribute("aria-pressed", active ? "true" : "false");
+      }
+      setStatus(`Tool: ${tool}`);
+    };
+    for (const [id, button] of toolButtons) {
+      button.addEventListener("click", () => {
+        selectTool(id);
+      });
+    }
+    selectTool("pencil");
+    setStatus("Ready");
+
+    const drawGrid = (): void => {
+      const context = gridCanvas.getContext("2d");
+      if (!context) {
+        return;
+      }
+      const scale = zoomPercent / 100;
+      const cssWidth = CANVAS_WIDTH * scale;
+      const cssHeight = CANVAS_HEIGHT * scale;
+      if (gridCanvas.width !== cssWidth || gridCanvas.height !== cssHeight) {
+        gridCanvas.width = cssWidth;
+        gridCanvas.height = cssHeight;
+      }
+      context.clearRect(0, 0, cssWidth, cssHeight);
+      const step = (zoomPercent >= 400 ? 1 : zoomPercent >= 200 ? 2 : 8) * scale;
+      context.fillStyle = "#808080";
+      for (let x = 0; x <= cssWidth; x += step) {
+        context.fillRect(Math.min(x, cssWidth - 1), 0, 1, cssHeight);
+      }
+      for (let y = 0; y <= cssHeight; y += step) {
+        context.fillRect(0, Math.min(y, cssHeight - 1), cssWidth, 1);
+      }
+    };
+
+    const applyZoom = (): void => {
+      const scale = zoomPercent / 100;
+      canvas.style.width = `${CANVAS_WIDTH * scale}px`;
+      canvas.style.height = `${CANVAS_HEIGHT * scale}px`;
+      gridCanvas.style.width = `${CANVAS_WIDTH * scale}px`;
+      gridCanvas.style.height = `${CANVAS_HEIGHT * scale}px`;
+      drawGrid();
+    };
+
+    zoomSelect.addEventListener("change", () => {
+      const parsed = Number.parseInt(zoomSelect.value, 10);
+      zoomPercent = (ZOOM_LEVELS as readonly number[]).includes(parsed)
+        ? parsed
+        : 100;
+      applyZoom();
+      setStatus(`Zoom ${zoomPercent}%`);
+    });
+
+    const setGridVisible = (visible: boolean): void => {
+      showGrid = visible;
+      gridCanvas.hidden = !visible;
+      gridButton.classList.toggle("paint-tool-active", visible);
+      gridButton.setAttribute("aria-pressed", visible ? "true" : "false");
+    };
+    gridButton.addEventListener("click", () => {
+      setGridVisible(!showGrid);
+      setStatus(showGrid ? "Grid on" : "Grid off");
+    });
+
+    applyZoom();
+    setGridVisible(false);
 
     const encodePng = (): string | null => {
       try {
@@ -302,6 +922,21 @@ export const paintApp: AppDefinition = {
       } catch {
         return null;
       }
+    };
+
+    const writePng = async (writePath: string): Promise<boolean> => {
+      const dataUrl = encodePng();
+      if (!dataUrl) {
+        setStatus("Could not encode the canvas as PNG");
+        return false;
+      }
+      const writeResult = await ctx.vfs.writeFile(writePath, dataUrl);
+      if (!writeResult.ok) {
+        setStatus(formatVfsError(writeResult.error));
+        return false;
+      }
+      setStatus(`Saved ${writePath}`);
+      return true;
     };
 
     const saveFile = async (): Promise<void> => {
@@ -315,17 +950,7 @@ export const paintApp: AppDefinition = {
       if (target !== pathResult.value) {
         pathInput.value = writePath;
       }
-      const dataUrl = encodePng();
-      if (!dataUrl) {
-        setStatus("Could not encode the canvas as PNG");
-        return;
-      }
-      const writeResult = await ctx.vfs.writeFile(writePath, dataUrl);
-      if (!writeResult.ok) {
-        setStatus(formatVfsError(writeResult.error));
-        return;
-      }
-      setStatus(`Saved ${writePath}`);
+      await writePng(writePath);
     };
 
     const loadPng = (dataUrl: string): Promise<void> =>
@@ -377,6 +1002,7 @@ export const paintApp: AppDefinition = {
       }
       try {
         await loadPng(contentResult.value);
+        pushHistory();
         setStatus(`Opened ${pathResult.value.toUpperCase()}`);
       } catch (error) {
         setStatus(
@@ -412,15 +1038,116 @@ export const paintApp: AppDefinition = {
       }
       context.fillStyle = "#ffffff";
       context.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+      pushHistory();
       setStatus("Cleared");
     });
+
+    const closeDialog = (): void => {
+      dialogOverlay.hidden = true;
+      dialogMode = null;
+      pendingSavePath = "";
+      dialogError.textContent = "";
+    };
+
+    const openSaveAsDialog = (): void => {
+      dialogMode = "save-as";
+      pendingSavePath = "";
+      dialogTitle.textContent = "Save As";
+      dialogMessage.textContent =
+        "Enter the PNG path. The current image stays in the canvas.";
+      dialogInput.hidden = false;
+      dialogInput.value = pathInput.value;
+      dialogInput.setAttribute("aria-label", "Save as path");
+      dialogError.textContent = "";
+      dialogOk.textContent = "Save";
+      dialogOverlay.hidden = false;
+      dialogInput.focus();
+      dialogInput.select();
+    };
+
+    const openOverwriteDialog = (writePath: string): void => {
+      dialogMode = "overwrite";
+      pendingSavePath = writePath;
+      dialogTitle.textContent = "Overwrite file?";
+      dialogMessage.textContent = `${writePath} already exists. Overwrite it?`;
+      dialogInput.hidden = true;
+      dialogError.textContent = "";
+      dialogOk.textContent = "Overwrite";
+      dialogOverlay.hidden = false;
+      dialogOk.focus();
+    };
+
+    const confirmSaveAs = async (): Promise<void> => {
+      if (dialogMode === null) {
+        return;
+      }
+      if (dialogMode === "overwrite") {
+        const writePath = pendingSavePath;
+        const saved = await writePng(writePath);
+        if (saved) {
+          pathInput.value = writePath;
+          closeDialog();
+        } else {
+          dialogError.textContent = status.textContent ?? "";
+        }
+        return;
+      }
+      const pathResult = ctx.vfs.normalize(dialogInput.value, "c:\\");
+      if (!pathResult.ok) {
+        dialogError.textContent = formatVfsError(pathResult.error);
+        return;
+      }
+      const target = withPngExtension(pathResult.value);
+      const writePath = target.toUpperCase();
+      const existing = await ctx.vfs.readFile(writePath);
+      if (existing.ok) {
+        openOverwriteDialog(writePath);
+        return;
+      }
+      const saved = await writePng(writePath);
+      if (saved) {
+        pathInput.value = writePath;
+        closeDialog();
+      } else {
+        dialogError.textContent = status.textContent ?? "";
+      }
+    };
+
     saveButton.addEventListener("click", () => {
       void saveFile();
+    });
+    saveAsButton.addEventListener("click", () => {
+      openSaveAsDialog();
     });
     openButton.addEventListener("click", () => {
       void openPath();
     });
     downloadButton.addEventListener("click", downloadFile);
+    undoButton.addEventListener("click", undo);
+    redoButton.addEventListener("click", redo);
+
+    dialogOk.addEventListener("click", () => {
+      void confirmSaveAs();
+    });
+    dialogCancel.addEventListener("click", closeDialog);
+    dialogInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        void confirmSaveAs();
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        closeDialog();
+      }
+    });
+    dialogBox.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        closeDialog();
+      }
+    });
+
     pathInput.addEventListener("keydown", (event) => {
       if (event.key === "Enter") {
         event.preventDefault();
@@ -428,8 +1155,40 @@ export const paintApp: AppDefinition = {
       }
     });
 
+    root.addEventListener("keydown", (event) => {
+      if (dialogMode !== null) {
+        return;
+      }
+      const target = event.target;
+      if (
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLSelectElement ||
+        target instanceof HTMLTextAreaElement
+      ) {
+        return;
+      }
+      const ctrl = event.ctrlKey || event.metaKey;
+      const key = event.key.toLowerCase();
+      if (ctrl && !event.altKey && key === "z") {
+        event.preventDefault();
+        if (event.shiftKey) {
+          redo();
+        } else {
+          undo();
+        }
+      } else if (ctrl && !event.altKey && key === "y") {
+        event.preventDefault();
+        redo();
+      }
+    });
+
+    resetHistory();
+
     return {
       root,
+      onFocus: () => {
+        canvas.focus();
+      },
       onArgs: (args) => {
         const path = filePathFromArgs(args);
         if (path) {

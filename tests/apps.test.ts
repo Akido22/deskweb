@@ -1059,6 +1059,137 @@ describe("File Manager app", () => {
   });
 });
 
+interface PaintCanvasMock {
+  width: number;
+  height: number;
+  data: Uint8ClampedArray;
+  context: CanvasRenderingContext2D;
+}
+
+function parsePaintColor(value: string): [number, number, number, number] {
+  const match = /^#([0-9a-f]{6})$/i.exec(value);
+  if (!match) {
+    return [0, 0, 0, 255];
+  }
+  const hex = match[1] ?? "000000";
+  return [
+    Number.parseInt(hex.slice(0, 2), 16),
+    Number.parseInt(hex.slice(2, 4), 16),
+    Number.parseInt(hex.slice(4, 6), 16),
+    255,
+  ];
+}
+
+function installPaintCanvasMock(): PaintCanvasMock {
+  const width = 320;
+  const height = 200;
+  const data = new Uint8ClampedArray(width * height * 4);
+  let fillStyle = "#000000";
+  const paintSpan = (
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    value: [number, number, number, number],
+  ): void => {
+    const left = Math.max(0, Math.floor(x));
+    const top = Math.max(0, Math.floor(y));
+    const right = Math.min(width, Math.floor(x + w));
+    const bottom = Math.min(height, Math.floor(y + h));
+    for (let row = top; row < bottom; row += 1) {
+      for (let column = left; column < right; column += 1) {
+        const offset = (row * width + column) * 4;
+        data[offset] = value[0];
+        data[offset + 1] = value[1];
+        data[offset + 2] = value[2];
+        data[offset + 3] = value[3];
+      }
+    }
+  };
+  const context = {
+    imageSmoothingEnabled: false,
+    get fillStyle(): string {
+      return fillStyle;
+    },
+    set fillStyle(value: string) {
+      fillStyle = value;
+    },
+    fillRect(x: number, y: number, w: number, h: number): void {
+      paintSpan(x, y, w, h, parsePaintColor(fillStyle));
+    },
+    clearRect(x: number, y: number, w: number, h: number): void {
+      paintSpan(x, y, w, h, [0, 0, 0, 0]);
+    },
+    drawImage: vi.fn(),
+    getImageData(
+      _x: number,
+      _y: number,
+      w: number,
+      h: number,
+    ): ImageData {
+      return {
+        data: new Uint8ClampedArray(data),
+        width: w,
+        height: h,
+        colorSpace: "srgb",
+      } as ImageData;
+    },
+    putImageData(image: ImageData): void {
+      data.set(image.data);
+    },
+  } as unknown as CanvasRenderingContext2D;
+  const mock: PaintCanvasMock = { width, height, data, context };
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(
+    function (this: HTMLCanvasElement) {
+      return this.classList.contains("paint-canvas") ? mock.context : null;
+    },
+  );
+  return mock;
+}
+
+function paintPixel(
+  mock: PaintCanvasMock,
+  x: number,
+  y: number,
+): [number, number, number, number] {
+  const offset = (y * mock.width + x) * 4;
+  return [
+    mock.data[offset] ?? 0,
+    mock.data[offset + 1] ?? 0,
+    mock.data[offset + 2] ?? 0,
+    mock.data[offset + 3] ?? 0,
+  ];
+}
+
+function paintPointer(
+  canvas: HTMLCanvasElement,
+  type: string,
+  x: number,
+  y: number,
+): void {
+  canvas.dispatchEvent(
+    new MouseEvent(type, {
+      clientX: x,
+      clientY: y,
+      button: 0,
+      buttons: type === "pointerup" ? 0 : 1,
+      bubbles: true,
+    }),
+  );
+}
+
+function paintStroke(
+  canvas: HTMLCanvasElement,
+  fromX: number,
+  fromY: number,
+  toX: number,
+  toY: number,
+): void {
+  paintPointer(canvas, "pointerdown", fromX, fromY);
+  paintPointer(canvas, "pointermove", toX, toY);
+  paintPointer(canvas, "pointerup", toX, toY);
+}
+
 describe("Paint app", () => {
   it("provides a 320×200 canvas and a 16-color palette", () => {
     const { ctx } = createContext();
@@ -1183,6 +1314,267 @@ describe("Paint app", () => {
     openButton.click();
     await tick();
     expect(status?.textContent).toContain("Invalid image");
+  });
+
+  it("undoes and redoes brush strokes with buttons and shortcuts", () => {
+    const { ctx } = createContext();
+    const mock = installPaintCanvasMock();
+    const instance = createInstance(ctx, "paint");
+    const canvas = instance.root.querySelector<HTMLCanvasElement>(
+      ".paint-canvas",
+    );
+    const undoButton = instance.root.querySelector<HTMLButtonElement>(
+      ".paint-undo",
+    );
+    const redoButton = instance.root.querySelector<HTMLButtonElement>(
+      ".paint-redo",
+    );
+    if (!canvas || !undoButton || !redoButton) {
+      throw new Error("Paint controls missing");
+    }
+    expect(undoButton.disabled).toBe(true);
+    expect(redoButton.disabled).toBe(true);
+
+    paintStroke(canvas, 10, 10, 40, 10);
+    expect(paintPixel(mock, 20, 10)).toEqual([0, 0, 0, 255]);
+    expect(undoButton.disabled).toBe(false);
+    undoButton.click();
+    expect(paintPixel(mock, 20, 10)).toEqual([0, 0, 0, 0]);
+    expect(redoButton.disabled).toBe(false);
+    redoButton.click();
+    expect(paintPixel(mock, 20, 10)).toEqual([0, 0, 0, 255]);
+
+    canvas.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true }),
+    );
+    expect(paintPixel(mock, 20, 10)).toEqual([0, 0, 0, 0]);
+    canvas.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "y", ctrlKey: true, bubbles: true }),
+    );
+    expect(paintPixel(mock, 20, 10)).toEqual([0, 0, 0, 255]);
+  });
+
+  it("selects tools and shows the active one", () => {
+    const { ctx } = createContext();
+    installPaintCanvasMock();
+    const instance = createInstance(ctx, "paint");
+    const pencil = instance.root.querySelector<HTMLButtonElement>(
+      '.paint-tool[data-tool="pencil"]',
+    );
+    const line = instance.root.querySelector<HTMLButtonElement>(
+      '.paint-tool[data-tool="line"]',
+    );
+    if (!pencil || !line) {
+      throw new Error("Paint tools missing");
+    }
+    expect(pencil.classList.contains("paint-tool-active")).toBe(true);
+    expect(pencil.getAttribute("aria-pressed")).toBe("true");
+    line.click();
+    expect(line.classList.contains("paint-tool-active")).toBe(true);
+    expect(line.getAttribute("aria-pressed")).toBe("true");
+    expect(pencil.classList.contains("paint-tool-active")).toBe(false);
+    expect(pencil.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("selects palette and custom colors for drawing", () => {
+    const { ctx } = createContext();
+    const mock = installPaintCanvasMock();
+    const instance = createInstance(ctx, "paint");
+    const canvas = instance.root.querySelector<HTMLCanvasElement>(
+      ".paint-canvas",
+    );
+    const red = instance.root.querySelector<HTMLButtonElement>(
+      '.paint-swatch[data-color="#ff0000"]',
+    );
+    const picker = instance.root.querySelector<HTMLInputElement>(
+      ".paint-color-picker",
+    );
+    const current = instance.root.querySelector<HTMLElement>(
+      ".paint-current-color",
+    );
+    if (!canvas || !red || !picker || !current) {
+      throw new Error("Paint color controls missing");
+    }
+    red.click();
+    expect(current.dataset["color"]).toBe("#ff0000");
+    expect(picker.value).toBe("#ff0000");
+    picker.value = "#123456";
+    picker.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(current.dataset["color"]).toBe("#123456");
+    expect(current.style.backgroundColor).toBe("rgb(18, 52, 86)");
+    paintStroke(canvas, 5, 5, 5, 5);
+    expect(paintPixel(mock, 5, 5)).toEqual([18, 52, 86, 255]);
+  });
+
+  it("draws line, rectangle and ellipse shapes and flood fills", () => {
+    const { ctx } = createContext();
+    const mock = installPaintCanvasMock();
+    const instance = createInstance(ctx, "paint");
+    const canvas = instance.root.querySelector<HTMLCanvasElement>(
+      ".paint-canvas",
+    );
+    const red = instance.root.querySelector<HTMLButtonElement>(
+      '.paint-swatch[data-color="#ff0000"]',
+    );
+    const blue = instance.root.querySelector<HTMLButtonElement>(
+      '.paint-swatch[data-color="#0000ff"]',
+    );
+    if (!canvas || !red || !blue) {
+      throw new Error("Paint controls missing");
+    }
+    const selectTool = (tool: string): void => {
+      instance.root
+        .querySelector<HTMLButtonElement>(`.paint-tool[data-tool="${tool}"]`)
+        ?.click();
+    };
+    red.click();
+    selectTool("line");
+    paintStroke(canvas, 10, 10, 100, 10);
+    expect(paintPixel(mock, 50, 10)).toEqual([255, 0, 0, 255]);
+    expect(paintPixel(mock, 50, 20)).toEqual([0, 0, 0, 0]);
+
+    selectTool("rectangle");
+    paintStroke(canvas, 10, 30, 50, 60);
+    expect(paintPixel(mock, 10, 45)).toEqual([255, 0, 0, 255]);
+    expect(paintPixel(mock, 30, 45)).toEqual([0, 0, 0, 0]);
+
+    selectTool("ellipse");
+    paintStroke(canvas, 80, 80, 140, 120);
+    expect(paintPixel(mock, 110, 80)).toEqual([255, 0, 0, 255]);
+    expect(paintPixel(mock, 110, 100)).toEqual([0, 0, 0, 0]);
+
+    blue.click();
+    selectTool("fill");
+    paintPointer(canvas, "pointerdown", 300, 180);
+    expect(paintPixel(mock, 300, 180)).toEqual([0, 0, 255, 255]);
+    expect(paintPixel(mock, 60, 60)).toEqual([0, 0, 255, 255]);
+    expect(paintPixel(mock, 30, 45)).toEqual([0, 0, 0, 0]);
+    expect(paintPixel(mock, 50, 10)).toEqual([255, 0, 0, 255]);
+  });
+
+  it("erases pixels with the eraser tool", () => {
+    const { ctx } = createContext();
+    const mock = installPaintCanvasMock();
+    const instance = createInstance(ctx, "paint");
+    const canvas = instance.root.querySelector<HTMLCanvasElement>(
+      ".paint-canvas",
+    );
+    if (!canvas) {
+      throw new Error("Paint canvas missing");
+    }
+    paintStroke(canvas, 10, 20, 100, 20);
+    expect(paintPixel(mock, 50, 20)).toEqual([0, 0, 0, 255]);
+    instance.root
+      .querySelector<HTMLButtonElement>('.paint-tool[data-tool="eraser"]')
+      ?.click();
+    paintStroke(canvas, 20, 20, 80, 20);
+    expect(paintPixel(mock, 50, 20)).toEqual([255, 255, 255, 255]);
+  });
+
+  it("switches zoom levels and toggles the grid overlay", () => {
+    const { ctx } = createContext();
+    installPaintCanvasMock();
+    const instance = createInstance(ctx, "paint");
+    const canvas = instance.root.querySelector<HTMLCanvasElement>(
+      ".paint-canvas",
+    );
+    const grid = instance.root.querySelector<HTMLCanvasElement>(".paint-grid");
+    const zoom = instance.root.querySelector<HTMLSelectElement>(".paint-zoom");
+    const gridButton = instance.root.querySelector<HTMLButtonElement>(
+      ".paint-grid-toggle",
+    );
+    if (!canvas || !grid || !zoom || !gridButton) {
+      throw new Error("Paint view controls missing");
+    }
+    expect(canvas.style.width).toBe("320px");
+    expect(canvas.style.height).toBe("200px");
+    expect(grid.hidden).toBe(true);
+    zoom.value = "400";
+    zoom.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(canvas.style.width).toBe("1280px");
+    expect(canvas.style.height).toBe("800px");
+    gridButton.click();
+    expect(grid.hidden).toBe(false);
+    expect(gridButton.getAttribute("aria-pressed")).toBe("true");
+    gridButton.click();
+    expect(grid.hidden).toBe(true);
+  });
+
+  it("saves different images with Save As and confirms overwrites", async () => {
+    const { ctx, vfs } = createContext();
+    vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue(
+      "data:image/png;base64,AAAA",
+    );
+    const instance = createInstance(ctx, "paint");
+    const saveAs = instance.root.querySelector<HTMLButtonElement>(
+      ".paint-save-as",
+    );
+    const overlay = instance.root.querySelector<HTMLElement>(
+      ".paint-dialog-overlay",
+    );
+    const dialogInput = instance.root.querySelector<HTMLInputElement>(
+      ".paint-dialog-input",
+    );
+    const dialogOk = instance.root.querySelector<HTMLButtonElement>(
+      ".paint-dialog-ok",
+    );
+    const dialogTitle = instance.root.querySelector<HTMLElement>(
+      ".paint-dialog-title",
+    );
+    const pathInput = instance.root.querySelector<HTMLInputElement>(
+      ".paint-path",
+    );
+    if (
+      !saveAs ||
+      !overlay ||
+      !dialogInput ||
+      !dialogOk ||
+      !dialogTitle ||
+      !pathInput
+    ) {
+      throw new Error("Paint Save As controls missing");
+    }
+
+    saveAs.click();
+    expect(overlay.hidden).toBe(false);
+    dialogInput.value = "C:\\DESKWEB\\DOCS\\ONE.PNG";
+    dialogOk.click();
+    await tick();
+    expect(await vfs.readFile("C:\\DESKWEB\\DOCS\\ONE.PNG")).toEqual({
+      ok: true,
+      value: "data:image/png;base64,AAAA",
+    });
+    expect(pathInput.value).toBe("C:\\DESKWEB\\DOCS\\ONE.PNG");
+    expect(overlay.hidden).toBe(true);
+
+    saveAs.click();
+    dialogInput.value = "C:\\DESKWEB\\DOCS\\TWO.PNG";
+    dialogOk.click();
+    await tick();
+    expect(await vfs.readFile("C:\\DESKWEB\\DOCS\\TWO.PNG")).toEqual({
+      ok: true,
+      value: "data:image/png;base64,AAAA",
+    });
+    expect(await vfs.readFile("C:\\DESKWEB\\DOCS\\ONE.PNG")).toEqual({
+      ok: true,
+      value: "data:image/png;base64,AAAA",
+    });
+
+    await vfs.writeFile("C:\\DESKWEB\\DOCS\\TWO.PNG", "data:image/png;base64,BBBB");
+    saveAs.click();
+    dialogInput.value = "C:\\DESKWEB\\DOCS\\TWO.PNG";
+    dialogOk.click();
+    await tick();
+    expect(overlay.hidden).toBe(false);
+    expect(dialogTitle.textContent).toContain("Overwrite");
+    expect(dialogInput.hidden).toBe(true);
+    dialogOk.click();
+    await tick();
+    expect(await vfs.readFile("C:\\DESKWEB\\DOCS\\TWO.PNG")).toEqual({
+      ok: true,
+      value: "data:image/png;base64,AAAA",
+    });
+    expect(overlay.hidden).toBe(true);
   });
 });
 
