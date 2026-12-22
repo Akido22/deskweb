@@ -63,6 +63,8 @@ export interface WindowManager {
   getMode(): WindowMode;
   saveLayout(): Promise<Result<void>>;
   restoreLayout(): Promise<Result<void>>;
+  /** Close every window, forget the saved layout and return to floating mode. */
+  resetLayout(): void;
   dispose(): void;
 }
 
@@ -911,6 +913,21 @@ export class WindowManagerImpl implements WindowManager {
     }
 
     return success();
+  }
+
+  resetLayout(): void {
+    if (this.disposed || !this.mounted) {
+      return;
+    }
+    this.clearSaveTimer();
+    this.resetDesktop();
+    this.nextWindowNumber = 1;
+    this.openSequence = 0;
+    try {
+      this.win?.localStorage.removeItem(WM_LAYOUT_STORAGE_KEY);
+    } catch (error) {
+      console.warn(`[wm] Failed to clear layout: ${describeError(error)}`);
+    }
   }
 
   dispose(): void {

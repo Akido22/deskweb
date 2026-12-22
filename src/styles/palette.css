@@ -27,11 +27,13 @@
   --color-window-shadow: var(--ega-darkgray);
   --color-window-bg: var(--ega-lightgray);
   --color-window-content-bg: var(--ega-white);
-  --color-window-active-bg: var(--ega-blue);
+  /* Accent used by titlebars, selections, menus and focus outlines. */
+  --color-accent: var(--ega-blue);
+  --color-window-active-bg: var(--color-accent);
   --color-window-active-fg: var(--ega-white);
   --color-window-inactive-bg: var(--deskweb-beige);
   --color-window-inactive-fg: var(--ega-black);
   --color-button-bg: var(--ega-lightgray);
   --color-button-hover: #e0e0e0;
-  --color-icon-selected: var(--ega-blue);
+  --color-icon-selected: var(--color-accent);
 }

@@ -1,3 +1,8 @@
+import {
+  SETTINGS_CHANGED_EVENT,
+  loadSettings,
+} from "../settings/store";
+import { formatTaskbarClock } from "../settings/time";
 import { createIconElement } from "./window";
 
 export interface TaskbarOptions {
@@ -82,7 +87,15 @@ export class Taskbar {
     this.clockTimer = setInterval(() => {
       this.updateClock();
     }, 30_000);
+    this.doc.defaultView?.addEventListener(
+      SETTINGS_CHANGED_EVENT,
+      this.handleSettingsChanged,
+    );
   }
+
+  private readonly handleSettingsChanged = (): void => {
+    this.updateClock();
+  };
 
   addWindow(windowId: string, title: string, icon: string): void {
     if (this.buttons.has(windowId)) {
@@ -155,14 +168,15 @@ export class Taskbar {
   }
 
   updateClock(): void {
-    const now = new Date();
-    const hours = String(now.getHours()).padStart(2, "0");
-    const minutes = String(now.getMinutes()).padStart(2, "0");
-    this.clockEl.textContent = `${hours}:${minutes}`;
+    this.clockEl.textContent = formatTaskbarClock(new Date(), loadSettings().clock24);
   }
 
   dispose(): void {
     clearInterval(this.clockTimer);
+    this.doc.defaultView?.removeEventListener(
+      SETTINGS_CHANGED_EVENT,
+      this.handleSettingsChanged,
+    );
     this.buttons.clear();
     this.element.remove();
   }

@@ -495,7 +495,7 @@
 }
 
 .fm-entry-selected {
-  background: #000080;
+  background: var(--color-accent, #000080);
   color: #ffffff;
 }
 
@@ -503,7 +503,7 @@
 .fm-entry.fm-drop-target {
   background: #c3b091;
   color: #000000;
-  outline: 2px solid #000080;
+  outline: 2px solid var(--color-accent, #000080);
   outline-offset: -2px;
 }
 
@@ -582,7 +582,7 @@
 }
 
 .fm-menu-item:hover:not(:disabled) {
-  background: #000080;
+  background: var(--color-accent, #000080);
   color: #ffffff;
 }
 
@@ -716,12 +716,12 @@
 }
 
 .paint-swatch-active {
-  outline: 2px solid #000080;
+  outline: 2px solid var(--color-accent, #000080);
   outline-offset: -3px;
 }
 
 .paint-tool-active {
-  border-color: #000080;
+  border-color: var(--color-accent, #000080);
   background: #e0e0e0;
   font-weight: bold;
 }
@@ -870,7 +870,7 @@
 .about-heading {
   margin: 0 0 10px;
   padding: 6px 8px;
-  background: #000080;
+  background: var(--color-accent, #000080);
   color: #ffffff;
   font-size: 18px;
   line-height: 22px;
@@ -886,4 +886,261 @@
   margin: 12px 0 0;
   color: #800000;
   font-size: 12px;
+}
+
+/* Settings / Control Panel */
+.app-settings {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  background: #c0c0c0;
+  color: #000000;
+}
+
+.settings-header {
+  flex: 0 0 auto;
+  padding: 8px 12px;
+  border-bottom: 2px solid #000000;
+  background: var(--color-accent, #000080);
+  color: #ffffff;
+}
+
+.settings-title {
+  margin: 0;
+  font-size: 16px;
+  line-height: 20px;
+}
+
+.settings-subtitle {
+  margin: 2px 0 0;
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.settings-sections {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px 12px 12px;
+  background: #c0c0c0;
+}
+
+.settings-section {
+  margin: 0 0 12px;
+  padding: 8px;
+  border: 2px solid #808080;
+  background: #c0c0c0;
+}
+
+.settings-heading {
+  margin: 0 0 8px;
+  padding: 3px 6px;
+  background: var(--color-accent, #000080);
+  color: #ffffff;
+  font-size: 13px;
+  line-height: 16px;
+}
+
+.settings-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+
+.settings-label {
+  flex: 0 0 112px;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.settings-select {
+  flex: 0 1 auto;
+  height: 24px;
+  padding: 0 4px;
+  border: 2px solid #808080;
+  border-radius: 0;
+  background: #ffffff;
+  color: #000000;
+  font-family: "Courier New", monospace;
+  font-size: 12px;
+}
+
+.settings-swatches {
+  flex: 1 1 220px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.settings-swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border: 1px solid #000000;
+  border-radius: 0;
+  background: #c0c0c0;
+  color: #000000;
+  font-family: "Courier New", monospace;
+  font-size: 11px;
+  line-height: 14px;
+  cursor: pointer;
+}
+
+.settings-swatch:hover {
+  background: #e0e0e0;
+}
+
+.settings-swatch-active {
+  outline: 2px solid var(--color-accent, #000080);
+  outline-offset: -2px;
+  background: #ffffff;
+  font-weight: bold;
+}
+
+.settings-swatch-chip {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  border: 1px solid #000000;
+}
+
+.settings-inline-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.settings-color {
+  width: 44px;
+  height: 24px;
+  padding: 0;
+  border: 2px solid #808080;
+  border-radius: 0;
+  background: #c0c0c0;
+  cursor: pointer;
+}
+
+.settings-radio-group {
+  flex: 1 1 220px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  min-width: 0;
+}
+
+.settings-radio-label,
+.settings-check-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 16px;
+  cursor: pointer;
+}
+
+.settings-check-label {
+  margin: 0 0 8px;
+}
+
+.settings-clock {
+  flex: 1 1 240px;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 2px solid #808080;
+  background: #000000;
+  color: #00aa00;
+  font-family: "Courier New", monospace;
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.settings-help {
+  margin: 4px 0 0;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.settings-confirm {
+  margin: 0 0 8px;
+  padding: 6px;
+  border: 2px solid #800000;
+  background: #ffffff;
+}
+
+.settings-confirm-text {
+  margin: 0 0 6px;
+  color: #800000;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.settings-confirm-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.settings-shortcuts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings-shortcut {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px dotted #808080;
+}
+
+.settings-keys {
+  flex: 0 0 148px;
+  min-width: 0;
+}
+
+.settings-key {
+  display: inline-block;
+  margin: 0 3px 2px 0;
+  padding: 1px 4px;
+  border: 1px solid #000000;
+  background: #ffffff;
+  color: #000000;
+  font-family: "Courier New", monospace;
+  font-size: 11px;
+  line-height: 14px;
+  box-shadow: 1px 1px 0 #808080;
+}
+
+.settings-shortcut-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.settings-shortcut-note {
+  color: #800000;
+}
+
+.settings-status {
+  flex: 0 0 auto;
+  min-height: 22px;
+  padding: 3px 12px;
+  border-top: 2px solid #808080;
+  background: #c0c0c0;
+  color: var(--color-accent, #000080);
+  font-size: 11px;
+  line-height: 16px;
 }

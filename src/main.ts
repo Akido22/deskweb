@@ -13,6 +13,12 @@ import {
   type FileOpenEvent,
 } from "./kernel/bus";
 import { initPersistence } from "./persistence/desktop";
+import {
+  RELOAD_REQUEST_EVENT,
+  WM_RESET_LAYOUT_EVENT,
+  applyStoredSettings,
+  shouldStartInGui,
+} from "./settings/store";
 import { createWindowManager } from "./wm/wm";
 
 function isAppOpenEvent(payload: unknown): payload is AppOpenEvent {
@@ -38,6 +44,9 @@ function isFileOpenEvent(payload: unknown): payload is FileOpenEvent {
 function isPngPath(path: string): boolean {
   return /\.png$/i.test(path.trim());
 }
+
+// Apply the persisted theme, wallpaper and accent before the desktop mounts.
+applyStoredSettings(document);
 
 const root = document.querySelector<HTMLElement>("#app");
 
@@ -117,6 +126,20 @@ if (root) {
 
       context.shell.context.requestWinMode = showWindowManager;
       context.shell.context.requestExit = showShell;
+
+      // Settings data actions ask the host page to reload or reset the layout.
+      window.addEventListener(RELOAD_REQUEST_EVENT, () => {
+        window.location.reload();
+      });
+      window.addEventListener(WM_RESET_LAYOUT_EVENT, () => {
+        wm.resetLayout();
+        window.location.reload();
+      });
+
+      // System → Start mode: open the GUI automatically after boot when chosen.
+      if (shouldStartInGui()) {
+        showWindowManager();
+      }
 
       kernelBus.on(APP_OPEN_EVENT, (payload) => {
         if (!isAppOpenEvent(payload)) {

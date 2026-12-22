@@ -11,6 +11,7 @@ const START_APPS = [
   { appId: "fm", label: "File Manager" },
   { appId: "paint", label: "Paint" },
   { appId: "terminal", label: "Terminal" },
+  { appId: "settings", label: "Settings" },
 ];
 
 /** Start menu with app launches, window mode toggle and Shutdown. */

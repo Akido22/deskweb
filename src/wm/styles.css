@@ -198,7 +198,7 @@
 }
 
 .start-menu-item:hover {
-  background: var(--ega-blue);
+  background: var(--color-accent);
   color: var(--ega-white);
 }
 
@@ -393,7 +393,7 @@
 }
 
 .context-menu-item:hover:not(:disabled) {
-  background: var(--ega-blue);
+  background: var(--color-accent);
   color: var(--ega-white);
 }
 
@@ -438,7 +438,7 @@
 }
 
 .window-switcher-item.window-switcher-active {
-  background: var(--ega-blue);
+  background: var(--color-accent);
   color: var(--ega-white);
 }
 

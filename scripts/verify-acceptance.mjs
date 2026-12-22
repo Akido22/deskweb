@@ -119,6 +119,37 @@ try {
     });
   };
 
+  const skipBootToGui = async () => {
+    await page.waitForFunction(
+      () =>
+        document
+          .querySelector("#boot-screen")
+          ?.textContent?.includes("DeskWeb BIOS v0.8.0 «Beige»") ?? false,
+      undefined,
+      { timeout: 10_000 },
+    );
+    await page.keyboard.press("x");
+    await page.waitForFunction(
+      () =>
+        document
+          .querySelector("#boot-screen")
+          ?.textContent?.includes("Press ENTER to continue...") ?? false,
+      undefined,
+      { timeout: 10_000 },
+    );
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => {
+      const wm = document.querySelector("#wm");
+      const host = document.querySelector("#shell-host");
+      return (
+        wm instanceof HTMLElement &&
+        !wm.hidden &&
+        host instanceof HTMLElement &&
+        host.hidden
+      );
+    });
+  };
+
   const waitForMarker = async (marker, count) => {
     await page.waitForFunction(
       ({ marker: lookup, count: expected }) => {
@@ -353,16 +384,24 @@ try {
     "Start menu closes on Escape",
   );
 
-  const appIds = ["notepad", "calc", "fm", "terminal", "paint", "about"];
+  const appIds = ["notepad", "calc", "fm", "terminal", "paint", "about", "settings"];
   for (const appId of appIds) {
     await openViaStart(appId);
   }
   const windowTitles = await page.locator(".wm-title").allTextContents();
   check(
-    ["Notepad", "Calculator", "File Manager", "Terminal", "Paint", "About"].every(
+    [
+      "Notepad",
+      "Calculator",
+      "File Manager",
+      "Terminal",
+      "Paint",
+      "About",
+      "Settings",
+    ].every(
       (title) => windowTitles.includes(title),
     ),
-    "all six application windows open",
+    "all seven application windows open",
     windowTitles.join(", "),
   );
   await closeAllWindows();
@@ -1839,6 +1878,165 @@ try {
     "window tests cleaned up",
   );
 
+  // --- Settings / Control Panel ---
+  await openViaStart("settings");
+  check(
+    await page.locator(".app-settings").isVisible(),
+    "Settings control panel opens from the Start menu",
+  );
+  const settingsSections = await page
+    .locator("[data-settings-section]")
+    .evaluateAll((sections) =>
+      sections.map((section) => section.getAttribute("data-settings-section")),
+    );
+  check(
+    settingsSections.length === 4 &&
+      ["appearance", "system", "data", "shortcuts"].every((id) =>
+        settingsSections.includes(id),
+      ),
+    "Settings shows Appearance, System, Data and Shortcuts sections",
+    settingsSections.join(", "),
+  );
+  const settingsShortcutText =
+    (await page.locator(".settings-shortcuts").textContent()) ?? "";
+  const settingsShortcutCount = await page.locator(".settings-shortcut").count();
+  check(
+    settingsShortcutCount >= 12 &&
+      settingsShortcutText.includes("Ctrl+Shift+C") &&
+      settingsShortcutText.includes("Alt+Tab") &&
+      settingsShortcutText.includes("Alt+Q"),
+    "Settings lists keyboard shortcuts",
+  );
+  const settingsClockText =
+    (await page.locator(".settings-clock").textContent()) ?? "";
+  check(
+    /\d{4}/.test(settingsClockText) && settingsClockText.includes(":"),
+    "Settings shows the current date and time",
+    settingsClockText,
+  );
+  check(
+    (await page.locator(".settings-theme-select").inputValue()) === "beige",
+    "Beige is the default theme",
+  );
+
+  const readDesktopBg = () =>
+    page
+      .locator(".wm-desktop")
+      .evaluate((element) => getComputedStyle(element).backgroundColor);
+
+  await page.locator(".settings-theme-select").selectOption("classic");
+  check(
+    (await readDesktopBg()) === "rgb(128, 128, 128)",
+    "Classic Gray theme changes the desktop",
+  );
+  await page.locator('.settings-wallpaper[data-wallpaper="#008080"]').click();
+  check(
+    (await readDesktopBg()) === "rgb(0, 128, 128)",
+    "Wallpaper preset changes the desktop",
+  );
+  await page.locator('.settings-accent[data-accent="#ff0000"]').click();
+  const activeTitlebarBg = await page
+    .locator(".wm-window-active .wm-titlebar")
+    .evaluate((element) => getComputedStyle(element).backgroundColor);
+  check(
+    activeTitlebarBg === "rgb(255, 0, 0)",
+    "Accent color changes the active titlebar",
+    activeTitlebarBg,
+  );
+  const appearanceStored = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("deskweb.settings.v1") ?? "{}"),
+  );
+  check(
+    appearanceStored.theme === "classic" &&
+      appearanceStored.wallpaper === "#008080" &&
+      appearanceStored.accent === "#ff0000",
+    "Appearance settings are stored in localStorage",
+  );
+
+  await page.locator('.settings-start-mode[value="gui"]').check();
+  const startModeStored = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("deskweb.settings.v1") ?? "{}"),
+  );
+  check(
+    startModeStored.startMode === "gui",
+    "GUI start mode is stored in localStorage",
+  );
+
+  await openViaStart("notepad");
+  const windowsBeforeLayoutReset = await page.locator(".wm-window").count();
+  check(
+    windowsBeforeLayoutReset === 2,
+    "two windows are open before the layout reset",
+  );
+  const layoutResetButton = page.locator(".settings-reset-layout");
+  const layoutResetConfirm = page.locator(
+    '.settings-confirm[data-confirm="layout"]',
+  );
+  await layoutResetButton.click();
+  check(
+    await layoutResetConfirm.isVisible(),
+    "Window layout reset asks for in-window confirmation",
+  );
+  await layoutResetConfirm.locator(".settings-confirm-no").click();
+  check(
+    (await layoutResetConfirm.isHidden()) &&
+      (await page.locator(".wm-window").count()) === windowsBeforeLayoutReset,
+    "Cancelling the layout reset keeps the windows",
+  );
+  await layoutResetButton.click();
+  await layoutResetConfirm.locator(".settings-confirm-yes").click();
+  await page.waitForSelector("#boot-screen", { timeout: 10_000 });
+  await skipBootToGui();
+  check(
+    (await page.locator(".wm-window").count()) === 0,
+    "Resetting the layout removes saved windows on reload",
+  );
+  check(
+    (await page.locator("#wm").isVisible()) &&
+      (await page.locator("#shell-host").isHidden()),
+    "GUI start mode opens the desktop automatically after boot",
+  );
+  check(
+    (await readDesktopBg()) === "rgb(0, 128, 128)",
+    "Wallpaper is restored after reload",
+  );
+  const restoredAccent = await page.evaluate(() =>
+    getComputedStyle(document.documentElement)
+      .getPropertyValue("--color-accent")
+      .trim(),
+  );
+  check(
+    restoredAccent === "#ff0000",
+    "Accent color is restored after reload",
+    restoredAccent,
+  );
+
+  await openViaStart("settings");
+  check(
+    (await page.locator('.settings-start-mode[value="gui"]').isChecked()) ===
+      true,
+    "GUI start mode is restored in Settings",
+  );
+  await page.locator('.settings-start-mode[value="dos"]').check();
+  await page.locator(".settings-theme-select").selectOption("beige");
+  await page.locator('.settings-wallpaper[data-wallpaper="auto"]').click();
+  await page.locator('.settings-accent[data-accent="#000080"]').click();
+  const defaultsStored = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("deskweb.settings.v1") ?? "{}"),
+  );
+  check(
+    defaultsStored.theme === "beige" &&
+      defaultsStored.wallpaper === "auto" &&
+      defaultsStored.accent === "#000080" &&
+      defaultsStored.startMode === "dos",
+    "Settings restores the default look and DOS start mode",
+  );
+  check(
+    (await readDesktopBg()) === "rgb(195, 176, 145)",
+    "Default beige desktop returns",
+  );
+  await closeAllWindows();
+
   await openViaStart("notepad");
   await openViaStart("terminal");
   const restoredNotepad = windowByTitle("Notepad");
@@ -1929,6 +2127,49 @@ try {
       Math.abs(reloadedTerminalBox.y - savedTerminalBox.y) <= 1,
     "terminal window position is restored after reload",
   );
+
+  // --- VFS reset (at the end: it replaces the filesystem with the factory seed) ---
+  await openViaStart("settings");
+  const vfsResetButton = page.locator(".settings-reset-vfs");
+  const vfsResetConfirm = page.locator('.settings-confirm[data-confirm="vfs"]');
+  await vfsResetButton.click();
+  check(
+    await vfsResetConfirm.isVisible(),
+    "VFS reset asks for in-window confirmation",
+  );
+  await vfsResetConfirm.locator(".settings-confirm-no").click();
+  check(
+    await vfsResetConfirm.isHidden(),
+    "Cancelling the VFS reset closes the confirmation",
+  );
+  await vfsResetButton.click();
+  await vfsResetConfirm.locator(".settings-confirm-yes").click();
+  await page.waitForSelector("#boot-screen", { timeout: 10_000 });
+  await skipBootToShell();
+  check(
+    await page.locator("#shell-host").isVisible(),
+    "VFS reset reloads and returns to the DOS shell",
+  );
+  await runShellCommand("type persist.txt", "File not found");
+  await runShellCommand("type autoexec.bat", "@echo off");
+  check(
+    ((await shellOutput.textContent()) ?? "").includes("@echo off"),
+    "Factory seed files are restored after the VFS reset",
+  );
+
+  await page.keyboard.type("win");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => {
+    const wm = document.querySelector("#wm");
+    const host = document.querySelector("#shell-host");
+    return (
+      wm instanceof HTMLElement &&
+      !wm.hidden &&
+      host instanceof HTMLElement &&
+      host.hidden
+    );
+  });
+  pass("shell command: win switches to GUI after the VFS reset");
 
   await page.locator(".taskbar-start").click();
   await page.locator('.start-menu-item[data-action="shutdown"]').click();

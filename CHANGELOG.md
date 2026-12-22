@@ -29,7 +29,16 @@ All notable changes to DeskWeb are documented in this file.
 - Window manager with a beige desktop, taskbar, Start menu, window focus,
   z-order, drag, resize, minimize/maximize/restore, floating/tiled modes,
   and layout persistence.
-- Applications: Terminal, Notepad, Calculator, File Manager, Paint, and About.
+- Applications: Terminal, Notepad, Calculator, File Manager, Paint, About, and
+  Settings.
+- Settings / Control Panel (`⚙️`): Appearance (Beige / Classic Gray themes,
+  flat-color wallpaper presets, custom accent color), System (DOS shell or GUI
+  start mode, live date and time, 12/24-hour taskbar clock), Data (VFS reset
+  to the factory seed and window-layout reset, each with an in-window
+  confirmation; shell history and appearance are kept), and a static keyboard
+  shortcut reference. Appearance and start mode are saved in `localStorage`
+  and restored during application start-up; the taskbar clock follows the
+  chosen format.
 - Notepad editing workflow: New with an in-window unsaved-changes confirmation,
   Save As dialog, modified indicator, Find/Replace panel, word-wrap toggle,
   synced line-number gutter, an 8-entry Recent files list persisted in
@@ -76,7 +85,7 @@ All notable changes to DeskWeb are documented in this file.
 
 ### Verification
 
-- `pnpm test`: 212 tests across 7 files.
+- `pnpm test`: 223 tests across 8 files.
 - `pnpm typecheck` and `pnpm build`: successful.
 - `pnpm verify:offline`: service-worker offline reload passed.
-- `pnpm verify:acceptance`: 218 browser checks passed with no console errors.
+- `pnpm verify:acceptance`: 245 browser checks passed with no console errors.

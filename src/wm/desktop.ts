@@ -7,6 +7,7 @@ const DESKTOP_ITEMS = [
   { id: "fm", title: "File Manager", icon: "📁" },
   { id: "paint", title: "Paint", icon: "🎨" },
   { id: "terminal", title: "Terminal", icon: "⌨️" },
+  { id: "settings", title: "Settings", icon: "⚙️" },
 ] as const;
 
 export interface DesktopOptions {
