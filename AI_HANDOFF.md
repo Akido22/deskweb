@@ -1,4 +1,4 @@
-# AI Handoff — DeskWeb 0.9.1 «Beige»
+# AI Handoff — DeskWeb 0.10.0 «Beige»
 
 Ты — ИИ-разработчик, который продолжает проект DeskWeb. Этот файл можно
 использовать как готовый промт: он описывает, что уже сделано, как устроен
@@ -15,10 +15,10 @@ DeskWeb — локальное ретро-«ОС» в браузере: BIOS-з�
 на VFS (IndexedDB, с fallback на память).
 
 - Репозиторий: `D:\ProgramFiles\ProjectDir\LLMProjectDir\deskweb-os\deskweb`
-- Текущая ветка: `release/0.9.1-beige`
-- Последний релиз: тег `v0.9.1` (предыдущий — `v0.9.0`)
-- Версия: `0.9.1`; кодовое имя: `«Beige»`
-- Ветка `main`: `4d37310` — это ещё 0.8.0; актуальная работа в `release/0.9.1-beige`
+- Текущая ветка: `release/0.10.0-beige`
+- Последний релиз: тег `v0.10.0` (предыдущий — `v0.9.1`)
+- Версия: `0.10.0`; кодовое имя: `«Beige»`
+- Ветка `main`: `4d37310` — это ещё 0.8.0; актуальная работа в `release/0.10.0-beige`
 - Remote/PR пока не настроены.
 
 ## 2. Быстрый старт и проверки
@@ -43,7 +43,7 @@ pnpm verify:offline
 pnpm verify:acceptance
 ```
 
-Последний известный результат: 259 unit-тестов (11 файлов), 284 браузерные
+Последний известный результат: 274 unit-теста (11 файлов), 286 браузерных
 проверки в Chromium, `lint`/`format:check`/`typecheck`/`build`/`verify:offline`
 проходят. Браузерные скрипты ищут Chromium/Chrome/Edge в системе и в кэше
 Playwright (Windows/Linux/macOS); путь можно задать через `CHROME_PATH`.
@@ -66,40 +66,52 @@ service worker; offline-режим после первой загрузки по
   строка `BIOS Version : 0.5.3`, CPU/RAM из `navigator`, чистый ASCII-логотип.
 - VFS: DOS-пути, регистронезависимость, seed-дерево, JSON export/import,
   лимиты: имя 64 символа, файл 1 МиБ, глубина 16, 1000 узлов.
+  Снапшоты версионированы, есть реестр миграций для будущих версий схемы.
   `MemoryVfs` и `IndexedDbVfs` (БД `deskweb`, store `fs`, ключ `root`,
   debounce 200 мс).
 - Shell: `;`, `&&`, `|`, `>`, кавычки, история (100 записей), Tab-дополнение,
   `help`, `cls`, `ver`, `about`, `exit`, `dir`, `cd`, `mkdir`, `type`, `echo`,
   `del`, `copy`, `move`, `run`, `win`, `exportfs`, `importfs`, `ren`, `tree`,
   `more`, `find`, `date`, `time`, `set`, `alias`, `unalias`, `history`.
+  Пользовательские переменные и алиасы сохраняются между сессиями; `del`
+  перемещает файлы в корзину, а не удаляет навсегда.
 - WM: desktop, taskbar, Start menu, drag/resize, focus/z-order,
   minimize/maximize/restore, floating/tiled, layout persistence, snapping,
-  taskbar context menu, minimize-all, toasts, window switcher.
+  taskbar context menu, minimize-all, toasts, window switcher, live-поиск в
+  Start menu, закрепление приложений на taskbar (ПКМ по пункту Start menu).
 - Приложения (10): `terminal`, `notepad`, `calc`, `fm`, `paint`, `about`,
   `settings`, `taskmgr`, `clock`, `recycle`.
 - Settings: темы Beige/Classic Gray, обои, акцент, стартовый режим DOS/GUI,
-  12/24-часовой формат, язык EN/RU, сброс VFS/раскладки, VFS backup/restore.
+  12/24-часовой формат, живое переключение языка EN/RU, сброс VFS/раскладки,
+  VFS backup/restore, file associations. Схема настроек — v2 с миграцией v1.
 - PWA: manifest, иконки, service worker в prompt-режиме, баннер обновления
   Reload/Later, offline-ready уведомление, install prompt в Settings.
 - Качество: ESLint flat config, Prettier, CI workflow (браузерные проверки в
   Chromium), unit-тесты, Playwright-проверки, доступность (ARIA,
   focus-visible, клавиатура), EN/RU.
-- Version 0.9.1 обновлена в `package.json`, `index.html`, BIOS/`ver`,
+- Version 0.10.0 обновлена в `package.json`, `index.html`, BIOS/`ver`,
   About, Terminal, i18n, seed README, тестах и verification-скриптах.
 - README со скриншотами и команда `pnpm screenshots` для их пересъёмки.
-- `CHANGELOG.md`: отдельные записи 0.9.1, 0.9.0 (обе 2026-12-22) и 0.8.0.
+- `CHANGELOG.md`: отдельные записи 0.10.0, 0.9.1, 0.9.0 (все 2026-12-22) и 0.8.0.
+- 0.10: live-язык, поиск/pin в Start menu, сохранение shell env/aliases, recycle
+  для `del`, file associations/Open With, импорт файлов с хоста, миграции
+  settings/VFS.
 
 ## 4. Архитектурная карта
 
 - `src/main.ts` — boot handoff, регистрация приложений, WM, persistence,
-  показ shell/WM, power-off экран, routing `FILE_OPEN_EVENT`, PWA-регистрация.
+  показ shell/WM, power-off экран, routing `APP_OPEN_EVENT`/`FILE_OPEN_EVENT`
+  (с учётом file associations), PWA-регистрация.
 - `src/boot/` — загрузка, BIOS POST, логотип, skip/auto-continue.
-- `src/vfs/` — VFS-типы/лимиты, `MemoryVfs`, `IndexedDbVfs`, recycle-хранилище.
-- `src/shell/` — парсер, команды, история, `TerminalIO`, completion, clipboard.
+- `src/vfs/` — VFS-типы/лимиты, `MemoryVfs`, `IndexedDbVfs`, recycle-хранилище,
+  реестр миграций снапшотов.
+- `src/shell/` — парсер, команды, история, `TerminalIO`, completion, clipboard,
+  `state.ts` (сохранённые env/aliases).
 - `src/wm/` — окна, desktop, taskbar, Start menu, layout, контекстные меню,
   toasts, переключение окон, snapping.
 - `src/apps/` — реализации приложений; `index.ts` регистрирует их.
-- `src/settings/` — настройки, темы, время, backup, reset, календарь.
+- `src/settings/` — настройки v2 + миграция v1, темы, время, backup, reset,
+  календарь.
 - `src/kernel/` — `AppRegistry`, типы `AppContext`, event bus.
 - `src/i18n.ts` — словари EN/RU и `t()`.
 - `src/pwa/` — install prompt и update/offline баннеры.
@@ -114,7 +126,7 @@ service worker; offline-режим после первой загрузки по
 ## 5. Важные решения и ловушки
 
 - Спецификации (`HARNESS_PROMPT.md`, `*_SPEC.md`) описывают исходные 0.8.0.
-  Не переписывай их при обычных изменениях; текущий продукт уже 0.9.1.
+  Не переписывай их при обычных изменениях; текущий продукт уже 0.10.0.
 - Версия в коде размазана по многим файлам. При следующем бампе проверяй
   `rg "0\\.8\\.0|DeskWeb 0\\.8|v0\\.8"` (и аналогично для новой версии);
   обновляй `package.json`, `index.html`, `src/boot/post.ts`, `src/i18n.ts`,
@@ -122,23 +134,34 @@ service worker; offline-режим после первой загрузки по
 - VFS хранит только строки. PNG Paint — это `data:image/png;base64,...`
   в текстовом файле. File Manager: `.png` → Paint, остальные файлы → Notepad.
 - `File Manager` delete перемещает элементы в корзину; `C:\.deskweb-recycle`
-  скрыта в корневом `ls`, но доступна по прямому пути. Shell `del` остаётся
-  безвозвратным. Сброс VFS удаляет корзину, потому что она часть VFS.
-- Settings хранит `deskweb.settings.v1`; VFS-раскладка — `deskweb.wm.layout`;
-  история shell — `deskweb.shell.history`; recent Notepad —
-  `deskweb.notepad.recent`.
+  скрыта в корневом `ls`, но доступна по прямому пути. Shell `del` теперь тоже
+  переносит файлы туда (каталоги по-прежнему не удаляет). Сброс VFS удаляет
+  корзину, потому что она часть VFS.
+- Settings хранит `deskweb.settings.v2` (миграция из `v1`); VFS-раскладка —
+  `deskweb.wm.layout`; история shell — `deskweb.shell.history`; env/aliases —
+  `deskweb.shell.state`; recent Notepad — `deskweb.notepad.recent`.
+- File associations лежат в `settings.fileAssociations` (`txt`→notepad,
+  `png`→paint по умолчанию), pin-приложения — в `settings.pinnedApps`.
+  Snapshot VFS имеет версию 1; при будущей схеме зарегистрируй миграцию через
+  `registerVfsMigration` и подними `VFS_SNAPSHOT_VERSION`.
 - `exit` в полноэкранном shell показывает power-off экран; `exit` в Terminal
   закрывает окно Terminal. GUI `Shutdown` возвращает в DOS-shell.
 - `Alt+Tab`, `Alt+F4`, `Meta` в Windows обычно перехватываются ОС/браузером.
   Браузер-безопасные дубли: `Alt+Q` / `Shift+Alt+Q` (цикл окон), `Alt+W`
   (закрыть), `F1` (Start menu).
-- Язык интерфейса переключается в Settings; смена языка требует reload.
-  BIOS/POST, вывод shell, shell-ошибки и имена файлов остаются английскими.
-- Shell env и алиасы сессионные, не сохраняются между сессиями.
+- Язык интерфейса переключается в Settings без reload: WM обновляет chrome,
+  заголовки и вызывает `onLanguageChange()` у открытых приложений.
+  BIOS/POST, уже напечатанный вывод shell, shell-ошибки и имена файлов остаются
+  английскими.
+- Два одновременно живых Shell (fullscreen и Terminal) не синхронизируют
+  env/aliases в реальном времени: состояние загружается при создании и
+  сохраняется после каждой строки, побеждает последняя запись.
 - При soft-wrap номера строк Notepad могут неточно выравниваться на сложных
   переносах; при >2000 строк используется fallback по логическим строкам.
 - PWA: `registerType: "prompt"`, `injectRegister: false`. Не возвращай
   autoUpdate без проверки `verify:offline`.
+- `RELOAD_REQUEST_EVENT` всё ещё нужен для VFS backup/reset; не удаляй его
+  обработчик в `main.ts` при работах над языком.
 - Пустой canvas-backend jsdom заглушен в `tests/setup.ts` (возвращает `null`),
   чтобы тесты не печатали предупреждения `getContext is not implemented`.
 - `verify:acceptance` должен оставаться зелёным; при добавлении приложений
@@ -153,12 +176,17 @@ service worker; offline-режим после первой загрузки по
   приблизительный `deviceMemory`.
 - Полноценная локализация только статического UI; ошибки VFS/shell — English.
 - `more` — упрощённый пейджер; `tree`/`find` имеют лимиты.
-- Recycle Bin не поддерживает shell `del`; папки в корзине копируются
-  рекурсивно, так как `vfs.copy/move` для каталогов не используется.
+- Папки в корзине копируются рекурсивно, так как `vfs.copy/move` для каталогов
+  не используется.
+- Импорт файлов с хоста хранит изображения как data URL, остальные файлы как
+  текст (VFS строковый); очень большие/бинарные файлы могут быть отклонены.
+- Live-язык не перерисовывает уже открытые контекстные меню, временные ошибки
+  внутри открытых диалогов и уже напечатанный shell-вывод.
 - Notepad: подтверждение несохранённых изменений есть для New, но не для
   открытия другого файла при dirty-состоянии.
 - Paint: ластик рисует белым; история Undo/Redo в памяти; только PNG.
-- Settings/VFS reset перезагружает страницу; язык тоже требует reload.
+- Settings/VFS reset перезагружает страницу; переключение языка больше не
+  требует reload.
 - System apps (`taskmgr`, `clock`, `recycle`) доступны из Start menu, но
   не имеют desktop-иконок.
 - Текущие specs и HARNESS_PROMPT формально относятся к 0.8.0.
@@ -185,12 +213,12 @@ service worker; offline-режим после первой загрузки по
 
 1. **0.9.1 — стабилизация (сделано локально):** теги `v0.9.0`/`v0.9.1`, README
    со скриншотами, браузерные E2E в CI, переносимый поиск браузера, исправление
-   jsdom-предупреждений. Осталось из-за отсутствия remote: remote/PR,
-   демо-деплой и ручной прогон Chrome/Edge/Firefox на реальных ОС.
-2. **0.10 — рабочая среда:** поиск в Start menu/command palette, закрепление
-   приложений на taskbar, live-переключение языка, сохранение shell env/aliases,
-   recycle bin для `del`, file associations/Open with, импорт файлов с хоста,
-   версионирование VFS/settings и миграции.
+   jsdom-предупреждений.
+2. **0.10 — рабочая среда (сделано локально):** поиск в Start menu, pin на
+   taskbar, live-язык, сохранение shell env/aliases, recycle для `del`,
+   file associations/Open With, импорт с хоста, миграции settings/VFS.
+   Осталось из-за отсутствия remote: remote/PR, демо-деплой и ручной прогон
+   Chrome/Edge/Firefox на реальных ОС.
 3. **0.11 → 1.0 — экосистема:** App SDK/каталог приложений, профили,
    несколько рабочих столов, развитие Notepad/Paint/Calendar, games/media,
    затем 1.0 после стабилизации API, доступности, производительности и

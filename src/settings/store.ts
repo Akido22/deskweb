@@ -2,7 +2,7 @@
  * Persisted DeskWeb settings: appearance and start-up behaviour.
  *
  * All values are validated on read so that a damaged localStorage entry can
- * never break the desktop. Defaults reproduce the stock DeskWeb 0.9.1 «Beige»
+ * never break the desktop. Defaults reproduce the stock DeskWeb 0.10.0 «Beige»
  * look and the classic DOS start-up.
  */
 
@@ -10,7 +10,11 @@ export type ThemeName = "beige" | "classic";
 export type StartMode = "dos" | "gui";
 export type Language = "en" | "ru";
 
+/** Schema version written to localStorage and embedded in the record. */
+export const SETTINGS_SCHEMA_VERSION = 2;
+
 export interface DeskwebSettings {
+  version: typeof SETTINGS_SCHEMA_VERSION;
   theme: ThemeName;
   /** "auto" follows the theme, otherwise a "#rrggbb" desktop colour. */
   wallpaper: string;
@@ -20,9 +24,35 @@ export interface DeskwebSettings {
   clock24: boolean;
   /** Interface language. English is the default so stock behaviour is stable. */
   language: Language;
+  /** Taskbar-pinned application ids, in display order. */
+  pinnedApps: string[];
+  /** Lower-case extension (without dot) → application id. */
+  fileAssociations: Record<string, string>;
 }
 
-export const SETTINGS_STORAGE_KEY = "deskweb.settings.v1";
+export const SETTINGS_STORAGE_KEY = "deskweb.settings.v2";
+/** Read-only legacy location, migrated to the current key on first load. */
+export const LEGACY_SETTINGS_STORAGE_KEY = "deskweb.settings.v1";
+
+/** DeskWeb applications that may be pinned or used as file handlers. */
+export const PINNABLE_APP_IDS: readonly string[] = [
+  "about",
+  "terminal",
+  "notepad",
+  "calc",
+  "fm",
+  "paint",
+  "settings",
+  "taskmgr",
+  "clock",
+  "recycle",
+];
+
+/** Associations used when a file has no valid user-defined handler. */
+export const DEFAULT_FILE_ASSOCIATIONS: Readonly<Record<string, string>> = {
+  txt: "notepad",
+  png: "paint",
+};
 
 /** Dispatched on `window` after any setting changed and was applied. */
 export const SETTINGS_CHANGED_EVENT = "deskweb:settings-changed";
@@ -32,12 +62,15 @@ export const RELOAD_REQUEST_EVENT = "deskweb:reload-request";
 export const WM_RESET_LAYOUT_EVENT = "deskweb:wm-reset-layout";
 
 export const DEFAULT_SETTINGS: DeskwebSettings = {
+  version: SETTINGS_SCHEMA_VERSION,
   theme: "beige",
   wallpaper: "auto",
   accent: "#000080",
   startMode: "dos",
   clock24: true,
   language: "en",
+  pinnedApps: [],
+  fileAssociations: { ...DEFAULT_FILE_ASSOCIATIONS },
 };
 
 export interface ThemeDefinition {
@@ -145,10 +178,77 @@ function normalizeWallpaper(value: unknown): string {
   return normalizeHexColor(value, DEFAULT_SETTINGS.wallpaper);
 }
 
+/** Normalise an extension (with or without a leading dot), else return "". */
+export function normalizeExtension(value: unknown): string {
+  if (typeof value !== "string") {
+    return "";
+  }
+  const extension = value.trim().replace(/^\.+/, "").toLowerCase();
+  return /^[a-z0-9][a-z0-9+_-]*$/.test(extension) ? extension : "";
+}
+
+/** Return the lower-case extension of a path/name, or "" when it has none. */
+export function fileExtension(path: string): string {
+  const name = path.slice(
+    Math.max(path.lastIndexOf("\\"), path.lastIndexOf("/")) + 1,
+  );
+  const dot = name.lastIndexOf(".");
+  if (dot <= 0 || dot === name.length - 1) {
+    return "";
+  }
+  return normalizeExtension(name.slice(dot + 1));
+}
+
+function normalizePinnedApps(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const seen = new Set<string>();
+  const pinned: string[] = [];
+  for (const entry of value) {
+    if (typeof entry !== "string") {
+      continue;
+    }
+    const id = entry.trim().toLowerCase();
+    if (PINNABLE_APP_IDS.includes(id) && !seen.has(id)) {
+      seen.add(id);
+      pinned.push(id);
+    }
+  }
+  return pinned;
+}
+
+function normalizeFileAssociations(value: unknown): Record<string, string> {
+  const result: Record<string, string> = { ...DEFAULT_FILE_ASSOCIATIONS };
+  if (!isRecord(value)) {
+    return result;
+  }
+  for (const [rawExtension, rawAppId] of Object.entries(value)) {
+    const extension = normalizeExtension(rawExtension);
+    if (!extension || typeof rawAppId !== "string") {
+      continue;
+    }
+    const appId = rawAppId.trim().toLowerCase();
+    if (PINNABLE_APP_IDS.includes(appId)) {
+      result[extension] = appId;
+    }
+  }
+  return result;
+}
+
+/** Return a fresh copy of the defaults (no shared arrays/objects). */
+function cloneDefaults(): DeskwebSettings {
+  return {
+    ...DEFAULT_SETTINGS,
+    pinnedApps: [...DEFAULT_SETTINGS.pinnedApps],
+    fileAssociations: { ...DEFAULT_SETTINGS.fileAssociations },
+  };
+}
+
 /** Coerce an untrusted object into a fully valid settings record. */
 export function normalizeSettings(value: unknown): DeskwebSettings {
   if (!isRecord(value)) {
-    return { ...DEFAULT_SETTINGS };
+    return cloneDefaults();
   }
   const theme: ThemeName =
     value["theme"] === "classic" || value["theme"] === "beige"
@@ -168,12 +268,15 @@ export function normalizeSettings(value: unknown): DeskwebSettings {
       : DEFAULT_SETTINGS.language;
 
   return {
+    version: SETTINGS_SCHEMA_VERSION,
     theme,
     wallpaper: normalizeWallpaper(value["wallpaper"]),
     accent: normalizeHexColor(value["accent"], DEFAULT_SETTINGS.accent),
     startMode,
     clock24,
     language,
+    pinnedApps: normalizePinnedApps(value["pinnedApps"]),
+    fileAssociations: normalizeFileAssociations(value["fileAssociations"]),
   };
 }
 
@@ -191,26 +294,51 @@ function resolveStorage(storage?: Storage): Storage | null {
   }
 }
 
-/** Read persisted settings. Invalid or missing data yields the defaults. */
+function readStoredValue(
+  store: Storage,
+  key: string,
+): { found: boolean; value: unknown } {
+  let raw: string | null;
+  try {
+    raw = store.getItem(key);
+  } catch {
+    return { found: false, value: undefined };
+  }
+  if (!raw) {
+    return { found: false, value: undefined };
+  }
+  try {
+    return { found: true, value: JSON.parse(raw) as unknown };
+  } catch {
+    return { found: false, value: undefined };
+  }
+}
+
+/**
+ * Read persisted settings. The current key wins; when it is absent the legacy
+ * v1 record is migrated and written back as v2. Invalid or missing data yields
+ * the defaults.
+ */
 export function loadSettings(storage?: Storage): DeskwebSettings {
   const store = resolveStorage(storage);
   if (!store) {
-    return { ...DEFAULT_SETTINGS };
+    return cloneDefaults();
   }
-  let raw: string | null;
+  const current = readStoredValue(store, SETTINGS_STORAGE_KEY);
+  if (current.found) {
+    return normalizeSettings(current.value);
+  }
+  const legacy = readStoredValue(store, LEGACY_SETTINGS_STORAGE_KEY);
+  if (!legacy.found) {
+    return cloneDefaults();
+  }
+  const migrated = normalizeSettings(legacy.value);
   try {
-    raw = store.getItem(SETTINGS_STORAGE_KEY);
+    store.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(migrated));
   } catch {
-    return { ...DEFAULT_SETTINGS };
+    // Keep working from the migrated in-memory record when storage is full.
   }
-  if (!raw) {
-    return { ...DEFAULT_SETTINGS };
-  }
-  try {
-    return normalizeSettings(JSON.parse(raw) as unknown);
-  } catch {
-    return { ...DEFAULT_SETTINGS };
-  }
+  return migrated;
 }
 
 /** Persist a normalised settings record. Storage failures are non-fatal. */
@@ -290,6 +418,51 @@ export function changeSettings(
     }),
   );
   return next;
+}
+
+/**
+ * Pick the application for a file from the association table (lower-case
+ * extension), falling back to Notepad for unknown or extension-less files.
+ */
+export function resolveFileApp(
+  path: string,
+  settings?: Pick<DeskwebSettings, "fileAssociations">,
+): string {
+  const associations =
+    settings?.fileAssociations ?? loadSettings().fileAssociations;
+  const extension = fileExtension(path);
+  const appId = extension ? associations[extension] : undefined;
+  return typeof appId === "string" && PINNABLE_APP_IDS.includes(appId)
+    ? appId
+    : "notepad";
+}
+
+/**
+ * Change one extension's handler through `changeSettings`, so the change is
+ * persisted and SETTINGS_CHANGED_EVENT fires as with any other setting.
+ */
+export function setFileAssociation(
+  extension: string,
+  appId: string,
+  doc: Document = document,
+  storage?: Storage,
+): DeskwebSettings {
+  const normalizedExtension = normalizeExtension(extension);
+  const normalizedAppId = appId.trim().toLowerCase();
+  const current = loadSettings(storage);
+  if (!normalizedExtension || !PINNABLE_APP_IDS.includes(normalizedAppId)) {
+    return current;
+  }
+  return changeSettings(
+    {
+      fileAssociations: {
+        ...current.fileAssociations,
+        [normalizedExtension]: normalizedAppId,
+      },
+    },
+    doc,
+    storage,
+  );
 }
 
 /** True when the next start-up should open the GUI instead of the DOS shell. */

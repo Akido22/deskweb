@@ -17,12 +17,14 @@ import {
 } from "./kernel/bus";
 import { initPersistence } from "./persistence/desktop";
 import { installPrompt } from "./pwa/install";
-import { t } from "./i18n";
+import { getLanguage, t } from "./i18n";
 import { PwaOfflineBanner, PwaUpdateBanner } from "./pwa/notices";
 import {
   RELOAD_REQUEST_EVENT,
+  SETTINGS_CHANGED_EVENT,
   WM_RESET_LAYOUT_EVENT,
   applyStoredSettings,
+  resolveFileApp,
   shouldStartInGui,
 } from "./settings/store";
 import { createWindowManager } from "./wm/wm";
@@ -40,15 +42,14 @@ function isAppOpenEvent(payload: unknown): payload is AppOpenEvent {
 }
 
 function isFileOpenEvent(payload: unknown): payload is FileOpenEvent {
+  if (typeof payload !== "object" || payload === null) {
+    return false;
+  }
+  const candidate = payload as { path?: unknown; appId?: unknown };
   return (
-    typeof payload === "object" &&
-    payload !== null &&
-    typeof (payload as { path?: unknown }).path === "string"
+    typeof candidate.path === "string" &&
+    (candidate.appId === undefined || typeof candidate.appId === "string")
   );
-}
-
-function isPngPath(path: string): boolean {
-  return /\.png$/i.test(path.trim());
 }
 
 // Apply the persisted theme, wallpaper and accent before the desktop mounts.
@@ -64,6 +65,17 @@ const updateBanner = new PwaUpdateBanner(document, {
 });
 const offlineBanner = new PwaOfflineBanner(document);
 document.body.append(updateBanner.element, offlineBanner.element);
+let currentLanguage = getLanguage();
+// PWA banners are outside the window manager, so refresh them here.
+window.addEventListener(SETTINGS_CHANGED_EVENT, () => {
+  const language = getLanguage();
+  if (language === currentLanguage) {
+    return;
+  }
+  currentLanguage = language;
+  updateBanner.refreshLabels();
+  offlineBanner.refreshLabels();
+});
 let updateServiceWorker: ((reloadPage?: boolean) => Promise<void>) | null =
   null;
 updateServiceWorker = registerSW({
@@ -159,7 +171,7 @@ if (root) {
       context.shell.context.requestWinMode = showWindowManager;
       context.shell.context.requestExit = showShell;
 
-      // Settings data actions ask the host page to reload or reset the layout.
+      // Settings data actions ask the host page to reset the layout.
       window.addEventListener(RELOAD_REQUEST_EVENT, () => {
         window.location.reload();
       });
@@ -198,7 +210,7 @@ if (root) {
           return;
         }
         showWindowManager();
-        const appId = isPngPath(payload.path) ? "paint" : "notepad";
+        const appId = payload.appId ?? resolveFileApp(payload.path);
         try {
           wm.open(appId, { path: payload.path });
         } catch (error) {

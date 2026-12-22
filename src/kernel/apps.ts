@@ -52,6 +52,8 @@ export interface AppInstance {
   onBlur?(): void;
   /** Optional launch arguments (or a later singleton open) handler. */
   onArgs?(args: unknown): void;
+  /** Re-label the app's own UI after a live language change. */
+  onLanguageChange?(): void;
 }
 
 export interface AppDefinition {

@@ -16,6 +16,13 @@ export interface DesktopOptions {
   onOpenApp(appId: string): void;
 }
 
+interface DesktopIconEntry {
+  appId: string;
+  fallbackTitle: string;
+  icon: HTMLElement;
+  label: HTMLElement;
+}
+
 /**
  * Beige desktop with a fixed left column of application icons.
  * The window layer and all windows live as children of this element.
@@ -23,6 +30,7 @@ export interface DesktopOptions {
 export class Desktop {
   readonly element: HTMLDivElement;
   private readonly iconsEl: HTMLDivElement;
+  private readonly icons: DesktopIconEntry[] = [];
   private selectedIcon: HTMLElement | null = null;
 
   constructor(
@@ -60,12 +68,29 @@ export class Desktop {
 
       icon.append(glyph, label);
       this.iconsEl.append(icon);
+      this.icons.push({
+        appId: item.id,
+        fallbackTitle: item.title,
+        icon,
+        label,
+      });
     }
 
     this.element.append(this.iconsEl);
     this.element.addEventListener("click", this.handleClick);
     this.element.addEventListener("dblclick", this.handleDoubleClick);
     this.element.addEventListener("keydown", this.handleKeyDown);
+  }
+
+  /** Re-label every icon after an interface language change. */
+  refreshLabels(): void {
+    this.iconsEl.setAttribute("aria-label", t("desktop.icons.aria"));
+    for (const entry of this.icons) {
+      const title =
+        this.options.apps.get(entry.appId)?.title ?? entry.fallbackTitle;
+      entry.label.textContent = title;
+      entry.icon.setAttribute("aria-label", t("desktop.open", { name: title }));
+    }
   }
 
   dispose(): void {

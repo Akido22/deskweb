@@ -3,24 +3,34 @@ import { t } from "../i18n";
 import { formatTaskbarClock } from "../settings/time";
 import { createIconElement } from "./window";
 
+export interface TaskbarAppInfo {
+  title: string;
+  icon: string;
+}
+
 export interface TaskbarOptions {
   onStart(): void;
   onWindowClick(windowId: string): void;
   onWindowContextMenu(windowId: string, x: number, y: number): void;
   onTaskbarContextMenu(x: number, y: number): void;
   onMinimizeAll(): void;
+  /** Open a pinned application through the normal WM path. */
+  onOpenApp?(appId: string): void;
+  /** Localised title/icon of an application from the registry. */
+  getApp?(appId: string): TaskbarAppInfo | undefined;
 }
 
 /**
- * Bottom taskbar: Start button, one button per open window, a minimize-all
- * toggle, and the HH:MM clock.
+ * Bottom taskbar: Start button, pinned-app quick launch buttons, one button
+ * per open window, a minimize-all toggle, and the HH:MM clock.
  */
 export class Taskbar {
   readonly element: HTMLDivElement;
-  private readonly windowsEl: HTMLDivElement;
-  private readonly clockEl: HTMLDivElement;
   private readonly startButton: HTMLButtonElement;
+  private readonly pinnedEl: HTMLDivElement;
+  private readonly windowsEl: HTMLDivElement;
   private readonly minimizeAllButton: HTMLButtonElement;
+  private readonly clockEl: HTMLDivElement;
   private readonly buttons = new Map<string, HTMLButtonElement>();
   private readonly clockTimer: ReturnType<typeof setInterval>;
 
@@ -44,6 +54,12 @@ export class Taskbar {
       event.stopPropagation();
       this.options.onStart();
     });
+
+    this.pinnedEl = doc.createElement("div");
+    this.pinnedEl.className = "taskbar-pinned";
+    this.pinnedEl.setAttribute("role", "group");
+    this.pinnedEl.setAttribute("aria-label", t("taskbar.pinned.aria"));
+    this.pinnedEl.hidden = true;
 
     this.windowsEl = doc.createElement("div");
     this.windowsEl.className = "taskbar-windows";
@@ -72,7 +88,7 @@ export class Taskbar {
       }
       if (
         target.closest(
-          ".taskbar-window-button, .taskbar-start, .taskbar-minimize-all, .taskbar-clock",
+          ".taskbar-window-button, .taskbar-start, .taskbar-minimize-all, .taskbar-clock, .taskbar-pinned-button",
         )
       ) {
         return;
@@ -83,10 +99,12 @@ export class Taskbar {
 
     this.element.append(
       this.startButton,
+      this.pinnedEl,
       this.windowsEl,
       this.minimizeAllButton,
       this.clockEl,
     );
+    this.renderPinned();
     this.updateClock();
     this.clockTimer = setInterval(() => {
       this.updateClock();
@@ -98,8 +116,59 @@ export class Taskbar {
   }
 
   private readonly handleSettingsChanged = (): void => {
+    this.refreshLabels();
     this.updateClock();
   };
+
+  /** Recompose every label and the pinned list from current language/settings. */
+  refreshLabels(): void {
+    this.startButton.textContent = t("taskbar.start");
+    this.startButton.title = t("taskbar.start.title");
+    this.startButton.setAttribute("aria-label", t("taskbar.start.aria"));
+    this.windowsEl.setAttribute("aria-label", t("taskbar.windows.aria"));
+    this.pinnedEl.setAttribute("aria-label", t("taskbar.pinned.aria"));
+    this.clockEl.title = t("taskbar.clock");
+    this.setMinimizeAllActive(
+      this.minimizeAllButton.classList.contains("taskbar-minimize-all-active"),
+    );
+    this.renderPinned();
+  }
+
+  private renderPinned(): void {
+    this.pinnedEl.replaceChildren();
+    const pinned = loadSettings().pinnedApps;
+    let rendered = 0;
+    for (const appId of pinned) {
+      const app = this.options.getApp?.(appId);
+      if (!app) {
+        continue;
+      }
+      const button = this.doc.createElement("button");
+      button.type = "button";
+      button.className = "taskbar-pinned-button";
+      button.dataset["appId"] = appId;
+      button.title = app.title;
+      button.setAttribute(
+        "aria-label",
+        t("taskbar.pinned.open", { name: app.title }),
+      );
+      const iconEl = createIconElement(
+        this.doc,
+        app.icon,
+        "taskbar-pinned-icon",
+      );
+      const titleEl = this.doc.createElement("span");
+      titleEl.className = "taskbar-pinned-label";
+      titleEl.textContent = app.title;
+      button.append(iconEl, titleEl);
+      button.addEventListener("click", () => {
+        this.options.onOpenApp?.(appId);
+      });
+      this.pinnedEl.append(button);
+      rendered += 1;
+    }
+    this.pinnedEl.hidden = rendered === 0;
+  }
 
   addWindow(windowId: string, title: string, icon: string): void {
     if (this.buttons.has(windowId)) {

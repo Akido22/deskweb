@@ -7,8 +7,9 @@
  * the key itself, so a missing translation can never leave the UI blank.
  *
  * The chosen language lives in the persisted settings and therefore in
- * localStorage. It is read on every call: switching languages triggers a
- * reload, so there is no need for a cache that could become stale.
+ * localStorage. It is read on every call: a live language switch asks the
+ * window manager and each app to re-label themselves, so there is no need for
+ * a cache that could become stale.
  */
 import { loadSettings, updateSettings, type Language } from "./settings/store";
 
@@ -54,6 +55,11 @@ export const ENGLISH_TRANSLATIONS: Readonly<Record<string, string>> = {
   "start.hint": "F1 Start · Alt+Q Switch · Alt+W Close",
   "start.hint.title":
     "Alt+Tab / Shift+Alt+Tab switch windows; Alt+F4 closes; Meta opens Start. Browser-safe: Alt+Q / Shift+Alt+Q, Alt+W, F1. Escape closes menus.",
+  "start.search.aria": "Search apps and actions",
+  "start.search.placeholder": "Search apps and actions",
+  "start.noMatches": "No matches",
+  "start.pin": "Pin to taskbar",
+  "start.unpin": "Unpin from taskbar",
 
   // --- taskbar -----------------------------------------------------------
   "taskbar.start": "Start",
@@ -63,6 +69,8 @@ export const ENGLISH_TRANSLATIONS: Readonly<Record<string, string>> = {
   "taskbar.clock": "Clock",
   "taskbar.minimizeAll": "Minimize all windows",
   "taskbar.restoreAll": "Restore all windows",
+  "taskbar.pinned.aria": "Pinned apps",
+  "taskbar.pinned.open": "Open {name}",
 
   // --- window manager ----------------------------------------------------
   "wm.mode.floating": "Floating",
@@ -86,7 +94,7 @@ export const ENGLISH_TRANSLATIONS: Readonly<Record<string, string>> = {
   // --- shell host / power off -------------------------------------------
   "main.shellHint": "Type 'exit' to power off DeskWeb.",
   "main.powerOffText":
-    "DeskWeb 0.9.1 «Beige»\n\nSystem halted.\nIt is now safe to close this tab.",
+    "DeskWeb 0.10.0 «Beige»\n\nSystem halted.\nIt is now safe to close this tab.",
   "main.powerOn": "Power on",
 
   // --- boot failure / shell input ---------------------------------------
@@ -111,7 +119,7 @@ export const ENGLISH_TRANSLATIONS: Readonly<Record<string, string>> = {
     "Built with TypeScript, Vite, IndexedDB and Canvas. No UI frameworks.",
 
   // --- Terminal opening text --------------------------------------------
-  "terminal.banner": "DeskWeb 0.9.1 «Beige» — Terminal",
+  "terminal.banner": "DeskWeb 0.10.0 «Beige» — Terminal",
   "terminal.hint": "Type 'help' for commands.",
 
   // --- Calculator --------------------------------------------------------
@@ -195,6 +203,11 @@ export const ENGLISH_TRANSLATIONS: Readonly<Record<string, string>> = {
   "fm.loadingImage": "Loading image...",
   "fm.invalidImage": "Invalid image",
   "fm.menu.open": "Open",
+  "fm.menu.openWith": "Open With...",
+  "fm.openWith": "Open With",
+  "fm.openWith.message": "Open {name} with:",
+  "fm.openWith.remember": "Remember for .{ext}",
+  "fm.import": "Import",
   "fm.status.sameFolder": "Item is already in this folder",
   "fm.status.moved": "Moved {name} to {path}",
   "fm.status.moveCancelled": "Move cancelled",
@@ -223,6 +236,9 @@ export const ENGLISH_TRANSLATIONS: Readonly<Record<string, string>> = {
   "fm.status.deleted": "Deleted {path} (moved to Recycle Bin)",
   "fm.status.nameUnchanged": "Name unchanged",
   "fm.status.nameEmpty": "Name cannot be empty",
+  "fm.status.openedWith": "Opening {name} with {app}",
+  "fm.status.imported": "Imported {count} file(s)",
+  "fm.status.importedSkipped": "Imported {count} file(s), skipped {skipped}",
 
   // --- Notepad -----------------------------------------------------------
   "notepad.fileLabel": "File:",
@@ -411,8 +427,8 @@ export const ENGLISH_TRANSLATIONS: Readonly<Record<string, string>> = {
   "language.ru": "Русский",
   "settings.language.aria": "Interface language",
   "settings.language.help":
-    "The interface language changes after the page reloads automatically. Your choice is saved in this browser.",
-  "settings.language.status": "Language: {language}. Reloading...",
+    "The interface language changes immediately. Your choice is saved in this browser.",
+  "settings.language.status": "Language: {language}.",
   "settings.data": "Data",
   "settings.resetVfs": "Reset VFS...",
   "settings.resetVfs.confirm":
@@ -522,6 +538,11 @@ export const RUSSIAN_TRANSLATIONS: Readonly<Record<string, string>> = {
   "start.hint": "F1 Пуск · Alt+Q Переключить · Alt+W Закрыть",
   "start.hint.title":
     "Alt+Tab / Shift+Alt+Tab переключают окна; Alt+F4 закрывает; Meta открывает «Пуск». Безопасные в браузере: Alt+Q / Shift+Alt+Q, Alt+W, F1. Escape закрывает меню.",
+  "start.search.aria": "Поиск приложений и действий",
+  "start.search.placeholder": "Поиск приложений и действий",
+  "start.noMatches": "Ничего не найдено",
+  "start.pin": "Закрепить на панели задач",
+  "start.unpin": "Открепить от панели задач",
 
   // --- taskbar -----------------------------------------------------------
   "taskbar.start": "Пуск",
@@ -531,6 +552,8 @@ export const RUSSIAN_TRANSLATIONS: Readonly<Record<string, string>> = {
   "taskbar.clock": "Часы",
   "taskbar.minimizeAll": "Свернуть все окна",
   "taskbar.restoreAll": "Восстановить все окна",
+  "taskbar.pinned.aria": "Закреплённые приложения",
+  "taskbar.pinned.open": "Открыть: {name}",
 
   // --- window manager ----------------------------------------------------
   "wm.mode.floating": "Плавающие",
@@ -554,7 +577,7 @@ export const RUSSIAN_TRANSLATIONS: Readonly<Record<string, string>> = {
   // --- shell host / power off -------------------------------------------
   "main.shellHint": "Введите 'exit', чтобы выключить DeskWeb.",
   "main.powerOffText":
-    "DeskWeb 0.9.1 «Beige»\n\nСистема остановлена.\nТеперь вкладку можно закрыть.",
+    "DeskWeb 0.10.0 «Beige»\n\nСистема остановлена.\nТеперь вкладку можно закрыть.",
   "main.powerOn": "Включить",
 
   // --- boot failure / shell input ---------------------------------------
@@ -579,7 +602,7 @@ export const RUSSIAN_TRANSLATIONS: Readonly<Record<string, string>> = {
     "Создана на TypeScript, Vite, IndexedDB и Canvas. Без UI-фреймворков.",
 
   // --- Terminal opening text --------------------------------------------
-  "terminal.banner": "DeskWeb 0.9.1 «Beige» — Терминал",
+  "terminal.banner": "DeskWeb 0.10.0 «Beige» — Терминал",
   "terminal.hint": "Введите 'help' для списка команд.",
 
   // --- Calculator --------------------------------------------------------
@@ -664,6 +687,11 @@ export const RUSSIAN_TRANSLATIONS: Readonly<Record<string, string>> = {
   "fm.loadingImage": "Загрузка изображения...",
   "fm.invalidImage": "Некорректное изображение",
   "fm.menu.open": "Открыть",
+  "fm.menu.openWith": "Открыть с помощью...",
+  "fm.openWith": "Открыть с помощью",
+  "fm.openWith.message": "Открыть {name} с помощью:",
+  "fm.openWith.remember": "Запомнить для .{ext}",
+  "fm.import": "Импорт",
   "fm.status.sameFolder": "Элемент уже находится в этой папке",
   "fm.status.moved": "Перемещено: {name} в {path}",
   "fm.status.moveCancelled": "Перемещение отменено",
@@ -692,6 +720,10 @@ export const RUSSIAN_TRANSLATIONS: Readonly<Record<string, string>> = {
   "fm.status.deleted": "Удалено: {path} (перемещено в корзину)",
   "fm.status.nameUnchanged": "Имя не изменилось",
   "fm.status.nameEmpty": "Имя не может быть пустым",
+  "fm.status.openedWith": "Открытие {name} в {app}",
+  "fm.status.imported": "Импортировано файлов: {count}",
+  "fm.status.importedSkipped":
+    "Импортировано файлов: {count}, пропущено: {skipped}",
 
   // --- Notepad -----------------------------------------------------------
   "notepad.fileLabel": "Файл:",
@@ -881,8 +913,8 @@ export const RUSSIAN_TRANSLATIONS: Readonly<Record<string, string>> = {
   "language.ru": "Русский",
   "settings.language.aria": "Язык интерфейса",
   "settings.language.help":
-    "Язык интерфейса изменится после автоматической перезагрузки страницы. Выбор сохраняется в этом браузере.",
-  "settings.language.status": "Язык: {language}. Перезагрузка...",
+    "Язык интерфейса меняется сразу. Выбор сохраняется в этом браузере.",
+  "settings.language.status": "Язык: {language}.",
   "settings.data": "Данные",
   "settings.resetVfs": "Сбросить VFS...",
   "settings.resetVfs.confirm":
@@ -967,8 +999,8 @@ export function getLanguage(storage?: Storage): Language {
 }
 
 /**
- * Persist the interface language. The caller is responsible for reloading the
- * page so that every module picks up the new language.
+ * Persist the interface language without notifying listeners. Use
+ * `changeSettings({ language })` when the UI should switch immediately.
  */
 export function setLanguage(language: Language, storage?: Storage): Language {
   const normalized: Language = language === "ru" ? "ru" : "en";

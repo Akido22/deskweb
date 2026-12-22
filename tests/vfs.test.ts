@@ -4,8 +4,12 @@ import {
   IndexedDbVfs,
   MAX_FILE_BYTES,
   MemoryVfs,
+  VFS_SNAPSHOT_VERSION,
   VfsOperationError,
+  deserializeVfs,
+  migrateVfsSnapshot,
   normalizePath,
+  registerVfsMigration,
   type Result,
   type Vfs,
   type VfsError,
@@ -115,7 +119,7 @@ describe.each(backends)("$name", ({ create }) => {
       "AUTOEXEC.BAT",
     ]);
     expect(valueOf(await vfs.readFile("C:\\DESKWEB\\DOCS\\README.TXT"))).toBe(
-      "Welcome to DeskWeb 0.9.1 «Beige»",
+      "Welcome to DeskWeb 0.10.0 «Beige»",
     );
     expect(valueOf(await vfs.readFile("C:\\AUTOEXEC.BAT"))).toBe("@echo off\n");
 
@@ -272,6 +276,34 @@ describe.each(backends)("$name", ({ create }) => {
     expect((await restored.importJson(exported)).ok).toBe(true);
     expect(valueOf(await restored.exportJson())).toBe(exported);
     expect(valueOf(await restored.readFile("C:\\DIR\\b.txt"))).toBe("world");
+  });
+
+  it("uses snapshot version 1, rejects unknown versions and runs migrations", async () => {
+    const vfs = await create();
+    expect((await vfs.writeFile("C:\\a.txt", "hello")).ok).toBe(true);
+    const snapshot = JSON.parse(valueOf(await vfs.exportJson())) as Record<
+      string,
+      unknown
+    >;
+    expect(snapshot["version"]).toBe(VFS_SNAPSHOT_VERSION);
+    expect(deserializeVfs(snapshot).ok).toBe(true);
+    expect(deserializeVfs({ ...snapshot, version: 0 }).ok).toBe(false);
+    expect(deserializeVfs({ ...snapshot, version: 99 }).ok).toBe(false);
+
+    const unregister = registerVfsMigration(1, (value) => ({
+      ...value,
+      version: 2,
+    }));
+    try {
+      const migrated = migrateVfsSnapshot(snapshot, 2);
+      expect(migrated.ok).toBe(true);
+      if (migrated.ok) {
+        expect(migrated.value["version"]).toBe(2);
+      }
+    } finally {
+      unregister();
+    }
+    expect(migrateVfsSnapshot(snapshot, 2).ok).toBe(false);
   });
 
   it("uses UTF-8 byte lengths for file sizes", async () => {

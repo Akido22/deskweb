@@ -1,4 +1,4 @@
-import type { AppDefinition } from "../kernel/apps";
+import type { AppContext, AppDefinition, AppInstance } from "../kernel/apps";
 import { t } from "../i18n";
 import {
   ACCENT_PRESETS,
@@ -67,6 +67,679 @@ function accentLabel(preset: ColorPreset): string {
   }
 }
 
+/** Build one full Settings control panel for the current language. */
+function createSettingsView(ctx: AppContext): AppInstance {
+  const doc = document;
+  const root = doc.createElement("div");
+  root.className = "app-root app-settings";
+
+  const make = <K extends keyof HTMLElementTagNameMap>(
+    tag: K,
+    className?: string,
+  ): HTMLElementTagNameMap[K] => {
+    const node = doc.createElement(tag);
+    if (className !== undefined) {
+      node.className = className;
+    }
+    return node;
+  };
+
+  let settings: DeskwebSettings = loadSettings();
+  const win = doc.defaultView;
+
+  // --- header -----------------------------------------------------------
+  const header = make("div", "settings-header");
+  const title = make("h1", "settings-title");
+  title.textContent = t("settings.title");
+  const subtitle = make("p", "settings-subtitle");
+  subtitle.textContent = t("settings.subtitle");
+  header.append(title, subtitle);
+
+  const sectionsEl = make("div", "settings-sections");
+  const statusEl = make("div", "settings-status");
+  statusEl.setAttribute("role", "status");
+  statusEl.setAttribute("aria-live", "polite");
+  statusEl.textContent = t("common.ready");
+
+  const setStatus = (message: string): void => {
+    statusEl.textContent = message;
+  };
+
+  const createSection = (
+    id: string,
+    headingText: string,
+  ): { section: HTMLElement; body: HTMLDivElement } => {
+    const section = make("section", "settings-section");
+    section.dataset["settingsSection"] = id;
+    const heading = make("h2", "settings-heading");
+    heading.textContent = headingText;
+    const body = make("div", "settings-section-body");
+    section.append(heading, body);
+    sectionsEl.append(section);
+    return { section, body };
+  };
+
+  const createRow = (
+    labelText: string,
+    control: HTMLElement,
+    className = "",
+  ): HTMLDivElement => {
+    const row = make("div", `settings-row${className ? ` ${className}` : ""}`);
+    const label = make("span", "settings-label");
+    label.textContent = labelText;
+    row.append(label, control);
+    return row;
+  };
+
+  const createHelp = (text: string): HTMLParagraphElement => {
+    const help = make("p", "settings-help");
+    help.textContent = text;
+    return help;
+  };
+
+  const createButton = (className: string, text: string): HTMLButtonElement => {
+    const button = make("button", className);
+    button.type = "button";
+    button.textContent = text;
+    return button;
+  };
+
+  let refreshed = (): void => undefined;
+  const applyChange = (
+    patch: Partial<DeskwebSettings>,
+    message: string,
+  ): void => {
+    settings = changeSettings(patch, doc);
+    setStatus(message);
+    refreshed();
+  };
+
+  // --- Appearance -------------------------------------------------------
+  const { body: appearance } = createSection(
+    "appearance",
+    t("settings.section.appearance"),
+  );
+
+  const themeSelect = make("select", "settings-select settings-theme-select");
+  themeSelect.setAttribute("aria-label", t("settings.theme"));
+  for (const themeId of THEME_ORDER) {
+    const option = doc.createElement("option");
+    option.value = themeId;
+    option.textContent = themeLabel(themeId);
+    themeSelect.append(option);
+  }
+  themeSelect.value = settings.theme;
+  themeSelect.addEventListener("change", () => {
+    const theme: ThemeName =
+      themeSelect.value === "classic" ? "classic" : "beige";
+    applyChange(
+      { theme },
+      t("settings.status.theme", { theme: themeLabel(theme) }),
+    );
+  });
+  appearance.append(createRow(t("settings.theme"), themeSelect));
+
+  interface SwatchButton {
+    button: HTMLButtonElement;
+    preset: ColorPreset;
+    chip: HTMLSpanElement;
+  }
+
+  const createSwatch = (
+    className: string,
+    dataKey: "wallpaper" | "accent",
+    preset: ColorPreset,
+    chipColor: string,
+    onClick: () => void,
+  ): SwatchButton => {
+    const button = make("button", `settings-swatch ${className}`);
+    button.type = "button";
+    button.dataset[dataKey] = preset.color;
+    const labelText =
+      dataKey === "wallpaper" ? wallpaperLabel(preset) : accentLabel(preset);
+    button.title = labelText;
+    button.setAttribute("aria-label", labelText);
+    const chip = make("span", "settings-swatch-chip");
+    chip.style.backgroundColor = chipColor;
+    const label = make("span", "settings-swatch-label");
+    label.textContent = labelText;
+    button.append(chip, label);
+    button.addEventListener("click", onClick);
+    return { button, preset, chip };
+  };
+
+  const wallpaperButtons: SwatchButton[] = [];
+  const wallpaperControls = make("div", "settings-swatches");
+  for (const preset of WALLPAPER_PRESETS) {
+    const swatch = createSwatch(
+      "settings-wallpaper",
+      "wallpaper",
+      preset,
+      preset.color === "auto" ? THEMES[settings.theme].desktop : preset.color,
+      () => {
+        applyChange(
+          { wallpaper: preset.color },
+          t("settings.status.wallpaper", {
+            label: wallpaperLabel(preset),
+          }),
+        );
+      },
+    );
+    wallpaperButtons.push(swatch);
+    wallpaperControls.append(swatch.button);
+  }
+  const wallpaperCustom = make(
+    "input",
+    "settings-color settings-wallpaper-custom",
+  );
+  wallpaperCustom.type = "color";
+  wallpaperCustom.setAttribute(
+    "aria-label",
+    t("settings.customWallpaper.aria"),
+  );
+  wallpaperCustom.value =
+    settings.wallpaper === "auto"
+      ? THEMES[settings.theme].desktop
+      : settings.wallpaper;
+  wallpaperCustom.addEventListener("input", () => {
+    applyChange(
+      { wallpaper: wallpaperCustom.value },
+      t("settings.status.wallpaperSaved"),
+    );
+  });
+  const customWallpaperLabel = make("label", "settings-inline-label");
+  customWallpaperLabel.append(t("settings.custom"), wallpaperCustom);
+  wallpaperControls.append(customWallpaperLabel);
+  appearance.append(createRow(t("settings.wallpaper"), wallpaperControls));
+
+  const accentButtons: SwatchButton[] = [];
+  const accentControls = make("div", "settings-swatches");
+  for (const preset of ACCENT_PRESETS) {
+    const swatch = createSwatch(
+      "settings-accent",
+      "accent",
+      preset,
+      preset.color,
+      () => {
+        applyChange(
+          { accent: preset.color },
+          t("settings.status.accent", { label: accentLabel(preset) }),
+        );
+      },
+    );
+    accentButtons.push(swatch);
+    accentControls.append(swatch.button);
+  }
+  const accentCustom = make("input", "settings-color settings-accent-custom");
+  accentCustom.type = "color";
+  accentCustom.setAttribute("aria-label", t("settings.customAccent.aria"));
+  accentCustom.value = settings.accent;
+  accentCustom.addEventListener("input", () => {
+    applyChange(
+      { accent: accentCustom.value },
+      t("settings.status.accentSaved"),
+    );
+  });
+  const customAccentLabel = make("label", "settings-inline-label");
+  customAccentLabel.append(t("settings.custom"), accentCustom);
+  accentControls.append(customAccentLabel);
+  appearance.append(createRow(t("settings.accentColor"), accentControls));
+  appearance.append(createHelp(t("settings.accentHelp")));
+
+  // --- System -----------------------------------------------------------
+  const { body: system } = createSection(
+    "system",
+    t("settings.section.system"),
+  );
+
+  const startModeRadios: HTMLInputElement[] = [];
+  const startModeGroup = make("div", "settings-radio-group");
+  startModeGroup.setAttribute("role", "radiogroup");
+  startModeGroup.setAttribute("aria-label", t("settings.startMode.aria"));
+  const startModes: Array<{ value: StartMode; label: string }> = [
+    { value: "dos", label: t("settings.startMode.dos") },
+    { value: "gui", label: t("settings.startMode.gui") },
+  ];
+  for (const mode of startModes) {
+    const label = make("label", "settings-radio-label");
+    const input = make("input", "settings-start-mode");
+    input.type = "radio";
+    input.name = "settings-start-mode";
+    input.value = mode.value;
+    input.checked = settings.startMode === mode.value;
+    input.addEventListener("change", () => {
+      if (input.checked) {
+        applyChange(
+          { startMode: mode.value },
+          t("settings.status.startMode", { mode: mode.label }),
+        );
+      }
+    });
+    startModeRadios.push(input);
+    label.append(input, mode.label);
+    startModeGroup.append(label);
+  }
+  system.append(createRow(t("settings.startMode"), startModeGroup));
+
+  const clockDisplay = make("div", "settings-clock");
+  clockDisplay.setAttribute("aria-label", t("settings.currentDateTime.aria"));
+  system.append(createRow(t("settings.currentDateTime"), clockDisplay));
+
+  const clockToggle = make(
+    "input",
+    "settings-clock-toggle",
+  ) as HTMLInputElement;
+  clockToggle.type = "checkbox";
+  clockToggle.checked = settings.clock24;
+  clockToggle.addEventListener("change", () => {
+    applyChange(
+      { clock24: clockToggle.checked },
+      clockToggle.checked
+        ? t("settings.status.clock24")
+        : t("settings.status.clock12"),
+    );
+  });
+  const clockLabel = make("label", "settings-check-label");
+  clockLabel.append(clockToggle, t("settings.clock24"));
+  system.append(clockLabel);
+
+  // Installability is captured by the PWA controller in main.ts. Settings
+  // only reflects the current state and offers the browser prompt.
+  const installControl = make("div", "settings-install");
+  const installButton = createButton(
+    "app-button settings-install-button",
+    t("settings.install"),
+  );
+  const installStatus = make("p", "settings-help settings-install-status");
+  installStatus.setAttribute("role", "status");
+  installStatus.setAttribute("aria-live", "polite");
+  installControl.append(installButton, installStatus);
+  system.append(createRow(t("settings.installApp"), installControl));
+
+  const renderInstall = (snapshot: InstallSnapshot): void => {
+    if (snapshot.availability === "installable") {
+      installButton.disabled = false;
+      installButton.textContent = t("settings.install");
+      installStatus.textContent = t("settings.installHelp");
+    } else if (snapshot.availability === "installed") {
+      installButton.disabled = true;
+      installButton.textContent = t("settings.installed");
+      installStatus.textContent = t("settings.installHelpInstalled");
+    } else {
+      installButton.disabled = true;
+      installButton.textContent = t("settings.install");
+      installStatus.textContent = t("settings.installHelpUnavailable");
+    }
+  };
+  const unsubscribeInstall = installPrompt.subscribe(renderInstall);
+  installButton.addEventListener("click", () => {
+    installButton.disabled = true;
+    const pending = installPrompt.promptInstall();
+    setStatus(t("settings.installRequested"));
+    void pending.then((outcome) => {
+      renderInstall(installPrompt.snapshot());
+      if (outcome === "accepted") {
+        setStatus(t("settings.installAccepted"));
+        installStatus.textContent = t("settings.installAccepted");
+      } else if (outcome === "dismissed") {
+        setStatus(t("settings.installDismissed"));
+        installStatus.textContent = t("settings.installDismissedNext");
+      } else {
+        setStatus(t("settings.installUnavailable"));
+      }
+    });
+  });
+
+  const languageSelect = make(
+    "select",
+    "settings-select settings-language-select",
+  );
+  languageSelect.setAttribute("aria-label", t("settings.language.aria"));
+  for (const option of [
+    { value: "en" as Language, label: t("language.en") },
+    { value: "ru" as Language, label: t("language.ru") },
+  ]) {
+    const optionEl = doc.createElement("option");
+    optionEl.value = option.value;
+    optionEl.textContent = option.label;
+    languageSelect.append(optionEl);
+  }
+  languageSelect.value = settings.language;
+  languageSelect.addEventListener("change", () => {
+    const language: Language = languageSelect.value === "ru" ? "ru" : "en";
+    settings = changeSettings({ language }, doc);
+    setStatus(
+      t("settings.language.status", {
+        language: language === "ru" ? t("language.ru") : t("language.en"),
+      }),
+    );
+    refreshed();
+  });
+  system.append(
+    createRow(t("settings.language"), languageSelect),
+    createHelp(t("settings.language.help")),
+  );
+  system.append(createHelp(t("settings.systemHelp")));
+
+  // --- Data -------------------------------------------------------------
+  const { body: data } = createSection("data", t("settings.section.data"));
+
+  interface ConfirmPanel {
+    panel: HTMLDivElement;
+    text: HTMLParagraphElement;
+    yes: HTMLButtonElement;
+    no: HTMLButtonElement;
+  }
+  const createConfirm = (
+    action: string,
+    message: string,
+    confirmLabel: string,
+  ): ConfirmPanel => {
+    const panel = make("div", "settings-confirm");
+    panel.dataset["confirm"] = action;
+    panel.hidden = true;
+    const text = make("p", "settings-confirm-text");
+    text.textContent = message;
+    const buttons = make("div", "settings-confirm-buttons");
+    const no = createButton(
+      "app-button settings-confirm-no",
+      t("settings.confirm.cancel"),
+    );
+    const yes = createButton("app-button settings-confirm-yes", confirmLabel);
+    buttons.append(no, yes);
+    panel.append(text, buttons);
+    return { panel, text, yes, no };
+  };
+
+  let hideBackupPanel = (): void => undefined;
+
+  const vfsButton = createButton(
+    "app-button settings-reset-vfs",
+    t("settings.resetVfs"),
+  );
+  const vfsConfirm = createConfirm(
+    "vfs",
+    t("settings.resetVfs.confirm"),
+    t("settings.resetVfs.yes"),
+  );
+  vfsButton.addEventListener("click", () => {
+    hideBackupPanel();
+    layoutConfirm.panel.hidden = true;
+    layoutButton.disabled = false;
+    vfsConfirm.panel.hidden = false;
+    vfsButton.disabled = true;
+  });
+  vfsConfirm.no.addEventListener("click", () => {
+    vfsConfirm.panel.hidden = true;
+    vfsButton.disabled = false;
+  });
+  vfsConfirm.yes.addEventListener("click", () => {
+    vfsConfirm.yes.disabled = true;
+    setStatus(t("settings.resetVfs.restoring"));
+    void (async () => {
+      const result = await resetVfsToFactorySeed(ctx.vfs);
+      if (!result.ok) {
+        setStatus(
+          t("settings.resetVfs.failed", {
+            error: result.error.message,
+          }),
+        );
+        vfsConfirm.yes.disabled = false;
+        vfsButton.disabled = false;
+        return;
+      }
+      setStatus(t("settings.resetVfs.restored"));
+      win?.dispatchEvent(new Event(RELOAD_REQUEST_EVENT));
+    })();
+  });
+  data.append(
+    createRow(t("settings.filesystem"), vfsButton),
+    vfsConfirm.panel,
+    createHelp(t("settings.resetVfs.help")),
+  );
+
+  let pendingBackup: { name: string; text: string } | null = null;
+  const backupDownloadButton = createButton(
+    "app-button settings-backup-download",
+    t("settings.backup.download"),
+  );
+  const backupRestoreButton = createButton(
+    "app-button settings-backup-restore",
+    t("settings.backup.restore"),
+  );
+  const backupActions = make("div", "settings-backup-actions");
+  backupActions.append(backupDownloadButton, backupRestoreButton);
+  const backupFileInput = make("input", "settings-backup-file");
+  backupFileInput.type = "file";
+  backupFileInput.accept = ".json,application/json";
+  backupFileInput.hidden = true;
+  const backupConfirm = createConfirm(
+    "backup",
+    t("settings.backup.confirm"),
+    t("settings.backup.confirmYes"),
+  );
+  hideBackupPanel = () => {
+    backupConfirm.panel.hidden = true;
+    backupConfirm.yes.disabled = false;
+    backupRestoreButton.disabled = false;
+    pendingBackup = null;
+  };
+
+  backupDownloadButton.addEventListener("click", () => {
+    hideBackupPanel();
+    vfsConfirm.panel.hidden = true;
+    vfsButton.disabled = false;
+    layoutConfirm.panel.hidden = true;
+    layoutButton.disabled = false;
+    backupDownloadButton.disabled = true;
+    setStatus(t("settings.backup.preparing"));
+    void (async () => {
+      const result = await downloadVfsBackup(ctx.vfs);
+      backupDownloadButton.disabled = false;
+      setStatus(
+        result.ok
+          ? t("settings.backup.downloaded", {
+              filename: BACKUP_FILENAME,
+            })
+          : t("settings.backup.failed", {
+              error: result.error.message,
+            }),
+      );
+    })();
+  });
+  backupRestoreButton.addEventListener("click", () => {
+    hideBackupPanel();
+    vfsConfirm.panel.hidden = true;
+    vfsButton.disabled = false;
+    layoutConfirm.panel.hidden = true;
+    layoutButton.disabled = false;
+    backupFileInput.click();
+  });
+  backupFileInput.addEventListener("change", () => {
+    const file = backupFileInput.files?.[0];
+    backupFileInput.value = "";
+    if (!file) {
+      return;
+    }
+    void (async () => {
+      try {
+        const text = await readBackupFile(file);
+        pendingBackup = { name: file.name, text };
+        backupConfirm.text.textContent = t("settings.backup.choose", {
+          filename: file.name,
+        });
+        backupConfirm.panel.hidden = false;
+        backupRestoreButton.disabled = true;
+        setStatus(t("settings.backup.loaded", { filename: file.name }));
+      } catch (error) {
+        pendingBackup = null;
+        setStatus(
+          t("settings.backup.readFailed", {
+            error: error instanceof Error ? error.message : String(error),
+          }),
+        );
+      }
+    })();
+  });
+  backupConfirm.no.addEventListener("click", () => {
+    hideBackupPanel();
+    setStatus(t("settings.backup.cancelled"));
+  });
+  backupConfirm.yes.addEventListener("click", () => {
+    const pending = pendingBackup;
+    if (!pending) {
+      hideBackupPanel();
+      setStatus(t("settings.backup.none"));
+      return;
+    }
+    backupConfirm.yes.disabled = true;
+    setStatus(t("settings.backup.restoring"));
+    void (async () => {
+      const result = await restoreVfsFromBackup(ctx.vfs, pending.text);
+      if (!result.ok) {
+        setStatus(
+          t("settings.backup.restoreFailed", {
+            error: result.error.message,
+          }),
+        );
+        backupConfirm.yes.disabled = false;
+        backupRestoreButton.disabled = false;
+        return;
+      }
+      pendingBackup = null;
+      setStatus(t("settings.backup.restored"));
+      win?.dispatchEvent(new Event(RELOAD_REQUEST_EVENT));
+    })();
+  });
+  data.append(
+    createRow(t("settings.backup.label"), backupActions),
+    backupFileInput,
+    backupConfirm.panel,
+    createHelp(t("settings.backup.help", { filename: BACKUP_FILENAME })),
+  );
+
+  const layoutButton = createButton(
+    "app-button settings-reset-layout",
+    t("settings.layout.reset"),
+  );
+  const layoutConfirm = createConfirm(
+    "layout",
+    t("settings.layout.confirm"),
+    t("settings.layout.yes"),
+  );
+  layoutButton.addEventListener("click", () => {
+    hideBackupPanel();
+    vfsConfirm.panel.hidden = true;
+    vfsButton.disabled = false;
+    layoutConfirm.panel.hidden = false;
+    layoutButton.disabled = true;
+  });
+  layoutConfirm.no.addEventListener("click", () => {
+    layoutConfirm.panel.hidden = true;
+    layoutButton.disabled = false;
+  });
+  layoutConfirm.yes.addEventListener("click", () => {
+    setStatus(t("settings.layout.cleared"));
+    resetWindowLayout(win?.localStorage);
+    win?.dispatchEvent(new Event(WM_RESET_LAYOUT_EVENT));
+    layoutConfirm.panel.hidden = true;
+    layoutButton.disabled = false;
+  });
+  data.append(
+    createRow(t("settings.layout.label"), layoutButton),
+    layoutConfirm.panel,
+    createHelp(t("settings.layout.help")),
+  );
+
+  // --- Shortcuts --------------------------------------------------------
+  const { body: shortcuts } = createSection(
+    "shortcuts",
+    t("settings.section.shortcuts"),
+  );
+  const shortcutList = make("ul", "settings-shortcuts");
+  for (const shortcut of SHORTCUTS) {
+    const item = make("li", "settings-shortcut");
+    const keys = make("span", "settings-keys");
+    for (const key of shortcut.keys) {
+      const kbd = make("kbd", "settings-key");
+      kbd.textContent = key;
+      keys.append(kbd);
+    }
+    const label = make("span", "settings-shortcut-label");
+    label.textContent = shortcut.labelKey
+      ? t(shortcut.labelKey)
+      : shortcut.label;
+    if (shortcut.note) {
+      const note = make("span", "settings-shortcut-note");
+      note.textContent = ` ${
+        shortcut.noteKey ? t(shortcut.noteKey) : shortcut.note
+      }`;
+      label.append(note);
+    }
+    item.append(keys, label);
+    shortcutList.append(item);
+  }
+  shortcuts.append(shortcutList);
+  shortcuts.append(createHelp(t("settings.shortcutsHelp")));
+
+  // --- live clock + refresh --------------------------------------------
+  const updateClock = (): void => {
+    clockDisplay.textContent = formatSettingsDateTime(
+      new Date(),
+      settings.clock24,
+    );
+  };
+
+  refreshed = (): void => {
+    themeSelect.value = settings.theme;
+    for (const item of wallpaperButtons) {
+      const active = settings.wallpaper === item.preset.color;
+      item.button.classList.toggle("settings-swatch-active", active);
+      item.button.setAttribute("aria-pressed", String(active));
+      if (item.preset.color === "auto") {
+        item.chip.style.backgroundColor = THEMES[settings.theme].desktop;
+      }
+    }
+    wallpaperCustom.value =
+      settings.wallpaper === "auto"
+        ? THEMES[settings.theme].desktop
+        : settings.wallpaper;
+    for (const item of accentButtons) {
+      const active = settings.accent === item.preset.color;
+      item.button.classList.toggle("settings-swatch-active", active);
+      item.button.setAttribute("aria-pressed", String(active));
+    }
+    accentCustom.value = settings.accent;
+    for (const radio of startModeRadios) {
+      radio.checked = radio.value === settings.startMode;
+    }
+    clockToggle.checked = settings.clock24;
+    languageSelect.value = settings.language;
+    updateClock();
+  };
+
+  // Keep two Settings windows (or an external change) in sync.
+  const handleSettingsChanged = (): void => {
+    settings = loadSettings();
+    refreshed();
+  };
+  win?.addEventListener(SETTINGS_CHANGED_EVENT, handleSettingsChanged);
+
+  refreshed();
+  const clockTimer = setInterval(updateClock, 1000);
+
+  root.append(header, sectionsEl, statusEl);
+
+  return {
+    root,
+    dispose: () => {
+      clearInterval(clockTimer);
+      unsubscribeInstall();
+      win?.removeEventListener(SETTINGS_CHANGED_EVENT, handleSettingsChanged);
+    },
+  };
+}
+
 /** Settings / Control Panel: appearance, system, data and shortcuts. */
 export const settingsApp: AppDefinition = {
   id: "settings",
@@ -80,683 +753,62 @@ export const settingsApp: AppDefinition = {
   singleton: true,
   create(ctx) {
     const doc = document;
-    const root = doc.createElement("div");
-    root.className = "app-root app-settings";
-
-    const make = <K extends keyof HTMLElementTagNameMap>(
-      tag: K,
-      className?: string,
-    ): HTMLElementTagNameMap[K] => {
-      const node = doc.createElement(tag);
-      if (className !== undefined) {
-        node.className = className;
-      }
-      return node;
-    };
-
-    let settings: DeskwebSettings = loadSettings();
     const win = doc.defaultView;
+    const root = doc.createElement("div");
+    let view = createSettingsView(ctx);
+    let renderedLanguage = loadSettings().language;
 
-    // --- header -----------------------------------------------------------
-    const header = make("div", "settings-header");
-    const title = make("h1", "settings-title");
-    title.textContent = t("settings.title");
-    const subtitle = make("p", "settings-subtitle");
-    subtitle.textContent = t("settings.subtitle");
-    header.append(title, subtitle);
-
-    const sectionsEl = make("div", "settings-sections");
-    const statusEl = make("div", "settings-status");
-    statusEl.setAttribute("role", "status");
-    statusEl.setAttribute("aria-live", "polite");
-    statusEl.textContent = t("common.ready");
-
-    const setStatus = (message: string): void => {
-      statusEl.textContent = message;
+    const mount = (): void => {
+      root.className = view.root.className;
+      root.replaceChildren(...Array.from(view.root.childNodes));
     };
-
-    const createSection = (
-      id: string,
-      headingText: string,
-    ): { section: HTMLElement; body: HTMLDivElement } => {
-      const section = make("section", "settings-section");
-      section.dataset["settingsSection"] = id;
-      const heading = make("h2", "settings-heading");
-      heading.textContent = headingText;
-      const body = make("div", "settings-section-body");
-      section.append(heading, body);
-      sectionsEl.append(section);
-      return { section, body };
-    };
-
-    const createRow = (
-      labelText: string,
-      control: HTMLElement,
-      className = "",
-    ): HTMLDivElement => {
-      const row = make(
-        "div",
-        `settings-row${className ? ` ${className}` : ""}`,
-      );
-      const label = make("span", "settings-label");
-      label.textContent = labelText;
-      row.append(label, control);
-      return row;
-    };
-
-    const createHelp = (text: string): HTMLParagraphElement => {
-      const help = make("p", "settings-help");
-      help.textContent = text;
-      return help;
-    };
-
-    const createButton = (
-      className: string,
-      text: string,
-    ): HTMLButtonElement => {
-      const button = make("button", className);
-      button.type = "button";
-      button.textContent = text;
-      return button;
-    };
-
-    let refreshed = (): void => undefined;
-    const applyChange = (
-      patch: Partial<DeskwebSettings>,
-      message: string,
-    ): void => {
-      settings = changeSettings(patch, doc);
-      setStatus(message);
-      refreshed();
-    };
-
-    // --- Appearance -------------------------------------------------------
-    const { body: appearance } = createSection(
-      "appearance",
-      t("settings.section.appearance"),
-    );
-
-    const themeSelect = make("select", "settings-select settings-theme-select");
-    themeSelect.setAttribute("aria-label", t("settings.theme"));
-    for (const themeId of THEME_ORDER) {
-      const option = doc.createElement("option");
-      option.value = themeId;
-      option.textContent = themeLabel(themeId);
-      themeSelect.append(option);
-    }
-    themeSelect.value = settings.theme;
-    themeSelect.addEventListener("change", () => {
-      const theme: ThemeName =
-        themeSelect.value === "classic" ? "classic" : "beige";
-      applyChange(
-        { theme },
-        t("settings.status.theme", { theme: themeLabel(theme) }),
-      );
-    });
-    appearance.append(createRow(t("settings.theme"), themeSelect));
-
-    interface SwatchButton {
-      button: HTMLButtonElement;
-      preset: ColorPreset;
-      chip: HTMLSpanElement;
-    }
-
-    const createSwatch = (
-      className: string,
-      dataKey: "wallpaper" | "accent",
-      preset: ColorPreset,
-      chipColor: string,
-      onClick: () => void,
-    ): SwatchButton => {
-      const button = make("button", `settings-swatch ${className}`);
-      button.type = "button";
-      button.dataset[dataKey] = preset.color;
-      const labelText =
-        dataKey === "wallpaper" ? wallpaperLabel(preset) : accentLabel(preset);
-      button.title = labelText;
-      button.setAttribute("aria-label", labelText);
-      const chip = make("span", "settings-swatch-chip");
-      chip.style.backgroundColor = chipColor;
-      const label = make("span", "settings-swatch-label");
-      label.textContent = labelText;
-      button.append(chip, label);
-      button.addEventListener("click", onClick);
-      return { button, preset, chip };
-    };
-
-    const wallpaperButtons: SwatchButton[] = [];
-    const wallpaperControls = make("div", "settings-swatches");
-    for (const preset of WALLPAPER_PRESETS) {
-      const swatch = createSwatch(
-        "settings-wallpaper",
-        "wallpaper",
-        preset,
-        preset.color === "auto" ? THEMES[settings.theme].desktop : preset.color,
-        () => {
-          applyChange(
-            { wallpaper: preset.color },
-            t("settings.status.wallpaper", {
-              label: wallpaperLabel(preset),
-            }),
-          );
-        },
-      );
-      wallpaperButtons.push(swatch);
-      wallpaperControls.append(swatch.button);
-    }
-    const wallpaperCustom = make(
-      "input",
-      "settings-color settings-wallpaper-custom",
-    );
-    wallpaperCustom.type = "color";
-    wallpaperCustom.setAttribute(
-      "aria-label",
-      t("settings.customWallpaper.aria"),
-    );
-    wallpaperCustom.value =
-      settings.wallpaper === "auto"
-        ? THEMES[settings.theme].desktop
-        : settings.wallpaper;
-    wallpaperCustom.addEventListener("input", () => {
-      applyChange(
-        { wallpaper: wallpaperCustom.value },
-        t("settings.status.wallpaperSaved"),
-      );
-    });
-    const customWallpaperLabel = make("label", "settings-inline-label");
-    customWallpaperLabel.append(t("settings.custom"), wallpaperCustom);
-    wallpaperControls.append(customWallpaperLabel);
-    appearance.append(createRow(t("settings.wallpaper"), wallpaperControls));
-
-    const accentButtons: SwatchButton[] = [];
-    const accentControls = make("div", "settings-swatches");
-    for (const preset of ACCENT_PRESETS) {
-      const swatch = createSwatch(
-        "settings-accent",
-        "accent",
-        preset,
-        preset.color,
-        () => {
-          applyChange(
-            { accent: preset.color },
-            t("settings.status.accent", { label: accentLabel(preset) }),
-          );
-        },
-      );
-      accentButtons.push(swatch);
-      accentControls.append(swatch.button);
-    }
-    const accentCustom = make("input", "settings-color settings-accent-custom");
-    accentCustom.type = "color";
-    accentCustom.setAttribute("aria-label", t("settings.customAccent.aria"));
-    accentCustom.value = settings.accent;
-    accentCustom.addEventListener("input", () => {
-      applyChange(
-        { accent: accentCustom.value },
-        t("settings.status.accentSaved"),
-      );
-    });
-    const customAccentLabel = make("label", "settings-inline-label");
-    customAccentLabel.append(t("settings.custom"), accentCustom);
-    accentControls.append(customAccentLabel);
-    appearance.append(createRow(t("settings.accentColor"), accentControls));
-    appearance.append(createHelp(t("settings.accentHelp")));
-
-    // --- System -----------------------------------------------------------
-    const { body: system } = createSection(
-      "system",
-      t("settings.section.system"),
-    );
-
-    const startModeRadios: HTMLInputElement[] = [];
-    const startModeGroup = make("div", "settings-radio-group");
-    startModeGroup.setAttribute("role", "radiogroup");
-    startModeGroup.setAttribute("aria-label", t("settings.startMode.aria"));
-    const startModes: Array<{ value: StartMode; label: string }> = [
-      { value: "dos", label: t("settings.startMode.dos") },
-      { value: "gui", label: t("settings.startMode.gui") },
-    ];
-    for (const mode of startModes) {
-      const label = make("label", "settings-radio-label");
-      const input = make("input", "settings-start-mode");
-      input.type = "radio";
-      input.name = "settings-start-mode";
-      input.value = mode.value;
-      input.checked = settings.startMode === mode.value;
-      input.addEventListener("change", () => {
-        if (input.checked) {
-          applyChange(
-            { startMode: mode.value },
-            t("settings.status.startMode", { mode: mode.label }),
-          );
-        }
-      });
-      startModeRadios.push(input);
-      label.append(input, mode.label);
-      startModeGroup.append(label);
-    }
-    system.append(createRow(t("settings.startMode"), startModeGroup));
-
-    const clockDisplay = make("div", "settings-clock");
-    clockDisplay.setAttribute("aria-label", t("settings.currentDateTime.aria"));
-    system.append(createRow(t("settings.currentDateTime"), clockDisplay));
-
-    const clockToggle = make(
-      "input",
-      "settings-clock-toggle",
-    ) as HTMLInputElement;
-    clockToggle.type = "checkbox";
-    clockToggle.checked = settings.clock24;
-    clockToggle.addEventListener("change", () => {
-      applyChange(
-        { clock24: clockToggle.checked },
-        clockToggle.checked
-          ? t("settings.status.clock24")
-          : t("settings.status.clock12"),
-      );
-    });
-    const clockLabel = make("label", "settings-check-label");
-    clockLabel.append(clockToggle, t("settings.clock24"));
-    system.append(clockLabel);
-
-    // Installability is captured by the PWA controller in main.ts. Settings
-    // only reflects the current state and offers the browser prompt.
-    const installControl = make("div", "settings-install");
-    const installButton = createButton(
-      "app-button settings-install-button",
-      t("settings.install"),
-    );
-    const installStatus = make("p", "settings-help settings-install-status");
-    installStatus.setAttribute("role", "status");
-    installStatus.setAttribute("aria-live", "polite");
-    installControl.append(installButton, installStatus);
-    system.append(createRow(t("settings.installApp"), installControl));
-
-    const renderInstall = (snapshot: InstallSnapshot): void => {
-      if (snapshot.availability === "installable") {
-        installButton.disabled = false;
-        installButton.textContent = t("settings.install");
-        installStatus.textContent = t("settings.installHelp");
-      } else if (snapshot.availability === "installed") {
-        installButton.disabled = true;
-        installButton.textContent = t("settings.installed");
-        installStatus.textContent = t("settings.installHelpInstalled");
-      } else {
-        installButton.disabled = true;
-        installButton.textContent = t("settings.install");
-        installStatus.textContent = t("settings.installHelpUnavailable");
+    const rebuild = (showLanguageStatus: boolean): void => {
+      const previous = view;
+      const restoreLanguageFocus =
+        doc.activeElement instanceof HTMLElement &&
+        doc.activeElement.classList.contains("settings-language-select");
+      const scrollTop =
+        root.querySelector<HTMLElement>(".settings-sections")?.scrollTop ?? 0;
+      view = createSettingsView(ctx);
+      renderedLanguage = loadSettings().language;
+      mount();
+      previous.dispose?.();
+      const sections = root.querySelector<HTMLElement>(".settings-sections");
+      if (sections) {
+        sections.scrollTop = scrollTop;
       }
-    };
-    const unsubscribeInstall = installPrompt.subscribe(renderInstall);
-    installButton.addEventListener("click", () => {
-      installButton.disabled = true;
-      const pending = installPrompt.promptInstall();
-      setStatus(t("settings.installRequested"));
-      void pending.then((outcome) => {
-        renderInstall(installPrompt.snapshot());
-        if (outcome === "accepted") {
-          setStatus(t("settings.installAccepted"));
-          installStatus.textContent = t("settings.installAccepted");
-        } else if (outcome === "dismissed") {
-          setStatus(t("settings.installDismissed"));
-          installStatus.textContent = t("settings.installDismissedNext");
-        } else {
-          setStatus(t("settings.installUnavailable"));
-        }
-      });
-    });
-
-    const languageSelect = make(
-      "select",
-      "settings-select settings-language-select",
-    );
-    languageSelect.setAttribute("aria-label", t("settings.language.aria"));
-    for (const option of [
-      { value: "en" as Language, label: t("language.en") },
-      { value: "ru" as Language, label: t("language.ru") },
-    ]) {
-      const optionEl = doc.createElement("option");
-      optionEl.value = option.value;
-      optionEl.textContent = option.label;
-      languageSelect.append(optionEl);
-    }
-    languageSelect.value = settings.language;
-    languageSelect.addEventListener("change", () => {
-      const language: Language = languageSelect.value === "ru" ? "ru" : "en";
-      settings = changeSettings({ language }, doc);
-      setStatus(
-        t("settings.language.status", {
-          language: language === "ru" ? t("language.ru") : t("language.en"),
-        }),
-      );
-      refreshed();
-      // A language switch needs fresh app definitions and WM labels, so ask
-      // the host page to reload. The choice is already persisted above.
-      win?.setTimeout(() => {
-        win.dispatchEvent(new Event(RELOAD_REQUEST_EVENT));
-      }, 50);
-    });
-    system.append(
-      createRow(t("settings.language"), languageSelect),
-      createHelp(t("settings.language.help")),
-    );
-    system.append(createHelp(t("settings.systemHelp")));
-
-    // --- Data -------------------------------------------------------------
-    const { body: data } = createSection("data", t("settings.section.data"));
-
-    interface ConfirmPanel {
-      panel: HTMLDivElement;
-      text: HTMLParagraphElement;
-      yes: HTMLButtonElement;
-      no: HTMLButtonElement;
-    }
-    const createConfirm = (
-      action: string,
-      message: string,
-      confirmLabel: string,
-    ): ConfirmPanel => {
-      const panel = make("div", "settings-confirm");
-      panel.dataset["confirm"] = action;
-      panel.hidden = true;
-      const text = make("p", "settings-confirm-text");
-      text.textContent = message;
-      const buttons = make("div", "settings-confirm-buttons");
-      const no = createButton(
-        "app-button settings-confirm-no",
-        t("settings.confirm.cancel"),
-      );
-      const yes = createButton("app-button settings-confirm-yes", confirmLabel);
-      buttons.append(no, yes);
-      panel.append(text, buttons);
-      return { panel, text, yes, no };
-    };
-
-    let hideBackupPanel = (): void => undefined;
-
-    const vfsButton = createButton(
-      "app-button settings-reset-vfs",
-      t("settings.resetVfs"),
-    );
-    const vfsConfirm = createConfirm(
-      "vfs",
-      t("settings.resetVfs.confirm"),
-      t("settings.resetVfs.yes"),
-    );
-    vfsButton.addEventListener("click", () => {
-      hideBackupPanel();
-      layoutConfirm.panel.hidden = true;
-      layoutButton.disabled = false;
-      vfsConfirm.panel.hidden = false;
-      vfsButton.disabled = true;
-    });
-    vfsConfirm.no.addEventListener("click", () => {
-      vfsConfirm.panel.hidden = true;
-      vfsButton.disabled = false;
-    });
-    vfsConfirm.yes.addEventListener("click", () => {
-      vfsConfirm.yes.disabled = true;
-      setStatus(t("settings.resetVfs.restoring"));
-      void (async () => {
-        const result = await resetVfsToFactorySeed(ctx.vfs);
-        if (!result.ok) {
-          setStatus(
-            t("settings.resetVfs.failed", {
-              error: result.error.message,
-            }),
-          );
-          vfsConfirm.yes.disabled = false;
-          vfsButton.disabled = false;
-          return;
-        }
-        setStatus(t("settings.resetVfs.restored"));
-        win?.dispatchEvent(new Event(RELOAD_REQUEST_EVENT));
-      })();
-    });
-    data.append(
-      createRow(t("settings.filesystem"), vfsButton),
-      vfsConfirm.panel,
-      createHelp(t("settings.resetVfs.help")),
-    );
-
-    let pendingBackup: { name: string; text: string } | null = null;
-    const backupDownloadButton = createButton(
-      "app-button settings-backup-download",
-      t("settings.backup.download"),
-    );
-    const backupRestoreButton = createButton(
-      "app-button settings-backup-restore",
-      t("settings.backup.restore"),
-    );
-    const backupActions = make("div", "settings-backup-actions");
-    backupActions.append(backupDownloadButton, backupRestoreButton);
-    const backupFileInput = make("input", "settings-backup-file");
-    backupFileInput.type = "file";
-    backupFileInput.accept = ".json,application/json";
-    backupFileInput.hidden = true;
-    const backupConfirm = createConfirm(
-      "backup",
-      t("settings.backup.confirm"),
-      t("settings.backup.confirmYes"),
-    );
-    hideBackupPanel = () => {
-      backupConfirm.panel.hidden = true;
-      backupConfirm.yes.disabled = false;
-      backupRestoreButton.disabled = false;
-      pendingBackup = null;
-    };
-
-    backupDownloadButton.addEventListener("click", () => {
-      hideBackupPanel();
-      vfsConfirm.panel.hidden = true;
-      vfsButton.disabled = false;
-      layoutConfirm.panel.hidden = true;
-      layoutButton.disabled = false;
-      backupDownloadButton.disabled = true;
-      setStatus(t("settings.backup.preparing"));
-      void (async () => {
-        const result = await downloadVfsBackup(ctx.vfs);
-        backupDownloadButton.disabled = false;
-        setStatus(
-          result.ok
-            ? t("settings.backup.downloaded", {
-                filename: BACKUP_FILENAME,
-              })
-            : t("settings.backup.failed", {
-                error: result.error.message,
-              }),
-        );
-      })();
-    });
-    backupRestoreButton.addEventListener("click", () => {
-      hideBackupPanel();
-      vfsConfirm.panel.hidden = true;
-      vfsButton.disabled = false;
-      layoutConfirm.panel.hidden = true;
-      layoutButton.disabled = false;
-      backupFileInput.click();
-    });
-    backupFileInput.addEventListener("change", () => {
-      const file = backupFileInput.files?.[0];
-      backupFileInput.value = "";
-      if (!file) {
-        return;
+      if (restoreLanguageFocus) {
+        root
+          .querySelector<HTMLSelectElement>(".settings-language-select")
+          ?.focus();
       }
-      void (async () => {
-        try {
-          const text = await readBackupFile(file);
-          pendingBackup = { name: file.name, text };
-          backupConfirm.text.textContent = t("settings.backup.choose", {
-            filename: file.name,
+      if (showLanguageStatus) {
+        const status = root.querySelector<HTMLElement>(".settings-status");
+        if (status) {
+          status.textContent = t("settings.language.status", {
+            language: t(`language.${renderedLanguage}`),
           });
-          backupConfirm.panel.hidden = false;
-          backupRestoreButton.disabled = true;
-          setStatus(t("settings.backup.loaded", { filename: file.name }));
-        } catch (error) {
-          pendingBackup = null;
-          setStatus(
-            t("settings.backup.readFailed", {
-              error: error instanceof Error ? error.message : String(error),
-            }),
-          );
         }
-      })();
-    });
-    backupConfirm.no.addEventListener("click", () => {
-      hideBackupPanel();
-      setStatus(t("settings.backup.cancelled"));
-    });
-    backupConfirm.yes.addEventListener("click", () => {
-      const pending = pendingBackup;
-      if (!pending) {
-        hideBackupPanel();
-        setStatus(t("settings.backup.none"));
-        return;
       }
-      backupConfirm.yes.disabled = true;
-      setStatus(t("settings.backup.restoring"));
-      void (async () => {
-        const result = await restoreVfsFromBackup(ctx.vfs, pending.text);
-        if (!result.ok) {
-          setStatus(
-            t("settings.backup.restoreFailed", {
-              error: result.error.message,
-            }),
-          );
-          backupConfirm.yes.disabled = false;
-          backupRestoreButton.disabled = false;
-          return;
-        }
-        pendingBackup = null;
-        setStatus(t("settings.backup.restored"));
-        win?.dispatchEvent(new Event(RELOAD_REQUEST_EVENT));
-      })();
-    });
-    data.append(
-      createRow(t("settings.backup.label"), backupActions),
-      backupFileInput,
-      backupConfirm.panel,
-      createHelp(t("settings.backup.help", { filename: BACKUP_FILENAME })),
-    );
-
-    const layoutButton = createButton(
-      "app-button settings-reset-layout",
-      t("settings.layout.reset"),
-    );
-    const layoutConfirm = createConfirm(
-      "layout",
-      t("settings.layout.confirm"),
-      t("settings.layout.yes"),
-    );
-    layoutButton.addEventListener("click", () => {
-      hideBackupPanel();
-      vfsConfirm.panel.hidden = true;
-      vfsButton.disabled = false;
-      layoutConfirm.panel.hidden = false;
-      layoutButton.disabled = true;
-    });
-    layoutConfirm.no.addEventListener("click", () => {
-      layoutConfirm.panel.hidden = true;
-      layoutButton.disabled = false;
-    });
-    layoutConfirm.yes.addEventListener("click", () => {
-      setStatus(t("settings.layout.cleared"));
-      resetWindowLayout(win?.localStorage);
-      win?.dispatchEvent(new Event(WM_RESET_LAYOUT_EVENT));
-      layoutConfirm.panel.hidden = true;
-      layoutButton.disabled = false;
-    });
-    data.append(
-      createRow(t("settings.layout.label"), layoutButton),
-      layoutConfirm.panel,
-      createHelp(t("settings.layout.help")),
-    );
-
-    // --- Shortcuts --------------------------------------------------------
-    const { body: shortcuts } = createSection(
-      "shortcuts",
-      t("settings.section.shortcuts"),
-    );
-    const shortcutList = make("ul", "settings-shortcuts");
-    for (const shortcut of SHORTCUTS) {
-      const item = make("li", "settings-shortcut");
-      const keys = make("span", "settings-keys");
-      for (const key of shortcut.keys) {
-        const kbd = make("kbd", "settings-key");
-        kbd.textContent = key;
-        keys.append(kbd);
-      }
-      const label = make("span", "settings-shortcut-label");
-      label.textContent = shortcut.labelKey
-        ? t(shortcut.labelKey)
-        : shortcut.label;
-      if (shortcut.note) {
-        const note = make("span", "settings-shortcut-note");
-        note.textContent = ` ${
-          shortcut.noteKey ? t(shortcut.noteKey) : shortcut.note
-        }`;
-        label.append(note);
-      }
-      item.append(keys, label);
-      shortcutList.append(item);
-    }
-    shortcuts.append(shortcutList);
-    shortcuts.append(createHelp(t("settings.shortcutsHelp")));
-
-    // --- live clock + refresh --------------------------------------------
-    const updateClock = (): void => {
-      clockDisplay.textContent = formatSettingsDateTime(
-        new Date(),
-        settings.clock24,
-      );
     };
-
-    refreshed = (): void => {
-      themeSelect.value = settings.theme;
-      for (const item of wallpaperButtons) {
-        const active = settings.wallpaper === item.preset.color;
-        item.button.classList.toggle("settings-swatch-active", active);
-        item.button.setAttribute("aria-pressed", String(active));
-        if (item.preset.color === "auto") {
-          item.chip.style.backgroundColor = THEMES[settings.theme].desktop;
-        }
-      }
-      wallpaperCustom.value =
-        settings.wallpaper === "auto"
-          ? THEMES[settings.theme].desktop
-          : settings.wallpaper;
-      for (const item of accentButtons) {
-        const active = settings.accent === item.preset.color;
-        item.button.classList.toggle("settings-swatch-active", active);
-        item.button.setAttribute("aria-pressed", String(active));
-      }
-      accentCustom.value = settings.accent;
-      for (const radio of startModeRadios) {
-        radio.checked = radio.value === settings.startMode;
-      }
-      clockToggle.checked = settings.clock24;
-      languageSelect.value = settings.language;
-      updateClock();
-    };
-
-    // Keep two Settings windows (or an external change) in sync.
     const handleSettingsChanged = (): void => {
-      settings = loadSettings();
-      refreshed();
+      if (loadSettings().language !== renderedLanguage) {
+        rebuild(true);
+      }
     };
     win?.addEventListener(SETTINGS_CHANGED_EVENT, handleSettingsChanged);
-
-    refreshed();
-    const clockTimer = setInterval(updateClock, 1000);
-
-    root.append(header, sectionsEl, statusEl);
+    mount();
 
     return {
       root,
+      onLanguageChange: () => {
+        if (loadSettings().language !== renderedLanguage) {
+          rebuild(true);
+        }
+      },
       dispose: () => {
-        clearInterval(clockTimer);
-        unsubscribeInstall();
         win?.removeEventListener(SETTINGS_CHANGED_EVENT, handleSettingsChanged);
+        view.dispose?.();
       },
     };
   },

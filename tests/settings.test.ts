@@ -8,13 +8,18 @@ import {
 } from "../src/kernel/apps";
 import {
   DEFAULT_SETTINGS,
+  LEGACY_SETTINGS_STORAGE_KEY,
   RELOAD_REQUEST_EVENT,
+  SETTINGS_CHANGED_EVENT,
   SETTINGS_STORAGE_KEY,
   WM_RESET_LAYOUT_EVENT,
   applyStoredSettings,
   changeSettings,
   loadSettings,
+  normalizeSettings,
+  resolveFileApp,
   saveSettings,
+  setFileAssociation,
   shouldStartInGui,
 } from "../src/settings/store";
 import { resetVfsToFactorySeed } from "../src/settings/resets";
@@ -143,6 +148,82 @@ describe("settings store", () => {
       theme: "classic",
       wallpaper: "#008080",
       accent: "#ff0000",
+    });
+  });
+
+  it("migrates legacy v1 settings to the v2 record", () => {
+    localStorage.setItem(
+      LEGACY_SETTINGS_STORAGE_KEY,
+      JSON.stringify({
+        theme: "classic",
+        wallpaper: "#123456",
+        accent: "#abcdef",
+        startMode: "gui",
+        clock24: false,
+        language: "ru",
+      }),
+    );
+
+    const loaded = loadSettings();
+    expect(loaded).toMatchObject({
+      version: 2,
+      theme: "classic",
+      wallpaper: "#123456",
+      accent: "#abcdef",
+      startMode: "gui",
+      clock24: false,
+      language: "ru",
+      pinnedApps: [],
+      fileAssociations: { txt: "notepad", png: "paint" },
+    });
+    expect(
+      JSON.parse(localStorage.getItem(SETTINGS_STORAGE_KEY) ?? "{}"),
+    ).toMatchObject({
+      version: 2,
+      theme: "classic",
+    });
+  });
+
+  it("normalizes pinned apps and file associations", () => {
+    const normalized = normalizeSettings({
+      pinnedApps: ["notepad", "notepad", "bogus", "PAINT", 5],
+      fileAssociations: {
+        ".TXT": "paint",
+        JPG: "paint",
+        PNG: "bogus",
+        "": "notepad",
+        "a b": "notepad",
+        exe: "fm",
+      },
+    });
+
+    expect(normalized.pinnedApps).toEqual(["notepad", "paint"]);
+    expect(normalized.fileAssociations).toEqual({
+      txt: "paint",
+      png: "paint",
+      jpg: "paint",
+      exe: "fm",
+    });
+    expect(resolveFileApp("C:\\PIC.PNG", normalized)).toBe("paint");
+    expect(resolveFileApp("C:\\NOEXT", normalized)).toBe("notepad");
+  });
+
+  it("remembers a file association and still fires the changed event", () => {
+    const received: unknown[] = [];
+    const listener = (event: Event): void => {
+      received.push((event as CustomEvent).detail);
+    };
+    window.addEventListener(SETTINGS_CHANGED_EVENT, listener);
+    try {
+      setFileAssociation(".PNG", "notepad");
+      expect(loadSettings().fileAssociations["png"]).toBe("notepad");
+      expect(resolveFileApp("C:\\PIC.PNG")).toBe("notepad");
+    } finally {
+      window.removeEventListener(SETTINGS_CHANGED_EVENT, listener);
+    }
+    expect(received).toHaveLength(1);
+    expect(received[0]).toMatchObject({
+      fileAssociations: { png: "notepad" },
     });
   });
 

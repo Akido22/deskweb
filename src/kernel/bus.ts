@@ -17,6 +17,8 @@ export interface AppOpenEvent {
 
 export interface FileOpenEvent {
   path: string;
+  /** Explicit handler (e.g. "Open With"); omitted means use the association. */
+  appId?: string;
 }
 
 export class EventBus {

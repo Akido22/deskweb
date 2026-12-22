@@ -12,6 +12,7 @@ export {
   RECYCLE_DIR_NAME,
   RECYCLE_ROOT_PATH,
   ROOT_PATH,
+  VFS_SNAPSHOT_VERSION,
   VfsOperationError,
 } from "./types";
 export type {
@@ -29,6 +30,13 @@ export type {
   VfsFileNode,
   VfsNode,
 } from "./types";
-export { MemoryVfs } from "./memory";
+export {
+  MemoryVfs,
+  deserializeVfs,
+  migrateVfsSnapshot,
+  registerVfsMigration,
+  serializeVfs,
+} from "./memory";
+export type { VfsSnapshotMigration } from "./memory";
 export { IndexedDbVfs } from "./idb";
 export type { IndexedDbVfsOptions } from "./idb";

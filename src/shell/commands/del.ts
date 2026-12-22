@@ -1,5 +1,6 @@
 import type { CommandHandler } from "../shell";
 import { writeUsage, writeVfsError } from "../format";
+import { moveToRecycle } from "../../vfs/recycle";
 
 export const del: CommandHandler = async (ctx, args) => {
   const target = args[0];
@@ -24,9 +25,9 @@ export const del: CommandHandler = async (ctx, args) => {
     return 1;
   }
 
-  const removeResult = await ctx.vfs.rm(pathResult.value);
-  if (!removeResult.ok) {
-    writeVfsError(ctx, removeResult.error);
+  const recycleResult = await moveToRecycle(ctx.vfs, pathResult.value);
+  if (!recycleResult.ok) {
+    writeVfsError(ctx, recycleResult.error);
     return 1;
   }
   return 0;

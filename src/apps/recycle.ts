@@ -76,14 +76,15 @@ export const recycleApp: AppDefinition = {
     table.className = "recycle-table";
     const thead = doc.createElement("thead");
     const headerRow = doc.createElement("tr");
-    for (const label of [
-      t("recycle.column.name"),
-      t("recycle.column.original"),
-      t("recycle.column.deleted"),
-      t("recycle.column.type"),
-    ]) {
+    const columnKeys = [
+      "recycle.column.name",
+      "recycle.column.original",
+      "recycle.column.deleted",
+      "recycle.column.type",
+    ];
+    for (const key of columnKeys) {
       const cell = doc.createElement("th");
-      cell.textContent = label;
+      cell.textContent = t(key);
       headerRow.append(cell);
     }
     thead.append(headerRow);
@@ -182,6 +183,12 @@ export const recycleApp: AppDefinition = {
       if (items.length === 0) {
         hideConfirm();
       }
+      if (!confirmPanel.hidden) {
+        confirmText.textContent = t("recycle.confirmEmpty", {
+          count: items.length,
+          items: items.length === 1 ? t("recycle.item") : t("recycle.items"),
+        });
+      }
       updateSelection();
     };
 
@@ -277,6 +284,23 @@ export const recycleApp: AppDefinition = {
 
     return {
       root,
+      onLanguageChange: () => {
+        restoreButton.textContent = t("recycle.restore");
+        restoreAllButton.textContent = t("recycle.restoreAll");
+        emptyButton.textContent = t("recycle.empty");
+        refreshButton.textContent = t("common.refresh");
+        confirmNo.textContent = t("common.cancel");
+        confirmYes.textContent = t("recycle.emptyConfirm");
+        emptyMessage.textContent = t("recycle.emptyMessage");
+        Array.from(headerRow.querySelectorAll("th")).forEach((cell, index) => {
+          const key = columnKeys[index];
+          if (key) {
+            cell.textContent = t(key);
+          }
+        });
+        status.textContent = t("common.ready");
+        void refresh();
+      },
       onFocus: () => {
         void refresh();
       },

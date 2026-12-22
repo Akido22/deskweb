@@ -7,6 +7,11 @@ import type {
 } from "../kernel/apps";
 import { WINDOW_CHANGE_EVENT, kernelBus } from "../kernel/bus";
 import { t } from "../i18n";
+import {
+  SETTINGS_CHANGED_EVENT,
+  loadSettings,
+  type Language,
+} from "../settings/store";
 import type { Shell } from "../shell/shell";
 import type { Result, Vfs } from "../vfs";
 import { Desktop } from "./desktop";
@@ -172,6 +177,7 @@ export class WindowManagerImpl implements WindowManager {
   private mounted = false;
   private disposed = false;
   private restoring = false;
+  private language: Language = "en";
 
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
   private activePointerCleanup: (() => void) | null = null;
@@ -201,6 +207,8 @@ export class WindowManagerImpl implements WindowManager {
       },
     });
 
+    this.contextMenu = new ContextMenu(this.doc);
+
     this.startMenu = new StartMenu(this.doc, {
       onOpenApp: (appId) => {
         this.openFromUi(appId);
@@ -219,6 +227,7 @@ export class WindowManagerImpl implements WindowManager {
       onRequestStartFocus: () => {
         this.taskbar?.focusStart();
       },
+      contextMenu: this.contextMenu,
     });
 
     this.taskbar = new Taskbar(this.doc, {
@@ -237,9 +246,17 @@ export class WindowManagerImpl implements WindowManager {
       onMinimizeAll: () => {
         this.toggleMinimizeAll();
       },
+      onOpenApp: (appId) => {
+        this.openFromUi(appId);
+      },
+      getApp: (appId) => {
+        const definition = this.apps.get(appId);
+        return definition
+          ? { title: definition.title, icon: definition.icon }
+          : undefined;
+      },
     });
 
-    this.contextMenu = new ContextMenu(this.doc);
     this.toasts = new ToastStack(this.doc);
     this.snapPreview = this.doc.createElement("div");
     this.snapPreview.className = "wm-snap-preview";
@@ -265,6 +282,11 @@ export class WindowManagerImpl implements WindowManager {
     this.doc.addEventListener("keydown", this.handleKeyDown);
     this.doc.addEventListener("keyup", this.handleKeyUp);
     this.win.addEventListener("blur", this.handleWindowBlur);
+    this.language = loadSettings().language;
+    this.win.addEventListener(
+      SETTINGS_CHANGED_EVENT,
+      this.handleSettingsChanged,
+    );
 
     void this.restoreLayout();
   }
@@ -953,6 +975,10 @@ export class WindowManagerImpl implements WindowManager {
     this.doc?.removeEventListener("keydown", this.handleKeyDown);
     this.doc?.removeEventListener("keyup", this.handleKeyUp);
     this.win?.removeEventListener("blur", this.handleWindowBlur);
+    this.win?.removeEventListener(
+      SETTINGS_CHANGED_EVENT,
+      this.handleSettingsChanged,
+    );
     this.endSwitcher();
     this.cancelActivePointer();
     this.clearSaveTimer();
@@ -1123,6 +1149,44 @@ export class WindowManagerImpl implements WindowManager {
     win.state.title = title;
     win.view.setTitle(title);
     this.taskbar?.updateWindowTitle(windowId, title);
+    this.scheduleSave();
+  }
+
+  /** React to any settings change, but do real work only on a language switch. */
+  private readonly handleSettingsChanged = (): void => {
+    const language = loadSettings().language;
+    if (language === this.language) {
+      return;
+    }
+    this.language = language;
+    this.refreshLanguage();
+  };
+
+  /**
+   * Relabel the whole desktop in place after a live language switch: shell
+   * chrome, window titles and each app's own UI. No window is re-created.
+   */
+  private refreshLanguage(): void {
+    this.desktop?.refreshLabels();
+    this.startMenu?.refreshLabels();
+    this.taskbar?.refreshLabels();
+    // Update every title first so apps that read window titles (Task Manager)
+    // already see the new language when their own callback runs.
+    for (const win of this.windows.values()) {
+      const title = win.def.title;
+      if (title !== win.state.title) {
+        win.state.title = title;
+        win.view.setTitle(title);
+        this.taskbar?.updateWindowTitle(win.state.id, title);
+      }
+      win.view.refreshLabels();
+    }
+    for (const win of this.windows.values()) {
+      this.runCallback(
+        () => win.instance.onLanguageChange?.(),
+        "onLanguageChange",
+      );
+    }
     this.scheduleSave();
   }
 

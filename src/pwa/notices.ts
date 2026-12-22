@@ -32,6 +32,7 @@ function createAction(
 /** Prompts for a waiting service worker and offers Reload/Later. */
 export class PwaUpdateBanner {
   readonly element: HTMLDivElement;
+  private readonly text: HTMLSpanElement;
   private readonly reloadButton: HTMLButtonElement;
   private readonly laterButton: HTMLButtonElement;
 
@@ -43,6 +44,7 @@ export class PwaUpdateBanner {
     const text = doc.createElement("span");
     text.className = "pwa-banner-text";
     text.textContent = t("pwa.updateAvailable");
+    this.text = text;
 
     this.reloadButton = createAction(doc, "pwa-update-reload", t("pwa.reload"));
     this.reloadButton.addEventListener("click", () => {
@@ -64,6 +66,15 @@ export class PwaUpdateBanner {
     this.element.hidden = false;
   }
 
+  /** Re-label the banner after an interface language change. */
+  refreshLabels(): void {
+    this.text.textContent = t("pwa.updateAvailable");
+    this.reloadButton.textContent = this.reloadButton.disabled
+      ? t("pwa.reloading")
+      : t("pwa.reload");
+    this.laterButton.textContent = t("pwa.later");
+  }
+
   hide(): void {
     this.element.hidden = true;
   }
@@ -76,6 +87,8 @@ export class PwaUpdateBanner {
 /** First-run confirmation that the application now works offline. */
 export class PwaOfflineBanner {
   readonly element: HTMLDivElement;
+  private readonly text: HTMLSpanElement;
+  private readonly dismiss: HTMLButtonElement;
   private timer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(doc: Document) {
@@ -85,10 +98,19 @@ export class PwaOfflineBanner {
     text.textContent = t("pwa.offlineReady");
     const dismiss = createAction(doc, "pwa-offline-dismiss", t("pwa.dismiss"));
     dismiss.setAttribute("aria-label", t("pwa.dismissOffline"));
+    this.text = text;
+    this.dismiss = dismiss;
     dismiss.addEventListener("click", () => {
       this.hide();
     });
     this.element.append(text, dismiss);
+  }
+
+  /** Re-label the banner after an interface language change. */
+  refreshLabels(): void {
+    this.text.textContent = t("pwa.offlineReady");
+    this.dismiss.textContent = t("pwa.dismiss");
+    this.dismiss.setAttribute("aria-label", t("pwa.dismissOffline"));
   }
 
   show(): void {

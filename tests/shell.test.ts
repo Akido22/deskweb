@@ -9,6 +9,7 @@ import {
   type TerminalIO,
 } from "../src/shell/terminalio";
 import { MemoryVfs } from "../src/vfs";
+import { loadRecycleItems, restoreFromRecycle } from "../src/vfs/recycle";
 
 class TestIO implements TerminalIO {
   output = "";
@@ -140,7 +141,7 @@ describe("Shell commands", () => {
   it("ver prints the current version", async () => {
     const { shell, io } = makeHarness();
     await shell.executeLine("ver");
-    expect(io.output).toContain("DeskWeb 0.9.1 «Beige»");
+    expect(io.output).toContain("DeskWeb 0.10.0 «Beige»");
   });
 
   it("dir on an empty directory prints headers and . / ..", async () => {
@@ -201,6 +202,24 @@ describe("Shell commands", () => {
     await shell.executeLine("del DESKWEB");
     expect(io.output).toContain("Is a directory: c:\\deskweb");
     expect((await vfs.stat("C:\\DESKWEB")).ok).toBe(true);
+  });
+
+  it("del moves a file to the Recycle Bin where it can be restored", async () => {
+    const { shell, vfs } = makeHarness();
+    await shell.executeLine("echo hi > a.txt");
+    await shell.executeLine("del a.txt");
+    expect((await vfs.stat("C:\\a.txt")).ok).toBe(false);
+
+    const items = await loadRecycleItems(vfs);
+    expect(items).toHaveLength(1);
+    const item = items[0];
+    expect(item?.originalPath.toLowerCase()).toBe("c:\\a.txt");
+    if (item === undefined) {
+      return;
+    }
+    const restored = await restoreFromRecycle(vfs, item.id);
+    expect(restored.ok).toBe(true);
+    expect(await vfs.readFile("C:\\a.txt")).toEqual({ ok: true, value: "hi" });
   });
 
   it("copy and move operate on files", async () => {
@@ -269,7 +288,7 @@ describe("Shell commands", () => {
     const { shell, io } = makeHarness();
     await shell.executeLine("nope; ver");
     expect(io.output).toContain("Bad command or file name: nope");
-    expect(io.output).toContain("DeskWeb 0.9.1 «Beige»");
+    expect(io.output).toContain("DeskWeb 0.10.0 «Beige»");
   });
 
   it("win and windowed exit invoke their callbacks", async () => {
@@ -507,6 +526,66 @@ describe("Command aliases", () => {
     await shell.executeLine("alias missing");
     await shell.executeLine("unalias missing");
     expect(io.output).toContain("Alias not defined: missing");
+  });
+});
+
+describe("Persisted shell state", () => {
+  it("restores variables, a PATH override and aliases in a new Shell", async () => {
+    const first = makeHarness();
+    await first.shell.executeLine("set GREETING=hello world");
+    await first.shell.executeLine("set PATH=C:\\BIN");
+    await first.shell.executeLine("alias hi=echo hello");
+
+    const second = makeHarness();
+    await second.shell.executeLine("echo %GREETING%");
+    await second.shell.executeLine("echo %PATH%");
+    await second.shell.executeLine("hi");
+    expect(second.io.output).toContain("hello world");
+    expect(second.io.output).toContain("C:\\BIN");
+    expect(second.io.output).toContain("hello");
+  });
+
+  it("persists deleted variables and removed aliases", async () => {
+    const first = makeHarness();
+    await first.shell.executeLine("set NAME=world");
+    await first.shell.executeLine("alias hi=echo hello");
+    await first.shell.executeLine("set NAME=");
+    await first.shell.executeLine("unalias hi");
+
+    const second = makeHarness();
+    await second.shell.executeLine("echo [%NAME%]");
+    await second.shell.executeLine("hi");
+    expect(second.io.output).toContain("[%NAME%]");
+    expect(second.io.output).toContain("Bad command or file name: hi");
+  });
+
+  it("ignores invalid entries and keeps CD tied to the current directory", async () => {
+    localStorage.setItem(
+      "deskweb.shell.state",
+      JSON.stringify({
+        version: 1,
+        variables: {
+          CD: "C:\\WRONG",
+          "1BAD": "x",
+          OK: "fine",
+          BIG: "x".repeat(600),
+        },
+        aliases: {
+          alias: "echo nope",
+          bad: "echo hello && echo world",
+          good: "echo yes",
+        },
+      }),
+    );
+
+    const { shell, io } = makeHarness();
+    await shell.executeLine("echo %CD% [%OK%] [%1BAD%]");
+    expect(io.output).toContain("C:\\ [fine] [%1BAD%]");
+    io.clear();
+    await shell.executeLine("bad");
+    expect(io.output).toContain("Bad command or file name: bad");
+    await shell.executeLine("good");
+    expect(io.output).toContain("yes");
   });
 });
 

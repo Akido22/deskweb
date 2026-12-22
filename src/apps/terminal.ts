@@ -40,6 +40,11 @@ export const terminalApp: AppDefinition = {
 
     return {
       root,
+      onLanguageChange: () => {
+        root
+          .querySelector<HTMLInputElement>(".terminal-input")
+          ?.setAttribute("aria-label", t("shell.inputAria"));
+      },
       dispose: () => {
         createdShell.dispose();
         io.dispose();

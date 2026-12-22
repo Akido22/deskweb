@@ -170,6 +170,20 @@ export const clockApp: AppDefinition = {
 
     return {
       root,
+      onLanguageChange: () => {
+        const previous = t("clock.previousMonth");
+        prevButton.title = previous;
+        prevButton.setAttribute("aria-label", previous);
+        const next = t("clock.nextMonth");
+        nextButton.title = next;
+        nextButton.setAttribute("aria-label", next);
+        todayButton.textContent = t("clock.today");
+        Array.from(weekdays.children).forEach((cell, index) => {
+          cell.textContent = t(`calendar.weekday.${index}`);
+        });
+        updateClock();
+        renderCalendar();
+      },
       dispose: () => {
         clearInterval(timer);
         win?.removeEventListener(SETTINGS_CHANGED_EVENT, handleSettingsChanged);

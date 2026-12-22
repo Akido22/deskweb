@@ -100,6 +100,67 @@
   cursor: pointer;
 }
 
+.taskbar-pinned {
+  flex: 0 0 auto;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-left: 2px;
+  overflow: hidden;
+}
+
+.taskbar-pinned[hidden] {
+  display: none;
+}
+
+.taskbar-pinned-button {
+  max-width: 112px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 4px;
+  border: 1px solid #000000;
+  border-radius: 0;
+  background: var(--color-button-bg);
+  color: #000000;
+  font-family: "Courier New", monospace;
+  font-size: 12px;
+  line-height: 16px;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.taskbar-pinned-button:hover {
+  background: var(--color-button-hover);
+}
+
+.taskbar-pinned-icon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  overflow: hidden;
+  image-rendering: pixelated;
+}
+
+.taskbar-pinned-icon img {
+  width: 16px;
+  height: 16px;
+  image-rendering: pixelated;
+}
+
+.taskbar-pinned-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .taskbar-windows {
   flex: 1 1 auto;
   min-width: 0;
@@ -174,12 +235,39 @@
   left: 0;
   bottom: 32px;
   z-index: 30;
-  width: 200px;
+  width: 220px;
   padding: 2px 0;
   background: var(--color-taskbar-bg);
   border: 2px solid var(--color-taskbar-border);
   border-radius: 0;
   box-shadow: 2px 2px 0 #000000;
+}
+
+.start-menu-search {
+  display: block;
+  box-sizing: border-box;
+  width: calc(100% - 8px);
+  margin: 2px 4px 4px;
+  padding: 3px 6px;
+  border: 1px solid #000000;
+  border-radius: 0;
+  background: var(--ega-white);
+  color: #000000;
+  font-family: "Courier New", monospace;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.start-menu-item[hidden] {
+  display: none;
+}
+
+.start-menu-empty {
+  padding: 4px 8px;
+  color: #000000;
+  font-family: "Courier New", monospace;
+  font-size: 12px;
+  line-height: 16px;
 }
 
 .start-menu-item {

@@ -51,6 +51,7 @@ export class WindowView {
   private readonly titleElement: HTMLSpanElement;
   private readonly minButton: HTMLButtonElement;
   private readonly maxButton: HTMLButtonElement;
+  private readonly closeButton: HTMLButtonElement;
   private readonly resizeHandle: HTMLDivElement;
 
   constructor(
@@ -89,13 +90,8 @@ export class WindowView {
       "□",
       t("wm.menu.maximize"),
     );
-    const closeButton = this.createButton(
-      doc,
-      "close",
-      "X",
-      t("wm.menu.close"),
-    );
-    controls.append(this.minButton, this.maxButton, closeButton);
+    this.closeButton = this.createButton(doc, "close", "X", t("wm.menu.close"));
+    controls.append(this.minButton, this.maxButton, this.closeButton);
     titlebar.append(icon, this.titleElement, controls);
 
     this.contentEl = doc.createElement("div");
@@ -137,7 +133,7 @@ export class WindowView {
     this.maxButton.addEventListener("click", () => {
       callbacks.onMaximizeToggle();
     });
-    closeButton.addEventListener("click", () => {
+    this.closeButton.addEventListener("click", () => {
       callbacks.onClose();
     });
     this.resizeHandle.addEventListener("pointerdown", (event) => {
@@ -148,6 +144,22 @@ export class WindowView {
   setTitle(title: string): void {
     this.titleElement.textContent = title;
     this.element.setAttribute("aria-label", title);
+  }
+
+  /** Re-label window chrome after an interface language change. */
+  refreshLabels(): void {
+    const minimize = t("wm.menu.minimize");
+    this.minButton.title = minimize;
+    this.minButton.setAttribute("aria-label", minimize);
+    const maximize = this.element.classList.contains("wm-window-maximized")
+      ? t("wm.menu.restore")
+      : t("wm.menu.maximize");
+    this.maxButton.title = maximize;
+    this.maxButton.setAttribute("aria-label", maximize);
+    const close = t("wm.menu.close");
+    this.closeButton.title = close;
+    this.closeButton.setAttribute("aria-label", close);
+    this.resizeHandle.title = t("wm.resize");
   }
 
   applyState(state: WindowState, options: WindowViewStateOptions): void {

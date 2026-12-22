@@ -3,6 +3,7 @@ import { ROOT_PATH, type Vfs } from "../vfs";
 import { getCommand, getCommandNames } from "./commands";
 import { CommandHistory } from "./history";
 import { parseLine, type ParsedCommand, type ParseError } from "./parser";
+import { loadShellState, saveShellState } from "./state";
 import type { KeyEvent, TerminalIO } from "./terminalio";
 
 export type ShellMode = "fullscreen" | "windowed";
@@ -26,9 +27,9 @@ export interface ShellContext {
   requestExit(): void;
   /** Text supplied by the previous pipeline stage, when present. */
   stdin?: string;
-  /** Session-only environment variables; names are uppercase. */
+  /** Environment variables shared through persisted shell state; names are uppercase. */
   variables: Map<string, string>;
-  /** Session-only command aliases; names are lowercase. */
+  /** Command aliases shared through persisted shell state; names are lowercase. */
   aliases: Map<string, string>;
 }
 
@@ -109,7 +110,15 @@ export class Shell {
     const initialCwd = cwdResult.ok ? cwdResult.value : ROOT_PATH;
 
     const variables = new Map<string, string>();
+    const aliases = new Map<string, string>();
     variables.set("PATH", "C:\\DESKWEB");
+    const persisted = loadShellState();
+    for (const [name, value] of persisted.variables) {
+      variables.set(name, value);
+    }
+    for (const [name, value] of persisted.aliases) {
+      aliases.set(name, value);
+    }
     variables.set("CD", initialCwd.toUpperCase());
 
     this.context = {
@@ -126,7 +135,7 @@ export class Shell {
       requestWinMode: options.requestWinMode ?? (() => undefined),
       requestExit: options.requestExit ?? (() => undefined),
       variables,
-      aliases: new Map(),
+      aliases,
     };
   }
 
@@ -215,6 +224,11 @@ export class Shell {
         `Shell error: ${error instanceof Error ? error.message : String(error)}`,
       );
     } finally {
+      this.context.variables.set("CD", this.context.cwd.toUpperCase());
+      saveShellState({
+        variables: this.context.variables,
+        aliases: this.context.aliases,
+      });
       this.context.history.resetNavigation();
     }
   }

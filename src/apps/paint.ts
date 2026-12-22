@@ -364,9 +364,11 @@ export const paintApp: AppDefinition = {
     let pendingSavePath = "";
     let history: ImageData[] = [];
     let historyIndex = -1;
+    let renderStatus: () => string = () => t("paint.ready");
 
-    const setStatus = (message: string): void => {
-      status.textContent = message;
+    const setStatus = (render: () => string): void => {
+      renderStatus = render;
+      status.textContent = render();
     };
 
     const getContext = (): CanvasRenderingContext2D | null => {
@@ -653,7 +655,7 @@ export const paintApp: AppDefinition = {
         return;
       }
       restoreHistory(historyIndex - 1);
-      setStatus(t("paint.status.undo"));
+      setStatus(() => t("paint.status.undo"));
     };
 
     const redo = (): void => {
@@ -661,7 +663,7 @@ export const paintApp: AppDefinition = {
         return;
       }
       restoreHistory(historyIndex + 1);
-      setStatus(t("paint.status.redo"));
+      setStatus(() => t("paint.status.redo"));
     };
 
     const activeStrokeColor = (): string =>
@@ -701,7 +703,7 @@ export const paintApp: AppDefinition = {
         const filled = floodFill(context, pixelX, pixelY, currentColor);
         if (filled) {
           pushHistory();
-          setStatus(t("paint.status.filled"));
+          setStatus(() => t("paint.status.filled"));
         }
         return;
       }
@@ -823,7 +825,7 @@ export const paintApp: AppDefinition = {
       swatch.setAttribute("aria-label", t("paint.colorAria", { color }));
       swatch.addEventListener("click", () => {
         setCurrentColor(color);
-        setStatus(t("paint.status.color", { color }));
+        setStatus(() => t("paint.status.color", { color }));
       });
       palette.append(swatch);
     }
@@ -843,7 +845,9 @@ export const paintApp: AppDefinition = {
         button.classList.toggle("paint-tool-active", active);
         button.setAttribute("aria-pressed", active ? "true" : "false");
       }
-      setStatus(t("paint.status.tool", { tool: t(`paint.tool.${tool}`) }));
+      setStatus(() =>
+        t("paint.status.tool", { tool: t(`paint.tool.${currentTool}`) }),
+      );
     };
     for (const [id, button] of toolButtons) {
       button.addEventListener("click", () => {
@@ -851,7 +855,7 @@ export const paintApp: AppDefinition = {
       });
     }
     selectTool("pencil");
-    setStatus(t("paint.ready"));
+    setStatus(() => t("paint.ready"));
 
     const drawGrid = (): void => {
       const context = gridCanvas.getContext("2d");
@@ -892,7 +896,7 @@ export const paintApp: AppDefinition = {
         ? parsed
         : 100;
       applyZoom();
-      setStatus(t("paint.status.zoom", { percent: zoomPercent }));
+      setStatus(() => t("paint.status.zoom", { percent: zoomPercent }));
     });
 
     const setGridVisible = (visible: boolean): void => {
@@ -903,7 +907,7 @@ export const paintApp: AppDefinition = {
     };
     gridButton.addEventListener("click", () => {
       setGridVisible(!showGrid);
-      setStatus(showGrid ? t("paint.gridOn") : t("paint.gridOff"));
+      setStatus(() => (showGrid ? t("paint.gridOn") : t("paint.gridOff")));
     });
 
     applyZoom();
@@ -921,22 +925,22 @@ export const paintApp: AppDefinition = {
     const writePng = async (writePath: string): Promise<boolean> => {
       const dataUrl = encodePng();
       if (!dataUrl) {
-        setStatus(t("paint.encodeFailed"));
+        setStatus(() => t("paint.encodeFailed"));
         return false;
       }
       const writeResult = await ctx.vfs.writeFile(writePath, dataUrl);
       if (!writeResult.ok) {
-        setStatus(formatVfsError(writeResult.error));
+        setStatus(() => formatVfsError(writeResult.error));
         return false;
       }
-      setStatus(t("paint.saved", { path: writePath }));
+      setStatus(() => t("paint.saved", { path: writePath }));
       return true;
     };
 
     const saveFile = async (): Promise<void> => {
       const pathResult = ctx.vfs.normalize(pathInput.value, "c:\\");
       if (!pathResult.ok) {
-        setStatus(formatVfsError(pathResult.error));
+        setStatus(() => formatVfsError(pathResult.error));
         return;
       }
       const target = withPngExtension(pathResult.value);
@@ -980,16 +984,16 @@ export const paintApp: AppDefinition = {
       }
       const pathResult = ctx.vfs.normalize(pathInput.value, "c:\\");
       if (!pathResult.ok) {
-        setStatus(formatVfsError(pathResult.error));
+        setStatus(() => formatVfsError(pathResult.error));
         return;
       }
       const contentResult = await ctx.vfs.readFile(pathResult.value);
       if (!contentResult.ok) {
-        setStatus(formatVfsError(contentResult.error));
+        setStatus(() => formatVfsError(contentResult.error));
         return;
       }
       if (!isPngDataUrl(contentResult.value)) {
-        setStatus(
+        setStatus(() =>
           t("paint.invalidImage", {
             path: pathResult.value.toUpperCase(),
           }),
@@ -999,9 +1003,11 @@ export const paintApp: AppDefinition = {
       try {
         await loadPng(contentResult.value);
         pushHistory();
-        setStatus(t("paint.opened", { path: pathResult.value.toUpperCase() }));
+        setStatus(() =>
+          t("paint.opened", { path: pathResult.value.toUpperCase() }),
+        );
       } catch (error) {
-        setStatus(
+        setStatus(() =>
           error instanceof Error ? error.message : t("paint.couldNotOpen"),
         );
       }
@@ -1010,7 +1016,7 @@ export const paintApp: AppDefinition = {
     const downloadFile = (): void => {
       const dataUrl = encodePng();
       if (!dataUrl) {
-        setStatus(t("paint.encodeFailed"));
+        setStatus(() => t("paint.encodeFailed"));
         return;
       }
       const pathResult = ctx.vfs.normalize(pathInput.value, "c:\\");
@@ -1024,7 +1030,7 @@ export const paintApp: AppDefinition = {
       document.body.append(anchor);
       anchor.click();
       anchor.remove();
-      setStatus(t("paint.downloaded", { fileName }));
+      setStatus(() => t("paint.downloaded", { fileName }));
     };
 
     clearButton.addEventListener("click", () => {
@@ -1035,7 +1041,7 @@ export const paintApp: AppDefinition = {
       context.fillStyle = "#ffffff";
       context.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
       pushHistory();
-      setStatus(t("paint.cleared"));
+      setStatus(() => t("paint.cleared"));
     });
 
     const closeDialog = (): void => {
@@ -1185,6 +1191,61 @@ export const paintApp: AppDefinition = {
       root,
       onFocus: () => {
         canvas.focus();
+      },
+      onLanguageChange: () => {
+        pathLabel.textContent = t("paint.fileLabel");
+        pathInput.setAttribute("aria-label", t("paint.imagePathAria"));
+        saveButton.textContent = t("paint.save");
+        saveAsButton.textContent = t("paint.saveAs");
+        openButton.textContent = t("paint.open");
+        downloadButton.textContent = t("paint.download");
+        clearButton.textContent = t("paint.clear");
+        historyLabel.textContent = t("paint.history");
+        undoButton.textContent = t("paint.undo");
+        undoButton.title = t("paint.undoTitle");
+        redoButton.textContent = t("paint.redo");
+        redoButton.title = t("paint.redoTitle");
+        toolsLabel.textContent = t("paint.tools");
+        for (const tool of PAINT_TOOLS) {
+          const button = toolButtons.get(tool.id);
+          if (!button) {
+            continue;
+          }
+          const toolLabel = t(tool.labelKey);
+          button.textContent = toolLabel;
+          button.title = toolLabel;
+        }
+        label.textContent = t("paint.colors");
+        for (const swatch of palette.querySelectorAll<HTMLButtonElement>(
+          ".paint-swatch",
+        )) {
+          swatch.setAttribute(
+            "aria-label",
+            t("paint.colorAria", { color: swatch.dataset["color"] ?? "" }),
+          );
+        }
+        customLabel.textContent = t("paint.custom");
+        colorPicker.setAttribute("aria-label", t("paint.customColorAria"));
+        currentLabel.textContent = t("paint.current");
+        zoomLabel.textContent = t("paint.zoom");
+        zoomSelect.setAttribute("aria-label", t("paint.zoomAria"));
+        gridButton.textContent = t("paint.grid");
+        gridButton.title = t("paint.gridTitle");
+        canvas.setAttribute("aria-label", t("paint.canvasAria"));
+        dialogInput.setAttribute("aria-label", t("paint.saveAsPathAria"));
+        dialogCancel.textContent = t("common.cancel");
+        if (dialogMode === "save-as") {
+          dialogTitle.textContent = t("paint.saveAsTitle");
+          dialogMessage.textContent = t("paint.saveAsMessage");
+          dialogOk.textContent = t("paint.save");
+        } else if (dialogMode === "overwrite") {
+          dialogTitle.textContent = t("paint.overwriteTitle");
+          dialogMessage.textContent = t("paint.overwriteMessage", {
+            path: pendingSavePath,
+          });
+          dialogOk.textContent = t("paint.overwrite");
+        }
+        status.textContent = renderStatus();
       },
       onArgs: (args) => {
         const path = filePathFromArgs(args);

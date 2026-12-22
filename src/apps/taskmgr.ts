@@ -54,14 +54,15 @@ export const taskManagerApp: AppDefinition = {
     table.className = "taskmgr-table";
     const thead = doc.createElement("thead");
     const headerRow = doc.createElement("tr");
-    for (const label of [
-      t("taskmgr.column.window"),
-      t("taskmgr.column.task"),
-      t("taskmgr.column.appId"),
-      t("taskmgr.column.state"),
-    ]) {
+    const columnKeys = [
+      "taskmgr.column.window",
+      "taskmgr.column.task",
+      "taskmgr.column.appId",
+      "taskmgr.column.state",
+    ];
+    for (const key of columnKeys) {
       const cell = doc.createElement("th");
-      cell.textContent = label;
+      cell.textContent = t(key);
       headerRow.append(cell);
     }
     thead.append(headerRow);
@@ -78,12 +79,16 @@ export const taskManagerApp: AppDefinition = {
 
     const appsList = doc.createElement("ul");
     appsList.className = "taskmgr-apps";
-    for (const definition of ctx.apps.list()) {
-      const item = doc.createElement("li");
-      item.className = "taskmgr-app";
-      item.textContent = `${definition.title} (${definition.id})`;
-      appsList.append(item);
-    }
+    const renderAppsList = (): void => {
+      appsList.replaceChildren();
+      for (const definition of ctx.apps.list()) {
+        const item = doc.createElement("li");
+        item.className = "taskmgr-app";
+        item.textContent = `${definition.title} (${definition.id})`;
+        appsList.append(item);
+      }
+    };
+    renderAppsList();
 
     const status = doc.createElement("div");
     status.className = "taskmgr-status";
@@ -224,6 +229,20 @@ export const taskManagerApp: AppDefinition = {
 
     return {
       root,
+      onLanguageChange: () => {
+        refreshButton.textContent = t("taskmgr.refresh");
+        endTaskButton.textContent = t("taskmgr.endTask");
+        empty.textContent = t("taskmgr.empty");
+        appsHeading.textContent = t("taskmgr.registeredApps");
+        Array.from(headerRow.querySelectorAll("th")).forEach((cell, index) => {
+          const key = columnKeys[index];
+          if (key) {
+            cell.textContent = t(key);
+          }
+        });
+        renderAppsList();
+        refresh();
+      },
       dispose: () => {
         offWindowChange();
         clearInterval(timer);

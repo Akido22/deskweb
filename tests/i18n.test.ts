@@ -16,7 +16,6 @@ import {
   type WindowHandle,
 } from "../src/kernel/apps";
 import {
-  RELOAD_REQUEST_EVENT,
   SETTINGS_STORAGE_KEY,
   changeSettings,
   loadSettings,
@@ -171,13 +170,10 @@ describe("i18n", () => {
     }
   });
 
-  it("switching Settings language saves it and requests a reload", () => {
-    vi.useFakeTimers();
+  it("switching Settings language saves it and relabels the panel live", () => {
     const ctx = createContext();
     const instance = settingsApp.create(ctx);
     document.body.append(instance.root);
-    const reload = vi.fn();
-    window.addEventListener(RELOAD_REQUEST_EVENT, reload);
     try {
       const languageSelect = instance.root.querySelector<HTMLSelectElement>(
         ".settings-language-select",
@@ -191,10 +187,22 @@ describe("i18n", () => {
 
       expect(loadSettings(localStorage).language).toBe("ru");
       expect(t("settings.title")).toBe("Настройки");
-      vi.advanceTimersByTime(60);
-      expect(reload).toHaveBeenCalledTimes(1);
+      expect(instance.root.querySelector(".settings-title")?.textContent).toBe(
+        "Настройки",
+      );
+      expect(
+        Array.from(instance.root.querySelectorAll(".settings-heading")).map(
+          (heading) => heading.textContent,
+        ),
+      ).toEqual(["Оформление", "Система", "Данные", "Горячие клавиши"]);
+      const rebuiltSelect = instance.root.querySelector<HTMLSelectElement>(
+        ".settings-language-select",
+      );
+      expect(rebuiltSelect?.value).toBe("ru");
+      expect(instance.root.querySelector(".settings-status")?.textContent).toBe(
+        "Язык: Русский.",
+      );
     } finally {
-      window.removeEventListener(RELOAD_REQUEST_EVENT, reload);
       instance.dispose?.();
       instance.root.remove();
     }

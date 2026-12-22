@@ -18,7 +18,7 @@ export const aboutApp: AppDefinition = {
 
     const heading = document.createElement("h1");
     heading.className = "about-heading";
-    heading.textContent = "DeskWeb 0.9.1 «Beige»";
+    heading.textContent = "DeskWeb 0.10.0 «Beige»";
 
     const description = document.createElement("p");
     description.className = "about-text";
@@ -37,6 +37,12 @@ export const aboutApp: AppDefinition = {
     copyright.textContent = "(c) 2026 DeskWeb Project";
 
     root.append(heading, description, stack, readme, copyright);
-    return { root };
+    return {
+      root,
+      onLanguageChange: () => {
+        description.textContent = t("about.description");
+        stack.textContent = t("about.stack");
+      },
+    };
   },
 };

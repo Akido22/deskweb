@@ -7,6 +7,8 @@ import {
   type WindowHandle,
 } from "../src/kernel/apps";
 import { FILE_OPEN_EVENT, kernelBus } from "../src/kernel/bus";
+import { setLanguage, t } from "../src/i18n";
+import { loadSettings } from "../src/settings/store";
 import { Shell } from "../src/shell/shell";
 import type { TerminalIO } from "../src/shell/terminalio";
 import { MemoryVfs } from "../src/vfs";
@@ -155,7 +157,7 @@ describe("Notepad app", () => {
     pathInput.value = "C:\\DESKWEB\\DOCS\\README.TXT";
     openButton.click();
     await tick();
-    expect(editor.value).toBe("Welcome to DeskWeb 0.9.1 «Beige»");
+    expect(editor.value).toBe("Welcome to DeskWeb 0.10.0 «Beige»");
     expect(status?.textContent).toContain("Opened");
 
     editor.value = "Changed text";
@@ -630,6 +632,97 @@ describe("File Manager app", () => {
     } finally {
       off();
     }
+  });
+
+  it("opens a file with a chosen app and remembers the association", async () => {
+    const { ctx } = createContext();
+    await ctx.vfs.writeFile("C:\\PIC.PNG", "data:image/png;base64,AAAA");
+    const received: unknown[] = [];
+    const off = kernelBus.on(FILE_OPEN_EVENT, (payload) => {
+      received.push(payload);
+    });
+    try {
+      const instance = createInstance(ctx, "fm");
+      await tick();
+      const row = instance.root.querySelector<HTMLButtonElement>(
+        '.fm-entry[data-name="PIC.PNG"]',
+      );
+      row?.dispatchEvent(
+        new MouseEvent("contextmenu", {
+          bubbles: true,
+          cancelable: true,
+          clientX: 5,
+          clientY: 5,
+        }),
+      );
+      const menu = instance.root.querySelector<HTMLElement>(".fm-menu");
+      Array.from(
+        menu?.querySelectorAll<HTMLButtonElement>(".fm-menu-item") ?? [],
+      )
+        .find((item) => item.textContent === "Open With...")
+        ?.click();
+      await tick();
+      expect(
+        instance.root.querySelector<HTMLElement>(".fm-dialog-overlay")?.hidden,
+      ).toBe(false);
+      const select =
+        instance.root.querySelector<HTMLSelectElement>(".fm-dialog-app");
+      const remember = instance.root.querySelector<HTMLInputElement>(
+        ".fm-dialog-remember-check",
+      );
+      if (!select || !remember) {
+        throw new Error("Open With controls missing");
+      }
+      select.value = "notepad";
+      remember.checked = true;
+      instance.root.querySelector<HTMLButtonElement>(".fm-dialog-ok")?.click();
+      await tick();
+      expect(received).toEqual([{ path: "c:\\pic.png", appId: "notepad" }]);
+      expect(loadSettings().fileAssociations["png"]).toBe("notepad");
+    } finally {
+      off();
+    }
+  });
+
+  it("imports a host file into the current folder without overwriting", async () => {
+    const { ctx, vfs } = createContext();
+    await vfs.writeFile("C:\\notes.txt", "existing");
+    const instance = createInstance(ctx, "fm");
+    await tick();
+
+    const input =
+      instance.root.querySelector<HTMLInputElement>(".fm-import-input");
+    if (!input) {
+      throw new Error("File Manager import input missing");
+    }
+    const file = new File(["new content"], "notes.txt", {
+      type: "text/plain",
+    });
+    Object.defineProperty(file, "text", {
+      configurable: true,
+      value: () => Promise.resolve("new content"),
+    });
+    Object.defineProperty(input, "files", {
+      configurable: true,
+      value: [file],
+    });
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    await tick();
+
+    expect(await vfs.readFile("C:\\notes.txt")).toEqual({
+      ok: true,
+      value: "existing",
+    });
+    expect(await vfs.readFile("C:\\notes-1.txt")).toEqual({
+      ok: true,
+      value: "new content",
+    });
+    expect(
+      instance.root.querySelector<HTMLElement>(".fm-status")?.textContent,
+    ).toBe("Imported 1 file(s)");
+    expect(
+      instance.root.querySelector('.fm-entry[data-name="notes-1.txt"]'),
+    ).not.toBeNull();
   });
 
   it("navigates from the address bar and breadcrumbs", async () => {
@@ -1539,7 +1632,47 @@ describe("About app", () => {
   it("shows version, description and README reference", () => {
     const { ctx } = createContext();
     const instance = createInstance(ctx, "about");
-    expect(instance.root.textContent).toContain("DeskWeb 0.9.1 «Beige»");
+    expect(instance.root.textContent).toContain("DeskWeb 0.10.0 «Beige»");
     expect(instance.root.textContent).toContain("README.TXT");
+  });
+});
+
+describe("Live language refresh", () => {
+  it("re-labels Notepad without losing the unsaved document", () => {
+    const { ctx } = createContext();
+    const instance = createInstance(ctx, "notepad");
+    const editor =
+      instance.root.querySelector<HTMLTextAreaElement>(".notepad-editor");
+    const pathInput =
+      instance.root.querySelector<HTMLInputElement>(".notepad-path");
+    const newButton =
+      instance.root.querySelector<HTMLButtonElement>(".notepad-new");
+    const saveButton =
+      instance.root.querySelector<HTMLButtonElement>(".notepad-save");
+    if (!editor || !pathInput || !newButton || !saveButton) {
+      throw new Error("Notepad controls missing");
+    }
+
+    editor.value = "draft text";
+    editor.dispatchEvent(new Event("input", { bubbles: true }));
+    pathInput.value = "C:\\DRAFT.TXT";
+    const englishNew = newButton.textContent;
+    setLanguage("ru", localStorage);
+    instance.onLanguageChange?.();
+
+    expect(newButton.textContent).toBe(t("notepad.new"));
+    expect(saveButton.textContent).toBe(t("notepad.save"));
+    expect(newButton.textContent).not.toBe(englishNew);
+    expect(editor.value).toBe("draft text");
+    expect(pathInput.value).toBe("C:\\DRAFT.TXT");
+    expect(
+      instance.root.querySelector(".notepad-status-text")?.textContent,
+    ).toBe(t("notepad.modified"));
+    expect(
+      instance.root.querySelector(".notepad-dirty")?.hasAttribute("hidden"),
+    ).toBe(false);
+    expect(
+      instance.root.querySelector(".notepad-lines")?.textContent ?? "",
+    ).toContain("1");
   });
 });

@@ -1,7 +1,7 @@
 import type { CommandHandler } from "../shell";
 
 const HELP_LINES = [
-  "DeskWeb 0.9.1 «Beige» shell commands:",
+  "DeskWeb 0.10.0 «Beige» shell commands:",
   "  help                 Show this help",
   "  cls                  Clear the screen",
   "  ver                  Show the DeskWeb version",
@@ -12,7 +12,7 @@ const HELP_LINES = [
   "  mkdir <path>         Create a directory",
   "  type <file>          Print a file",
   "  echo <text...>       Print text (supports > redirect)",
-  "  del <file>           Delete a file",
+  "  del <file>           Move a file to the Recycle Bin",
   "  copy <src> <dst>     Copy a file",
   "  move <src> <dst>     Move a file",
   "  ren <src> <dst>      Rename or move a file/folder",
@@ -31,7 +31,7 @@ const HELP_LINES = [
   "  importfs <file>      Import a VFS JSON file",
   "",
   "Operators: ; (next), && (if previous succeeded), | (pipe), > (redirect)",
-  "Variables and aliases last for the current shell session only.",
+  "Variables and aliases are saved for future sessions; CD follows the current directory.",
 ];
 
 export const help: CommandHandler = async (ctx) => {

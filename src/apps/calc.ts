@@ -165,6 +165,14 @@ export const calcApp: AppDefinition = {
     }
 
     root.append(display, keypad);
-    return { root };
+    return {
+      root,
+      onLanguageChange: () => {
+        if (errored) {
+          current = t("calc.error");
+          render();
+        }
+      },
+    };
   },
 };

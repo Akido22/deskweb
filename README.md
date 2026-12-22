@@ -1,4 +1,4 @@
-# DeskWeb 0.9.1 «Beige»
+# DeskWeb 0.10.0 «Beige»
 
 DeskWeb is a local-first retro operating system that runs entirely in the
 browser: a BIOS-style boot screen, a DOS shell, a Windows-like window manager,
@@ -22,18 +22,24 @@ backend and no account; files and settings stay in the browser.
 - **DOS shell**: familiar commands (`dir`, `cd`, `copy`, `move`, `del`, `type`,
   `mkdir`, `ren`, `tree`, `more`, `find`, `date`, `time`, `set`, `alias`,
   `history`, `win`, `exit`), pipes, `&&`, variables and tab completion.
+  Environment variables and aliases are saved across sessions, and `del` moves
+  files to the Recycle Bin.
 - **Window manager**: overlapping windows, drag, resize, minimize, maximize,
-  snapping, Alt+Q/Alt+W window switching, taskbar menus and toasts.
+  snapping, Alt+Q/Alt+W window switching, taskbar menus and toasts. The Start
+  menu has live search and per-app taskbar pinning.
 - **Virtual file system**: IndexedDB persistence with an in-memory fallback,
-  Recycle Bin, file previews and VFS backup/restore.
+  versioned snapshots and migrations, Recycle Bin, file previews, VFS
+  backup/restore, and host file import from File Manager.
 - **Applications**: Notepad (find/replace, word wrap, line numbers, recent
   files), Paint (PNG save/open/download, drawing tools, undo/redo, zoom),
   File Manager, Calculator, Terminal, Settings, Task Manager, Clock/Calendar,
-  Recycle Bin and About.
+  Recycle Bin and About. File Manager supports Open With and persistent file
+  associations.
 - **Persistence and PWA**: window layout, shell history, settings and files
   survive reloads; the app can be installed and used offline.
-- **English and Russian UI**, beige/classic-gray themes, accent color, DOS/GUI
-  startup mode, keyboard shortcuts and accessibility fixes.
+- **English and Russian UI** with live language switching, beige/classic-gray
+  themes, accent color, DOS/GUI startup mode, keyboard shortcuts and
+  accessibility fixes.
 
 ## Quick start
 
@@ -102,4 +108,4 @@ Browser UI shortcuts are listed in Settings.
 
 ## Status
 
-Current version: **0.9.1 «Beige»** — stabilization release.
+Current version: **0.10.0 «Beige»** — working-environment release.

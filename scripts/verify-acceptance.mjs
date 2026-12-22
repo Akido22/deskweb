@@ -98,7 +98,7 @@ try {
       () =>
         document
           .querySelector("#boot-screen")
-          ?.textContent?.includes("DeskWeb BIOS v0.9.1 «Beige»") ?? false,
+          ?.textContent?.includes("DeskWeb BIOS v0.10.0 «Beige»") ?? false,
       undefined,
       { timeout: 10_000 },
     );
@@ -124,7 +124,7 @@ try {
       () =>
         document
           .querySelector("#boot-screen")
-          ?.textContent?.includes("DeskWeb BIOS v0.9.1 «Beige»") ?? false,
+          ?.textContent?.includes("DeskWeb BIOS v0.10.0 «Beige»") ?? false,
       undefined,
       { timeout: 10_000 },
     );
@@ -200,7 +200,7 @@ try {
   };
 
   await page.goto(BASE_URL, { waitUntil: "load" });
-  check((await page.title()) === "DeskWeb 0.9.1 «Beige»", "browser tab title");
+  check((await page.title()) === "DeskWeb 0.10.0 «Beige»", "browser tab title");
   await page.waitForSelector("#boot-screen");
   await page.waitForFunction(
     () =>
@@ -237,7 +237,7 @@ try {
   );
 
   await runShellCommand("help", "shell commands:");
-  await runShellCommand("ver", "DeskWeb 0.9.1 «Beige»");
+  await runShellCommand("ver", "DeskWeb 0.10.0 «Beige»");
   await runShellCommand("about", "README.TXT");
   await runShellCommand("dir", "Directory of C:\\");
 
@@ -1878,9 +1878,18 @@ try {
   if (!fmListBox) {
     throw new Error("File Manager list has no layout box");
   }
-  await fmOpsList.click({
-    button: "right",
-    position: { x: fmListBox.width - 8, y: fmListBox.height - 8 },
+  await fmOpsList.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    element.dispatchEvent(
+      new MouseEvent("contextmenu", {
+        bubbles: true,
+        cancelable: true,
+        button: 2,
+        buttons: 2,
+        clientX: rect.right - 8,
+        clientY: rect.bottom - 4,
+      }),
+    );
   });
   await contextMenu.waitFor({ state: "visible", timeout: 5_000 });
   const emptyMenuItems = await contextMenu
@@ -2261,7 +2270,7 @@ try {
     activeTitlebarBg,
   );
   const appearanceStored = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem("deskweb.settings.v1") ?? "{}"),
+    JSON.parse(localStorage.getItem("deskweb.settings.v2") ?? "{}"),
   );
   check(
     appearanceStored.theme === "classic" &&
@@ -2272,7 +2281,7 @@ try {
 
   await page.locator('.settings-start-mode[value="gui"]').check();
   const startModeStored = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem("deskweb.settings.v1") ?? "{}"),
+    JSON.parse(localStorage.getItem("deskweb.settings.v2") ?? "{}"),
   );
   check(
     startModeStored.startMode === "gui",
@@ -2339,7 +2348,7 @@ try {
   await page.locator('.settings-wallpaper[data-wallpaper="auto"]').click();
   await page.locator('.settings-accent[data-accent="#000080"]').click();
   const defaultsStored = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem("deskweb.settings.v1") ?? "{}"),
+    JSON.parse(localStorage.getItem("deskweb.settings.v2") ?? "{}"),
   );
   check(
     defaultsStored.theme === "beige" &&
@@ -2548,29 +2557,24 @@ try {
   });
   pass("shell command: win switches to GUI after the VFS reset");
 
-  // --- RU/EN localization ------------------------------------------------
+  // --- RU/EN localization (live switch, no reload) -----------------------
   await openViaStart("settings");
   await page.locator(".settings-language-select").selectOption("ru");
-  await page.waitForSelector("#boot-screen", { timeout: 10_000 });
-  await skipBootToShell();
-  await page.keyboard.type("win");
-  await page.keyboard.press("Enter");
-  await page.waitForFunction(() => {
-    const wm = document.querySelector("#wm");
-    const host = document.querySelector("#shell-host");
-    return (
-      wm instanceof HTMLElement &&
-      !wm.hidden &&
-      host instanceof HTMLElement &&
-      host.hidden
-    );
-  });
   const russianStored = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem("deskweb.settings.v1") ?? "{}"),
+    JSON.parse(localStorage.getItem("deskweb.settings.v2") ?? "{}"),
   );
   check(
     russianStored.language === "ru",
-    "Russian language choice is stored in localStorage and survives a reload",
+    "Russian language choice is stored in localStorage",
+  );
+  check(
+    (await page.locator(".settings-title").textContent()) === "Настройки",
+    "Settings title switches to Russian without a reload",
+  );
+  check(
+    (await page.locator(".settings-heading").first().textContent()) ===
+      "Оформление",
+    "Settings section headings switch to Russian without a reload",
   );
   await page.locator(".taskbar-start").click();
   check(
@@ -2585,45 +2589,25 @@ try {
       .textContent()) === "Завершение работы",
     "Start menu actions are translated into Russian",
   );
-  await page.locator('.start-menu-item[data-app-id="settings"]').click();
-  await page.locator(".app-settings").waitFor({ state: "visible" });
-  check(
-    (await page.locator(".settings-title").textContent()) === "Настройки",
-    "Settings title is translated into Russian",
-  );
-  check(
-    (await page.locator(".settings-heading").first().textContent()) ===
-      "Оформление",
-    "Settings section headings are translated into Russian",
-  );
-  await openViaStart("notepad");
+  await page.locator('.start-menu-item[data-app-id="notepad"]').click();
   check(
     (await windowByTitle("Блокнот").count()) === 1,
-    "Application window titles are translated into Russian",
+    "Application window titles switch to Russian without a reload",
   );
 
   // Return to English so the remaining scenarios run with the stock strings.
   await page.locator(".settings-language-select").selectOption("en");
-  await page.waitForSelector("#boot-screen", { timeout: 10_000 });
-  await skipBootToShell();
-  await page.keyboard.type("win");
-  await page.keyboard.press("Enter");
-  await page.waitForFunction(() => {
-    const wm = document.querySelector("#wm");
-    const host = document.querySelector("#shell-host");
-    return (
-      wm instanceof HTMLElement &&
-      !wm.hidden &&
-      host instanceof HTMLElement &&
-      host.hidden
-    );
-  });
   const englishStored = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem("deskweb.settings.v1") ?? "{}"),
+    JSON.parse(localStorage.getItem("deskweb.settings.v2") ?? "{}"),
+  );
+  check(englishStored.language === "en", "Switching back to English is stored");
+  check(
+    (await page.locator(".settings-title").textContent()) === "Settings",
+    "Settings title returns to English without a reload",
   );
   check(
-    englishStored.language === "en",
-    "Switching back to English is stored and survives a reload",
+    (await windowByTitle("Notepad").count()) === 1,
+    "Application window titles return to English without a reload",
   );
   await page.locator(".taskbar-start").click();
   check(
@@ -2668,7 +2652,9 @@ try {
   await page.keyboard.press("Enter");
   await waitForMarker("__AFTER_SHUTDOWN__", 2);
   check(
-    ((await shellOutput.textContent()) ?? "").includes("DeskWeb 0.9.1 «Beige»"),
+    ((await shellOutput.textContent()) ?? "").includes(
+      "DeskWeb 0.10.0 «Beige»",
+    ),
     "fullscreen shell works again after Shutdown",
   );
   await page.keyboard.type("exit");

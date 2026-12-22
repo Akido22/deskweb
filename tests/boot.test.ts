@@ -231,7 +231,7 @@ describe("runBoot", () => {
       ),
     );
     const screen = root.querySelector("#boot-screen");
-    expect(screen?.textContent ?? "").toContain("DeskWeb BIOS v0.9.1 «Beige»");
+    expect(screen?.textContent ?? "").toContain("DeskWeb BIOS v0.10.0 «Beige»");
     expect(screen?.textContent ?? "").toContain("BIOS Version : 0.5.3");
     expect(screen?.textContent ?? "").toContain("Press ENTER to continue...");
 
@@ -250,7 +250,7 @@ describe("runBoot", () => {
     const root = createRoot();
     const text = await screenAtReady(root);
 
-    expect(text).toContain("DeskWeb BIOS v0.9.1 «Beige»");
+    expect(text).toContain("DeskWeb BIOS v0.10.0 «Beige»");
     expect(text).toContain("BIOS Version : 0.5.3");
     expect(text).toContain(
       "Main Processor : Web CPU @ 60 Hz (logical cores: 8)",

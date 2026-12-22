@@ -76,9 +76,15 @@ export interface VfsDirNode {
 
 export type VfsNode = VfsFileNode | VfsDirNode;
 
+/**
+ * Current serialized snapshot version. Bump it together with a migration
+ * registered via `registerVfsMigration` so older snapshots keep loading.
+ */
+export const VFS_SNAPSHOT_VERSION = 1;
+
 /** Serialized representation used by exportJson/importJson and IndexedDB. */
 export interface SerializedVfs {
-  version: 1;
+  version: typeof VFS_SNAPSHOT_VERSION;
   root: SerializedDirNode;
 }
 

@@ -2,6 +2,47 @@
 
 All notable changes to DeskWeb are documented in this file.
 
+## 0.10.0 «Beige» — 2026-12-22
+
+### Added
+
+- Start menu live search with keyboard navigation and a no-results state.
+- Taskbar pinning: right-click a Start menu app to pin or unpin it; pinned
+  apps are persisted and shown as taskbar quick-launch buttons.
+- Live English/Russian switching in Settings: open windows and app UIs are
+  re-labeled in place without reloading the page.
+- Shell environment variables and aliases are persisted across sessions
+  (versioned `deskweb.shell.state` record); `CD` stays tied to the current
+  directory.
+- `del` now moves files to the Recycle Bin instead of deleting them
+  permanently; directories are still rejected.
+- File associations with an Open With dialog in File Manager; double-click
+  and Open use the saved extension association, and "Remember for .EXT"
+  persists a new choice.
+- Host file import in File Manager: select local files, read text or images
+  as data URLs, and save them into the current VFS directory with
+  collision-safe names.
+- Versioned settings (`deskweb.settings.v2`) with migration from the previous
+  v1 record, plus a VFS snapshot migration seam for future schemas.
+- Snapshot versioning tests, settings migration tests, live language-switch
+  tests, pinning/search tests and import association tests.
+
+### Changed
+
+- Bumped the version to 0.10.0 across the app, tests and verification scripts.
+- Settings now include `pinnedApps` and `fileAssociations`; the default
+  associations are `.txt` → Notepad and `.png` → Paint.
+- The browser acceptance script's empty-area File Manager check now dispatches
+  the context-menu event against the list container so the check is
+  independent of the current window height.
+
+### Notes
+
+- VFS snapshots remain schema version 1; the new migration registry is ready
+  for a future schema bump and preserves existing IndexedDB data.
+- An already-open File Manager context menu keeps its labels until reopened
+  after a language switch; app dialogs preserve their state.
+
 ## 0.9.1 «Beige» — 2026-12-22
 
 ### Added

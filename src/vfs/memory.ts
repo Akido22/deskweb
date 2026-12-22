@@ -9,6 +9,7 @@ import {
   RECYCLE_DIR_NAME,
   ROOT_PATH,
   validateName,
+  VFS_SNAPSHOT_VERSION,
   type DirEntry,
   type Result,
   type SerializedDirNode,
@@ -98,7 +99,7 @@ export function createSeedTree(now = Date.now()): VfsDirNode {
   const docs = createDirNode("DOCS", now);
   docs.children.set(
     "readme.txt",
-    createFileNode("README.TXT", "Welcome to DeskWeb 0.9.1 «Beige»", now),
+    createFileNode("README.TXT", "Welcome to DeskWeb 0.10.0 «Beige»", now),
   );
 
   deskweb.children.set("system", system);
@@ -133,7 +134,10 @@ function serializeNode(node: VfsNode): SerializedNode {
 
 /** Convert the live tree to the JSON-safe snapshot format. */
 export function serializeVfs(root: VfsDirNode): SerializedVfs {
-  return { version: 1, root: serializeNode(root) as SerializedDirNode };
+  return {
+    version: VFS_SNAPSHOT_VERSION,
+    root: serializeNode(root) as SerializedDirNode,
+  };
 }
 
 function parseSerializedNode(
@@ -217,12 +221,97 @@ function parseSerializedNode(
   return fail("E_IO", "Invalid VFS snapshot: unknown node type");
 }
 
-/** Validate and revive a serialized snapshot. */
-export function deserializeVfs(value: unknown): Result<VfsDirNode> {
-  if (!isRecord(value) || value["version"] !== 1) {
+/** Transform a snapshot from one schema version to the next. */
+export type VfsSnapshotMigration = (
+  snapshot: Record<string, unknown>,
+) => Record<string, unknown>;
+
+const snapshotMigrations = new Map<number, VfsSnapshotMigration>();
+
+/**
+ * Register the migration from `fromVersion` to a higher version. The returned
+ * function unregisters it. Migrations must bump `version` to a larger number
+ * (normally `fromVersion + 1`).
+ */
+export function registerVfsMigration(
+  fromVersion: number,
+  migrate: VfsSnapshotMigration,
+): () => void {
+  snapshotMigrations.set(fromVersion, migrate);
+  return () => {
+    if (snapshotMigrations.get(fromVersion) === migrate) {
+      snapshotMigrations.delete(fromVersion);
+    }
+  };
+}
+
+/**
+ * Bring a serialized snapshot up to `targetVersion` (the current version by
+ * default). Unknown, future or unmigratable versions are rejected instead of
+ * being guessed at, so callers never silently lose data.
+ */
+export function migrateVfsSnapshot(
+  value: unknown,
+  targetVersion: number = VFS_SNAPSHOT_VERSION,
+): Result<Record<string, unknown>> {
+  if (!isRecord(value)) {
+    return fail("E_IO", "Invalid VFS snapshot: not an object");
+  }
+  const rawVersion = value["version"];
+  if (
+    typeof rawVersion !== "number" ||
+    !Number.isInteger(rawVersion) ||
+    rawVersion < 1
+  ) {
     return fail("E_IO", "Invalid VFS snapshot: unsupported version");
   }
-  const root = parseSerializedNode(value["root"], 0, true, { value: 0 });
+  if (rawVersion > targetVersion) {
+    return fail("E_IO", "Invalid VFS snapshot: unsupported version");
+  }
+
+  let snapshot = value;
+  let version = rawVersion;
+  while (version < targetVersion) {
+    const migrate = snapshotMigrations.get(version);
+    if (!migrate) {
+      return fail(
+        "E_IO",
+        `Invalid VFS snapshot: no migration from version ${version}`,
+      );
+    }
+    let next: unknown;
+    try {
+      next = migrate(snapshot);
+    } catch {
+      return fail("E_IO", "Invalid VFS snapshot: migration failed");
+    }
+    if (!isRecord(next)) {
+      return fail("E_IO", "Invalid VFS snapshot: migration failed");
+    }
+    const nextVersion = next["version"];
+    if (
+      typeof nextVersion !== "number" ||
+      !Number.isInteger(nextVersion) ||
+      nextVersion <= version ||
+      nextVersion > targetVersion
+    ) {
+      return fail("E_IO", "Invalid VFS snapshot: migration failed");
+    }
+    snapshot = next;
+    version = nextVersion;
+  }
+  return ok(snapshot);
+}
+
+/** Validate and revive a serialized snapshot, migrating older schemas. */
+export function deserializeVfs(value: unknown): Result<VfsDirNode> {
+  const migrated = migrateVfsSnapshot(value, VFS_SNAPSHOT_VERSION);
+  if (!migrated.ok) {
+    return migrated;
+  }
+  const root = parseSerializedNode(migrated.value["root"], 0, true, {
+    value: 0,
+  });
   if (!root.ok) {
     return root;
   }

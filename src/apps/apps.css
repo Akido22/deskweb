@@ -634,6 +634,31 @@
   font-size: 12px;
 }
 
+.fm-dialog-app {
+  width: 100%;
+  height: 22px;
+  padding: 1px 4px;
+  border: 2px solid #808080;
+  border-radius: 0;
+  background: #ffffff;
+  color: #000000;
+  font-family: "Courier New", monospace;
+  font-size: 12px;
+}
+
+.fm-dialog-remember {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.fm-dialog-remember-check {
+  margin: 0;
+}
+
 .fm-dialog-error {
   min-height: 16px;
   margin-top: 4px;

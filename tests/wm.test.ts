@@ -7,6 +7,7 @@ import {
 import { Shell } from "../src/shell/shell";
 import type { TerminalIO } from "../src/shell/terminalio";
 import { MemoryVfs } from "../src/vfs";
+import { changeSettings, loadSettings } from "../src/settings/store";
 import {
   createWindowManager,
   type WindowManagerImpl,
@@ -20,6 +21,7 @@ interface AppCounters {
   focused: number;
   blurred: number;
   args: unknown[];
+  languageChanges: number;
 }
 
 interface Environment {
@@ -53,7 +55,9 @@ function registerTestApps(
   }> = [
     {
       id: "notepad",
-      title: "Notepad",
+      get title() {
+        return loadSettings().language === "ru" ? "Блокнот" : "Notepad";
+      },
       icon: "📝",
       defaultSize: { w: 400, h: 300 },
       minSize: { w: 300, h: 200 },
@@ -97,11 +101,14 @@ function registerTestApps(
       focused: 0,
       blurred: 0,
       args: [],
+      languageChanges: 0,
     };
     counters.set(item.id, counter);
     const definition: AppDefinition = {
       id: item.id,
-      title: item.title,
+      get title() {
+        return item.title;
+      },
       icon: item.icon,
       defaultSize: item.defaultSize,
       minSize: item.minSize,
@@ -124,6 +131,9 @@ function registerTestApps(
           },
           onArgs: (args) => {
             counter.args.push(args);
+          },
+          onLanguageChange: () => {
+            counter.languageChanges += 1;
           },
         };
       },
@@ -681,6 +691,94 @@ describe("WindowManager chrome", () => {
     expect(reopenedModeButton?.textContent).toBe("Window mode: Tiled");
   });
 
+  it("filters Start menu items by label and keeps navigation on visible items", () => {
+    const env = setupEnvironment();
+    env.root.querySelector<HTMLButtonElement>(".taskbar-start")?.click();
+    const search =
+      env.root.querySelector<HTMLInputElement>(".start-menu-search");
+    const notepad = env.root.querySelector<HTMLButtonElement>(
+      '.start-menu-item[data-app-id="notepad"]',
+    );
+    const calc = env.root.querySelector<HTMLButtonElement>(
+      '.start-menu-item[data-app-id="calc"]',
+    );
+    if (!search || !notepad || !calc) {
+      throw new Error("Start menu search or items are missing");
+    }
+    expect(search.getAttribute("aria-label")).toBe("Search apps and actions");
+    expect(search.placeholder).toBe("Search apps and actions");
+
+    notepad.focus();
+    pressKey("c", {}, notepad);
+    expect(document.activeElement).toBe(search);
+    expect(search.value).toBe("c");
+    expect(notepad.hidden).toBe(true);
+    expect(calc.hidden).toBe(false);
+
+    search.value = "calc";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+    search.focus();
+    pressKey("ArrowDown", {}, search);
+    expect(document.activeElement).toBe(calc);
+    pressKey("ArrowDown", {}, calc);
+    expect(document.activeElement).toBe(calc);
+
+    search.value = "no-such-app";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(
+      env.root.querySelector<HTMLElement>(".start-menu-empty")?.hidden,
+    ).toBe(false);
+    search.value = "";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(
+      env.root.querySelector<HTMLElement>(".start-menu-empty")?.hidden,
+    ).toBe(true);
+  });
+
+  it("pins and unpins apps from the Start menu and renders them on the taskbar", () => {
+    const env = setupEnvironment();
+    const pinnedEl = env.root.querySelector<HTMLElement>(".taskbar-pinned");
+    expect(pinnedEl?.hidden).toBe(true);
+    env.root.querySelector<HTMLButtonElement>(".taskbar-start")?.click();
+    const notepadItem = env.root.querySelector<HTMLButtonElement>(
+      '.start-menu-item[data-app-id="notepad"]',
+    );
+    if (!notepadItem) {
+      throw new Error("Notepad Start menu item is missing");
+    }
+    contextClick(notepadItem, 20, 20);
+    const pin = env.root.querySelector<HTMLButtonElement>(
+      '.context-menu-item[data-action="toggle-pin"]',
+    );
+    expect(pin?.textContent).toBe("Pin to taskbar");
+    pin?.click();
+    expect(loadSettings().pinnedApps).toEqual(["notepad"]);
+    const pinned = env.root.querySelector<HTMLButtonElement>(
+      '.taskbar-pinned-button[data-app-id="notepad"]',
+    );
+    expect(pinned?.title).toBe("Notepad");
+    expect(pinned?.getAttribute("aria-label")).toBe("Open Notepad");
+    expect(pinnedEl?.hidden).toBe(false);
+    pinned?.click();
+    expect(env.wm.list().map((info) => info.appId)).toEqual(["notepad"]);
+
+    env.root.querySelector<HTMLButtonElement>(".taskbar-start")?.click();
+    contextClick(notepadItem, 20, 20);
+    const unpin = env.root.querySelector<HTMLButtonElement>(
+      '.context-menu-item[data-action="toggle-pin"]',
+    );
+    expect(unpin?.textContent).toBe("Unpin from taskbar");
+    unpin?.click();
+    expect(loadSettings().pinnedApps).toEqual([]);
+    expect(env.root.querySelector(".taskbar-pinned-button")).toBeNull();
+    expect(pinnedEl?.hidden).toBe(true);
+
+    changeSettings({ pinnedApps: ["calc"] });
+    expect(
+      env.root.querySelector('.taskbar-pinned-button[data-app-id="calc"]'),
+    ).not.toBeNull();
+  });
+
   it("desktop icons select, clear selection, and open on double click", () => {
     const env = setupEnvironment();
     const icon = env.root.querySelector<HTMLElement>(
@@ -705,6 +803,42 @@ describe("WindowManager chrome", () => {
     vi.setSystemTime(new Date(2026, 0, 1, 9, 6, 0));
     vi.advanceTimersByTime(30_000);
     expect(clock?.textContent).toBe("09:06");
+  });
+
+  it("relabels chrome and open apps live after a language switch", () => {
+    const env = setupEnvironment();
+    const handle = env.wm.open("notepad");
+    const counter = env.counters.get("notepad");
+    env.root.querySelector<HTMLButtonElement>(".taskbar-start")?.click();
+    const startMenu = env.root.querySelector<HTMLElement>(".start-menu");
+    expect(startMenu?.hidden).toBe(false);
+
+    changeSettings({ language: "ru" });
+
+    expect(startMenu?.hidden).toBe(false);
+    expect(startMenu?.getAttribute("aria-label")).toBe("Меню «Пуск»");
+    expect(env.wm.list()[0]?.title).toBe("Блокнот");
+    expect(
+      windowElement(env.root, handle.id).querySelector(".wm-title")
+        ?.textContent,
+    ).toBe("Блокнот");
+    expect(
+      env.root.querySelector(".taskbar-window-button .taskbar-window-title")
+        ?.textContent,
+    ).toBe("Блокнот");
+    expect(
+      env.root.querySelector('.start-menu-item[data-app-id="notepad"]')
+        ?.textContent,
+    ).toBe("Блокнот");
+    expect(
+      env.root.querySelector(
+        '.desktop-icon[data-app-id="notepad"] .desktop-icon-label',
+      )?.textContent,
+    ).toBe("Блокнот");
+    expect(counter?.languageChanges).toBe(1);
+    expect(counter?.created).toBe(1);
+    expect(counter?.disposed).toBe(0);
+    expect(env.wm.list()).toHaveLength(1);
   });
 });
 
