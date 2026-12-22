@@ -23,8 +23,7 @@ export const BIOS_TITLE = "DeskWeb BIOS v0.8.0 «Beige»";
 export const BIOS_COPYRIGHT = "Copyright (c) 2026 DeskWeb Project";
 export const BIOS_VERSION = "0.5.3";
 export const BIOS_VERSION_LINE = `BIOS Version : ${BIOS_VERSION}`;
-export const VERSION_LINE =
-  "DeskWeb 0.8.0 «Beige» — (c) 2026 DeskWeb Project";
+export const VERSION_LINE = "DeskWeb 0.8.0 «Beige» — (c) 2026 DeskWeb Project";
 export const READY_PROMPT = "Press ENTER to continue...";
 
 /** Value printed when a browser hardware hint is missing or invalid. */

@@ -34,7 +34,8 @@ export async function resetVfsToFactorySeed(vfs: Vfs): Promise<Result<void>> {
 
 /** Forget the persisted window layout; the caller reloads afterwards. */
 export function resetWindowLayout(storage?: Storage): void {
-  const store = storage ?? (typeof window === "undefined" ? null : window.localStorage);
+  const store =
+    storage ?? (typeof window === "undefined" ? null : window.localStorage);
   if (!store) {
     return;
   }

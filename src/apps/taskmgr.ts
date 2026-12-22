@@ -99,10 +99,7 @@ export const taskManagerApp: AppDefinition = {
 
     const updateSelection = (): void => {
       for (const [id, entry] of rowsById) {
-        entry.row.classList.toggle(
-          "taskmgr-row-selected",
-          id === selectedId,
-        );
+        entry.row.classList.toggle("taskmgr-row-selected", id === selectedId);
       }
       const selected = lastWindows.find(
         (windowInfo) => windowInfo.id === selectedId,
@@ -122,7 +119,9 @@ export const taskManagerApp: AppDefinition = {
       ) {
         selectedId = null;
       }
-      const currentIds = new Set(lastWindows.map((windowInfo) => windowInfo.id));
+      const currentIds = new Set(
+        lastWindows.map((windowInfo) => windowInfo.id),
+      );
       for (const [id, entry] of rowsById) {
         if (!currentIds.has(id)) {
           entry.row.remove();

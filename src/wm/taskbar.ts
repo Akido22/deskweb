@@ -1,7 +1,4 @@
-import {
-  SETTINGS_CHANGED_EVENT,
-  loadSettings,
-} from "../settings/store";
+import { SETTINGS_CHANGED_EVENT, loadSettings } from "../settings/store";
 import { formatTaskbarClock } from "../settings/time";
 import { createIconElement } from "./window";
 
@@ -21,6 +18,7 @@ export class Taskbar {
   readonly element: HTMLDivElement;
   private readonly windowsEl: HTMLDivElement;
   private readonly clockEl: HTMLDivElement;
+  private readonly startButton: HTMLButtonElement;
   private readonly minimizeAllButton: HTMLButtonElement;
   private readonly buttons = new Map<string, HTMLButtonElement>();
   private readonly clockTimer: ReturnType<typeof setInterval>;
@@ -32,19 +30,24 @@ export class Taskbar {
     this.element = doc.createElement("div");
     this.element.className = "wm-taskbar";
 
-    const startButton = doc.createElement("button");
-    startButton.type = "button";
-    startButton.className = "taskbar-start";
-    startButton.textContent = "Start";
-    startButton.title = "Start menu (F1)";
-    startButton.setAttribute("aria-label", "Start menu");
-    startButton.addEventListener("click", (event) => {
+    this.startButton = doc.createElement("button");
+    this.startButton.type = "button";
+    this.startButton.className = "taskbar-start";
+    this.startButton.textContent = "Start";
+    this.startButton.title = "Start menu (F1)";
+    this.startButton.setAttribute("aria-label", "Start menu");
+    this.startButton.setAttribute("aria-haspopup", "menu");
+    this.startButton.setAttribute("aria-controls", "start-menu");
+    this.startButton.setAttribute("aria-expanded", "false");
+    this.startButton.addEventListener("click", (event) => {
       event.stopPropagation();
       this.options.onStart();
     });
 
     this.windowsEl = doc.createElement("div");
     this.windowsEl.className = "taskbar-windows";
+    this.windowsEl.setAttribute("role", "group");
+    this.windowsEl.setAttribute("aria-label", "Open windows");
 
     this.minimizeAllButton = doc.createElement("button");
     this.minimizeAllButton.type = "button";
@@ -78,7 +81,7 @@ export class Taskbar {
     });
 
     this.element.append(
-      startButton,
+      this.startButton,
       this.windowsEl,
       this.minimizeAllButton,
       this.clockEl,
@@ -106,6 +109,7 @@ export class Taskbar {
     button.className = "taskbar-window-button";
     button.dataset["windowId"] = windowId;
     button.title = title;
+    button.setAttribute("aria-label", title);
 
     const iconEl = createIconElement(this.doc, icon, "taskbar-window-icon");
     const titleEl = this.doc.createElement("span");
@@ -140,6 +144,7 @@ export class Taskbar {
       return;
     }
     button.title = title;
+    button.setAttribute("aria-label", title);
     const titleElement = button.querySelector<HTMLElement>(
       ".taskbar-window-title",
     );
@@ -167,8 +172,19 @@ export class Taskbar {
     );
   }
 
+  setStartExpanded(expanded: boolean): void {
+    this.startButton.setAttribute("aria-expanded", String(expanded));
+  }
+
+  focusStart(): void {
+    this.startButton.focus();
+  }
+
   updateClock(): void {
-    this.clockEl.textContent = formatTaskbarClock(new Date(), loadSettings().clock24);
+    this.clockEl.textContent = formatTaskbarClock(
+      new Date(),
+      loadSettings().clock24,
+    );
   }
 
   dispose(): void {

@@ -5,8 +5,8 @@ const ALIAS_NAME_PATTERN = /^[A-Za-z][A-Za-z0-9_.-]*$/;
 const RESERVED_ALIASES = new Set(["alias", "unalias"]);
 
 function listAliases(ctx: ShellContext): void {
-  const entries = Array.from(ctx.aliases.entries()).sort(
-    ([left], [right]) => left.localeCompare(right),
+  const entries = Array.from(ctx.aliases.entries()).sort(([left], [right]) =>
+    left.localeCompare(right),
   );
   if (entries.length === 0) {
     ctx.io.writeLine("No aliases defined.");

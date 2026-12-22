@@ -38,9 +38,7 @@ export interface BootError {
   cause?: unknown;
 }
 
-type BootStageResult =
-  | { ok: true }
-  | { ok: false; error: BootError };
+type BootStageResult = { ok: true } | { ok: false; error: BootError };
 
 const STAGE_MS = {
   powerOn: 200,
@@ -373,7 +371,14 @@ class BootSession {
     this.cleanupReady();
     this.win.removeEventListener("keydown", this.handleKeyDown, true);
 
-    if (!this.shell || !this.shellIO || !this.shellHost || !this.vfs || !this.apps || !this.vfsBackend) {
+    if (
+      !this.shell ||
+      !this.shellIO ||
+      !this.shellHost ||
+      !this.vfs ||
+      !this.apps ||
+      !this.vfsBackend
+    ) {
       return {
         ok: false,
         error: {
@@ -577,10 +582,7 @@ class BootSession {
 
   private showHalted(error: BootError): void {
     this.screen.append("\n");
-    const lines = [
-      "Boot halted.",
-      `Reason: ${error.code}`,
-    ];
+    const lines = ["Boot halted.", `Reason: ${error.code}`];
     for (const line of lines) {
       const span = this.doc.createElement("span");
       span.className = "boot-halted-line";

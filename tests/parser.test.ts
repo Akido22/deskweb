@@ -6,7 +6,11 @@ describe("shell parser", () => {
     const result = parseLine("dir");
     expect(result.errors).toEqual([]);
     expect(result.commands).toHaveLength(1);
-    expect(result.commands[0]).toMatchObject({ name: "dir", args: [], raw: "dir" });
+    expect(result.commands[0]).toMatchObject({
+      name: "dir",
+      args: [],
+      raw: "dir",
+    });
   });
 
   it("parses multiple bare words", () => {

@@ -37,8 +37,7 @@ export interface ParseResult {
 }
 
 type QuotedResult =
-  | { ok: true; value: string; next: number }
-  | { ok: false; error: ParseError };
+  { ok: true; value: string; next: number } | { ok: false; error: ParseError };
 
 function isWhitespace(char: string): boolean {
   return char === " " || char === "\t";
@@ -47,9 +46,7 @@ function isWhitespace(char: string): boolean {
 function isSeparatorStart(line: string, index: number): boolean {
   const char = line[index] ?? "";
   return (
-    char === ";" ||
-    char === "|" ||
-    (char === "&" && line[index + 1] === "&")
+    char === ";" || char === "|" || (char === "&" && line[index + 1] === "&")
   );
 }
 
@@ -109,10 +106,7 @@ export function parseLine(line: string): ParseResult {
 
     if (char === ";") {
       if (pendingOperator === "&&" || pendingOperator === "|") {
-        return parseError(
-          "E_EMPTY_COMMAND",
-          "Missing command after operator",
-        );
+        return parseError("E_EMPTY_COMMAND", "Missing command after operator");
       }
       pendingOperator = ";";
       index += 1;
@@ -170,10 +164,7 @@ export function parseLine(line: string): ParseResult {
           isSeparatorStart(line, index) ||
           line[index] === ">"
         ) {
-          return parseError(
-            "E_EMPTY_REDIRECT",
-            "Missing redirect target",
-          );
+          return parseError("E_EMPTY_REDIRECT", "Missing redirect target");
         }
 
         let pathValue: string;
@@ -198,10 +189,7 @@ export function parseLine(line: string): ParseResult {
         }
 
         if (pathValue.length === 0) {
-          return parseError(
-            "E_EMPTY_REDIRECT",
-            "Missing redirect target",
-          );
+          return parseError("E_EMPTY_REDIRECT", "Missing redirect target");
         }
         if (redirect !== undefined) {
           return parseError(

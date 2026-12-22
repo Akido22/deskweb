@@ -9,15 +9,8 @@ import {
 } from "../src/persistence/desktop";
 import { Shell } from "../src/shell/shell";
 import type { TerminalIO } from "../src/shell/terminalio";
-import {
-  IndexedDbVfs,
-  MemoryVfs,
-  type Result,
-} from "../src/vfs";
-import {
-  createWindowManager,
-  type WindowManager,
-} from "../src/wm/wm";
+import { IndexedDbVfs, MemoryVfs, type Result } from "../src/vfs";
+import { createWindowManager, type WindowManager } from "../src/wm/wm";
 
 const DB_NAME = "deskweb-persistence-reload-test";
 
@@ -75,9 +68,10 @@ afterEach(async () => {
 describe("persistence coordinator", () => {
   it("flushes VFS and WM layout on page lifecycle events", () => {
     const vfs = new FlushableMemoryVfs();
-    const saveLayout = vi.fn(
-      async (): Promise<Result<void>> => ({ ok: true, value: undefined }),
-    );
+    const saveLayout = vi.fn(async (): Promise<Result<void>> => ({
+      ok: true,
+      value: undefined,
+    }));
     const manager: Pick<WindowManager, "saveLayout"> = { saveLayout };
     const cleanup = initPersistence({ vfs, wm: manager, window });
 

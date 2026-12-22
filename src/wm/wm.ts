@@ -211,6 +211,12 @@ export class WindowManagerImpl implements WindowManager {
         this.shutdown();
       },
       getModeLabel: () => (this.mode === "tiled" ? "Tiled" : "Floating"),
+      onOpenChange: (open) => {
+        this.taskbar?.setStartExpanded(open);
+      },
+      onRequestStartFocus: () => {
+        this.taskbar?.focusStart();
+      },
     });
 
     this.taskbar = new Taskbar(this.doc, {
@@ -281,10 +287,7 @@ export class WindowManagerImpl implements WindowManager {
 
     const altOnly = event.altKey && !event.ctrlKey && !event.metaKey;
     const noModifiers =
-      !event.altKey &&
-      !event.ctrlKey &&
-      !event.metaKey &&
-      !event.shiftKey;
+      !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;
 
     if (isEditableTarget(event.target)) {
       return;
@@ -403,7 +406,7 @@ export class WindowManagerImpl implements WindowManager {
       this.endSwitcher();
       return;
     }
-    session.index = ((session.index + direction) % count + count) % count;
+    session.index = (((session.index + direction) % count) + count) % count;
     const targetId = session.ids[session.index];
     if (!targetId) {
       this.endSwitcher();
@@ -475,7 +478,13 @@ export class WindowManagerImpl implements WindowManager {
   }
 
   open(appId: string, args?: unknown): WindowHandle {
-    if (this.disposed || !this.mounted || !this.doc || !this.desktop || !this.taskbar) {
+    if (
+      this.disposed ||
+      !this.mounted ||
+      !this.doc ||
+      !this.desktop ||
+      !this.taskbar
+    ) {
       throw new Error("WindowManager is not mounted");
     }
     const def = this.apps.get(appId);
@@ -489,10 +498,7 @@ export class WindowManagerImpl implements WindowManager {
         if (existing.state.appId === appId) {
           this.focus(existing.state.id);
           if (args !== undefined) {
-            this.runCallback(
-              () => existing.instance.onArgs?.(args),
-              "onArgs",
-            );
+            this.runCallback(() => existing.instance.onArgs?.(args), "onArgs");
           }
           return existing.handle;
         }
@@ -638,9 +644,7 @@ export class WindowManagerImpl implements WindowManager {
     this.windows.delete(windowId);
     this.floatingStates.delete(windowId);
     if (this.minimizeAllIds) {
-      this.minimizeAllIds = this.minimizeAllIds.filter(
-        (id) => id !== windowId,
-      );
+      this.minimizeAllIds = this.minimizeAllIds.filter((id) => id !== windowId);
       if (this.minimizeAllIds.length === 0) {
         this.minimizeAllIds = null;
         this.taskbar?.setMinimizeAllActive(false);
@@ -749,10 +753,12 @@ export class WindowManagerImpl implements WindowManager {
       for (const win of this.windows.values()) {
         const saved = this.floatingStates.get(win.state.id);
         if (saved) {
-          const rect = this.clampFloatingRect(
-            win.def,
-            { x: saved.x, y: saved.y, w: saved.w, h: saved.h },
-          );
+          const rect = this.clampFloatingRect(win.def, {
+            x: saved.x,
+            y: saved.y,
+            w: saved.w,
+            h: saved.h,
+          });
           win.state.x = rect.x;
           win.state.y = rect.y;
           win.state.w = rect.w;
@@ -982,9 +988,7 @@ export class WindowManagerImpl implements WindowManager {
       try {
         requestExit();
       } catch (error) {
-        console.error(
-          `[wm] requestExit failed: ${describeError(error)}`,
-        );
+        console.error(`[wm] requestExit failed: ${describeError(error)}`);
       }
     }
   }
@@ -1185,16 +1189,8 @@ export class WindowManagerImpl implements WindowManager {
     const cleanup = beginPointerDrag(
       event,
       (dx, dy, moveEvent) => {
-        const x = clamp(
-          startX + dx,
-          0,
-          Math.max(0, area.w - win.state.w),
-        );
-        const y = clamp(
-          startY + dy,
-          0,
-          Math.max(0, area.h - win.state.h),
-        );
+        const x = clamp(startX + dx, 0, Math.max(0, area.w - win.state.w));
+        const y = clamp(startY + dy, 0, Math.max(0, area.h - win.state.h));
         this.updateSnapPreview(
           this.snapSideAt(moveEvent.clientX, moveEvent.clientY),
         );
@@ -1275,9 +1271,9 @@ export class WindowManagerImpl implements WindowManager {
     const area = this.getWorkArea();
     const half = Math.floor(area.w / 2);
     let x = 0;
-    let y = 0;
+    const y = 0;
     let w = area.w;
-    let h = area.h;
+    const h = area.h;
     if (side === "left") {
       w = half;
     } else if (side === "right") {
@@ -1510,8 +1506,7 @@ export class WindowManagerImpl implements WindowManager {
   private defaultWindowRect(def: AppDefinition): Rect {
     const area = this.getWorkArea();
     const offset =
-      CASCADE_START +
-      (this.openSequence % CASCADE_MODULO) * CASCADE_STEP;
+      CASCADE_START + (this.openSequence % CASCADE_MODULO) * CASCADE_STEP;
     this.openSequence += 1;
     const w = Math.min(def.defaultSize.w, area.w);
     const h = Math.min(def.defaultSize.h, area.h);

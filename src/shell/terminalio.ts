@@ -151,9 +151,7 @@ export class DomTerminalIO implements TerminalIO {
       const start = this.inputEl.selectionStart ?? 0;
       const end = this.inputEl.selectionEnd ?? 0;
       text =
-        end > start
-          ? this.inputEl.value.slice(start, end)
-          : this.inputEl.value;
+        end > start ? this.inputEl.value.slice(start, end) : this.inputEl.value;
     }
     if (text.length === 0) {
       return;
@@ -167,10 +165,7 @@ export class DomTerminalIO implements TerminalIO {
    */
   async pasteClipboard(): Promise<void> {
     try {
-      if (
-        typeof navigator !== "undefined" &&
-        navigator.clipboard?.readText
-      ) {
+      if (typeof navigator !== "undefined" && navigator.clipboard?.readText) {
         const text = await navigator.clipboard.readText();
         this.insertInputText(text);
         return;
@@ -224,10 +219,7 @@ export class DomTerminalIO implements TerminalIO {
   }
 
   private writeClipboard(text: string): void {
-    if (
-      typeof navigator !== "undefined" &&
-      navigator.clipboard?.writeText
-    ) {
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
       void navigator.clipboard.writeText(text).catch(() => {
         this.writeClipboardFallback(text);
       });

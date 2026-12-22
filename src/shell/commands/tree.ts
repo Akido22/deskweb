@@ -102,14 +102,10 @@ export const tree: CommandHandler = async (ctx, args) => {
   await walk(ctx, path, rootEntries.value, 0, "", state);
 
   if (state.truncated) {
-    ctx.io.writeLine(
-      `... tree truncated (${TREE_MAX_ENTRIES} entries limit)`,
-    );
+    ctx.io.writeLine(`... tree truncated (${TREE_MAX_ENTRIES} entries limit)`);
   }
   if (state.depthLimited) {
-    ctx.io.writeLine(
-      `... tree depth limited to ${TREE_MAX_DEPTH} levels`,
-    );
+    ctx.io.writeLine(`... tree depth limited to ${TREE_MAX_DEPTH} levels`);
   }
   return 0;
 };

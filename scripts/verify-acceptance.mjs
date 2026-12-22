@@ -338,8 +338,7 @@ try {
   await page.keyboard.press("Control+Shift+V");
   await page.waitForFunction(
     (expected) =>
-      document.querySelector("#shell-host .terminal-input")?.value ===
-      expected,
+      document.querySelector("#shell-host .terminal-input")?.value === expected,
     `echo ${clipboardMarker}`,
     { timeout: 5_000 },
   );
@@ -365,14 +364,8 @@ try {
   const desktopBackground = await page
     .locator(".wm-desktop")
     .evaluate((element) => getComputedStyle(element).backgroundColor);
-  check(
-    desktopBackground === "rgb(195, 176, 145)",
-    "beige desktop background",
-  );
-  check(
-    (await page.locator(".wm-taskbar").count()) === 1,
-    "taskbar rendered",
-  );
+  check(desktopBackground === "rgb(195, 176, 145)", "beige desktop background");
+  check((await page.locator(".wm-taskbar").count()) === 1, "taskbar rendered");
   await page.locator(".taskbar-start").click();
   check(
     await page.locator(".start-menu").isVisible(),
@@ -383,6 +376,176 @@ try {
     await page.locator(".start-menu").isHidden(),
     "Start menu closes on Escape",
   );
+
+  // --- Accessibility: keyboard navigation, roles and labels ---
+  await page.locator('.desktop-icon[data-app-id="notepad"]').focus();
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll(".wm-title")].some(
+      (element) => element.textContent === "Notepad",
+    ),
+  );
+  const keyboardWindow = windowByTitle("Notepad");
+  check(
+    await keyboardWindow.isVisible(),
+    "desktop icon opens an app with Enter",
+  );
+  check(
+    (await keyboardWindow.getAttribute("role")) === "dialog" &&
+      (await keyboardWindow.getAttribute("aria-modal")) === "false" &&
+      (await keyboardWindow.getAttribute("aria-label")) === "Notepad",
+    "windows expose dialog semantics with an accessible name",
+  );
+  check(
+    (await keyboardWindow
+      .locator(".wm-btn-close")
+      .getAttribute("aria-label")) === "Close" &&
+      (await keyboardWindow
+        .locator(".wm-btn-min")
+        .getAttribute("aria-label")) === "Minimize",
+    "window controls have accessible names",
+  );
+  await keyboardWindow.locator(".wm-btn-close").click();
+
+  await page.keyboard.press("F1");
+  await page.waitForFunction(
+    () =>
+      document.activeElement instanceof HTMLElement &&
+      document.activeElement.matches('.start-menu-item[data-app-id="notepad"]'),
+  );
+  check(
+    (await page.locator(".start-menu").getAttribute("role")) === "menu" &&
+      (await page.locator(".taskbar-start").getAttribute("aria-expanded")) ===
+        "true",
+    "Start menu exposes menu semantics and expanded state",
+  );
+  await page.keyboard.press("ArrowDown");
+  check(
+    await page.evaluate(
+      () =>
+        document.activeElement instanceof HTMLElement &&
+        document.activeElement.matches('.start-menu-item[data-app-id="calc"]'),
+    ),
+    "Start menu arrow keys move focus between items",
+  );
+  check(
+    await page.evaluate(() => {
+      const active = document.activeElement;
+      if (!(active instanceof HTMLElement)) {
+        return false;
+      }
+      const style = getComputedStyle(active);
+      return (
+        active.matches(":focus-visible") &&
+        style.outlineStyle !== "none" &&
+        Number.parseFloat(style.outlineWidth) > 0
+      );
+    }),
+    "focused Start menu items show a visible focus ring",
+  );
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll(".wm-title")].some(
+      (element) => element.textContent === "Calculator",
+    ),
+  );
+  check(
+    await windowByTitle("Calculator").isVisible(),
+    "Enter opens the focused Start menu item",
+  );
+
+  await page.keyboard.press("F1");
+  await page.waitForFunction(
+    () =>
+      document.activeElement instanceof HTMLElement &&
+      document.activeElement.matches(".start-menu-item"),
+  );
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(
+    () =>
+      document.activeElement instanceof HTMLElement &&
+      document.activeElement.matches(".taskbar-start"),
+  );
+  check(
+    (await page.locator(".start-menu").isHidden()) &&
+      (await page.locator(".taskbar-start").getAttribute("aria-expanded")) ===
+        "false",
+    "Escape closes the Start menu and restores focus to Start",
+  );
+
+  const taskbarButton = page.locator(".taskbar-window-button").first();
+  check(
+    (await taskbarButton.getAttribute("aria-label")) !== null &&
+      (await taskbarButton.getAttribute("aria-pressed")) === "true",
+    "taskbar window buttons expose a name and pressed state",
+  );
+  await taskbarButton.focus();
+  await page.keyboard.press("Space");
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll(".wm-window")].some(
+      (element) =>
+        element instanceof HTMLElement &&
+        element.hidden &&
+        element.querySelector(".wm-title")?.textContent === "Calculator",
+    ),
+  );
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll(".wm-window")].some(
+      (element) =>
+        element instanceof HTMLElement &&
+        !element.hidden &&
+        element.querySelector(".wm-title")?.textContent === "Calculator",
+    ),
+  );
+  check(
+    (await windowByTitle("Calculator").isVisible()) &&
+      (await taskbarButton.getAttribute("aria-pressed")) === "true",
+    "taskbar window buttons minimize and restore with Space and Enter",
+  );
+  await windowByTitle("Calculator").locator(".wm-btn-close").click();
+
+  // --- PWA install prompt (simulated, since headless has no install UI) ---
+  await page.evaluate(() => {
+    const installWindow = window;
+    installWindow.__deskwebInstallPromptCalls = 0;
+    const event = new Event("beforeinstallprompt", { cancelable: true });
+    Object.defineProperties(event, {
+      prompt: {
+        value: () => {
+          installWindow.__deskwebInstallPromptCalls += 1;
+          return Promise.resolve();
+        },
+      },
+      userChoice: {
+        value: Promise.resolve({ outcome: "accepted", platform: "web" }),
+      },
+      platforms: { value: ["web"] },
+    });
+    window.dispatchEvent(event);
+  });
+  await openViaStart("settings");
+  const installButton = page.locator(".settings-install-button");
+  check(
+    !(await installButton.isDisabled()) &&
+      (
+        (await page.locator(".settings-install-status").textContent()) ?? ""
+      ).includes("Install DeskWeb as a standalone"),
+    "Settings enables Install after beforeinstallprompt",
+  );
+  await installButton.click();
+  await page.waitForFunction(
+    () =>
+      window.__deskwebInstallPromptCalls === 1 &&
+      (
+        document.querySelector(".settings-install-status")?.textContent ?? ""
+      ).includes("Installation accepted"),
+  );
+  check(
+    await installButton.isDisabled(),
+    "Install consumes the browser prompt and then becomes unavailable",
+  );
+  await windowByTitle("Settings").locator(".wm-btn-close").click();
 
   const appIds = [
     "notepad",
@@ -412,9 +575,7 @@ try {
       "Task Manager",
       "Clock",
       "Recycle Bin",
-    ].every(
-      (title) => windowTitles.includes(title),
-    ),
+    ].every((title) => windowTitles.includes(title)),
     "all ten application windows open",
     windowTitles.join(", "),
   );
@@ -432,7 +593,9 @@ try {
   await taskManagerWindow
     .locator('.taskmgr-row[data-app-id="notepad"]')
     .waitFor({ timeout: 5_000 });
-  const taskManagerRows = await taskManagerWindow.locator(".taskmgr-row").count();
+  const taskManagerRows = await taskManagerWindow
+    .locator(".taskmgr-row")
+    .count();
   check(
     taskManagerRows >= 2 &&
       (await taskManagerWindow.locator(".taskmgr-state").count()) ===
@@ -464,7 +627,8 @@ try {
 
   await openViaStart("clock");
   const clockWindow = windowByTitle("Clock");
-  const clockTime = (await clockWindow.locator(".clock-time").textContent()) ?? "";
+  const clockTime =
+    (await clockWindow.locator(".clock-time").textContent()) ?? "";
   check(
     /^\d{2}:\d{2}:\d{2}( [AP]M)?$/.test(clockTime),
     "Clock shows a live time with seconds",
@@ -799,16 +963,14 @@ try {
     "minimize-all minimizes every visible window",
   );
   check(
-    (await minimizeAllButton.getAttribute("title")) ===
-      "Restore all windows" &&
+    (await minimizeAllButton.getAttribute("title")) === "Restore all windows" &&
       (await toastTexts()).includes("All windows minimized"),
     "minimize-all toggles its label and shows a toast",
   );
   await openViaStart("terminal");
   const uxTerminalWindow = windowByTitle("Terminal");
-  const terminalWindowId = await uxTerminalWindow.getAttribute(
-    "data-window-id",
-  );
+  const terminalWindowId =
+    await uxTerminalWindow.getAttribute("data-window-id");
   check(
     await uxTerminalWindow.isVisible(),
     "a new window can open while all others are minimized",
@@ -843,9 +1005,7 @@ try {
     "taskbar context menu lists window actions, mode and shutdown",
     (await contextMenuLabels()).join(", "),
   );
-  const taskbarMenuBox = await page
-    .locator(".context-menu")
-    .boundingBox();
+  const taskbarMenuBox = await page.locator(".context-menu").boundingBox();
   check(
     taskbarMenuBox !== null &&
       taskbarMenuBox.x >= 0 &&
@@ -868,9 +1028,7 @@ try {
   );
 
   await openTaskbarMenu();
-  await page
-    .locator('.context-menu-item[data-action="toggle-mode"]')
-    .click();
+  await page.locator('.context-menu-item[data-action="toggle-mode"]').click();
   check(
     (await page.locator(".wm-window.wm-window-tiled").count()) > 0,
     "taskbar context menu switches to tiled mode",
@@ -880,35 +1038,33 @@ try {
     (await contextMenuLabels()).includes("Window mode: Tiled"),
     "taskbar context menu shows the current window mode",
   );
-  await page
-    .locator('.context-menu-item[data-action="toggle-mode"]')
-    .click();
+  await page.locator('.context-menu-item[data-action="toggle-mode"]').click();
   check(
     (await page.locator(".wm-window.wm-window-tiled").count()) === 0,
     "taskbar context menu switches back to floating mode",
   );
 
   await openTaskbarMenu();
-  await page
-    .locator('.context-menu-item[data-action="minimize-all"]')
-    .click();
+  await page.locator('.context-menu-item[data-action="minimize-all"]').click();
   check(
     await page
       .locator(".wm-window")
       .evaluateAll((elements) =>
-        elements.every((element) => element instanceof HTMLElement && element.hidden),
+        elements.every(
+          (element) => element instanceof HTMLElement && element.hidden,
+        ),
       ),
     "taskbar context menu minimizes all windows",
   );
   await openTaskbarMenu();
-  await page
-    .locator('.context-menu-item[data-action="restore-all"]')
-    .click();
+  await page.locator('.context-menu-item[data-action="restore-all"]').click();
   check(
     await page
       .locator(".wm-window")
       .evaluateAll((elements) =>
-        elements.every((element) => element instanceof HTMLElement && !element.hidden),
+        elements.every(
+          (element) => element instanceof HTMLElement && !element.hidden,
+        ),
       ),
     "taskbar context menu restores all windows",
   );
@@ -959,9 +1115,7 @@ try {
     "Notepad renders line numbers",
   );
 
-  const wrapBefore = await workflowNotepad
-    .locator(".notepad-wrap")
-    .isChecked();
+  const wrapBefore = await workflowNotepad.locator(".notepad-wrap").isChecked();
   await workflowNotepad.locator(".notepad-wrap").click();
   check(
     (await workflowEditor.getAttribute("wrap")) ===
@@ -976,9 +1130,7 @@ try {
   );
 
   await workflowEditor.fill("one\ntwo\nthree");
-  await workflowNotepad
-    .locator(".notepad-lines")
-    .waitFor({ state: "visible" });
+  await workflowNotepad.locator(".notepad-lines").waitFor({ state: "visible" });
   check(
     (await workflowGutter.getAttribute("data-lines")) === "3",
     "Notepad line numbers follow editor input",
@@ -1022,8 +1174,9 @@ try {
   await workflowNotepad.locator(".notepad-find-input").fill("missing");
   await workflowNotepad.locator(".notepad-find-next").click();
   check(
-    ((await workflowNotepad.locator(".notepad-status").textContent()) ?? "")
-      .includes("Not found"),
+    (
+      (await workflowNotepad.locator(".notepad-status").textContent()) ?? ""
+    ).includes("Not found"),
     "Notepad reports when search text is missing",
   );
 
@@ -1065,20 +1218,20 @@ try {
     "Save As clears the modified marker",
   );
   check(
-    ((await workflowNotepad.locator(".notepad-status").textContent()) ?? "")
-      .includes("Saved"),
+    (
+      (await workflowNotepad.locator(".notepad-status").textContent()) ?? ""
+    ).includes("Saved"),
     "Save As reports success",
   );
 
   await workflowEditor.click();
   await workflowEditor.fill("gamma beta gamma");
   await page.keyboard.press("Control+s");
-  await workflowNotepad
-    .locator(".notepad-dirty")
-    .waitFor({ state: "hidden" });
+  await workflowNotepad.locator(".notepad-dirty").waitFor({ state: "hidden" });
   check(
-    ((await workflowNotepad.locator(".notepad-status").textContent()) ?? "")
-      .includes("Saved"),
+    (
+      (await workflowNotepad.locator(".notepad-status").textContent()) ?? ""
+    ).includes("Saved"),
     "Ctrl+S saves the document",
   );
 
@@ -1146,9 +1299,7 @@ try {
         if (!context) {
           return null;
         }
-        return Array.from(
-          context.getImageData(point.x, point.y, 1, 1).data,
-        );
+        return Array.from(context.getImageData(point.x, point.y, 1, 1).data);
       },
       { x, y },
     );
@@ -1287,14 +1438,16 @@ try {
     zoomedCanvas.imageRendering,
   );
   check(
-    (await paintWindow.locator(".paint-grid").evaluate((element) => element.hidden)) ===
-      true,
+    (await paintWindow
+      .locator(".paint-grid")
+      .evaluate((element) => element.hidden)) === true,
     "Paint grid is hidden by default",
   );
   await paintWindow.locator(".paint-grid-toggle").click();
   check(
-    (await paintWindow.locator(".paint-grid").evaluate((element) => element.hidden)) ===
-      false,
+    (await paintWindow
+      .locator(".paint-grid")
+      .evaluate((element) => element.hidden)) === false,
     "Paint Grid toggle shows the overlay",
   );
   const dataUrlWithGrid = await paintCanvas.evaluate((element) =>
@@ -1356,9 +1509,9 @@ try {
     { timeout: 5_000 },
   );
   check(
-    (
-      (await paintWindow.locator(".paint-status").textContent()) ?? ""
-    ).includes("PAINT.PNG"),
+    ((await paintWindow.locator(".paint-status").textContent()) ?? "").includes(
+      "PAINT.PNG",
+    ),
     "Paint Save reports success with the target path",
   );
 
@@ -1576,9 +1729,7 @@ try {
   await fmOps
     .locator(".fm-dialog-overlay")
     .waitFor({ state: "visible", timeout: 5_000 });
-  const renameInputValue = await fmOps
-    .locator(".fm-dialog-input")
-    .inputValue();
+  const renameInputValue = await fmOps.locator(".fm-dialog-input").inputValue();
   check(
     renameInputValue === "ACCEPT.TXT",
     "F2 opens the in-window rename prompt with the current name",
@@ -1705,7 +1856,9 @@ try {
   const contextMenu = fmOps.locator(".fm-menu");
   await rowForMenu.click({ button: "right" });
   await contextMenu.waitFor({ state: "visible", timeout: 5_000 });
-  const rowMenuItems = await contextMenu.locator(".fm-menu-item").allTextContents();
+  const rowMenuItems = await contextMenu
+    .locator(".fm-menu-item")
+    .allTextContents();
   check(
     ["Open", "Rename", "Copy", "Cut", "Paste", "Delete"].every((label) =>
       rowMenuItems.includes(label),
@@ -1714,10 +1867,7 @@ try {
     rowMenuItems.join(", "),
   );
   await page.keyboard.press("Escape");
-  check(
-    await contextMenu.isHidden(),
-    "Context menu closes on Escape",
-  );
+  check(await contextMenu.isHidden(), "Context menu closes on Escape");
   await rowForMenu.click({ button: "right" });
   await fmOps.locator(".fm-status").click();
   check(
@@ -1893,14 +2043,16 @@ try {
     const active = document.querySelector(".wm-window-active .wm-title");
     return active?.textContent === "Calculator";
   });
-  const zBefore = await page.locator(".wm-window").evaluateAll((elements) =>
-    Object.fromEntries(
-      elements.map((element) => [
-        element.querySelector(".wm-title")?.textContent ?? "",
-        Number(element.style.zIndex),
-      ]),
-    ),
-  );
+  const zBefore = await page
+    .locator(".wm-window")
+    .evaluateAll((elements) =>
+      Object.fromEntries(
+        elements.map((element) => [
+          element.querySelector(".wm-title")?.textContent ?? "",
+          Number(element.style.zIndex),
+        ]),
+      ),
+    );
   await notepadWindow
     .locator(".wm-titlebar")
     .click({ position: { x: 60, y: 10 } });
@@ -1908,14 +2060,16 @@ try {
     const active = document.querySelector(".wm-window-active .wm-title");
     return active?.textContent === "Notepad";
   });
-  const zAfter = await page.locator(".wm-window").evaluateAll((elements) =>
-    Object.fromEntries(
-      elements.map((element) => [
-        element.querySelector(".wm-title")?.textContent ?? "",
-        Number(element.style.zIndex),
-      ]),
-    ),
-  );
+  const zAfter = await page
+    .locator(".wm-window")
+    .evaluateAll((elements) =>
+      Object.fromEntries(
+        elements.map((element) => [
+          element.querySelector(".wm-title")?.textContent ?? "",
+          Number(element.style.zIndex),
+        ]),
+      ),
+    );
   check(
     zAfter["Notepad"] > zAfter["Calculator"] &&
       zBefore["Calculator"] > zBefore["Notepad"],
@@ -1955,7 +2109,10 @@ try {
     const active = document.querySelector(".wm-window-active .wm-title");
     return active?.textContent === "Notepad";
   });
-  check(await notepadWindow.isVisible(), "taskbar click restores minimized window");
+  check(
+    await notepadWindow.isVisible(),
+    "taskbar click restores minimized window",
+  );
 
   const boxBeforeMaximize = await notepadWindow.boundingBox();
   await notepadWindow.locator(".wm-btn-max").click();
@@ -2014,8 +2171,9 @@ try {
   );
   await page.locator(".taskbar-start").click();
   check(
-    (await page.locator('.start-menu-item[data-action="mode"]').textContent()) ===
-      "Window mode: Tiled",
+    (await page
+      .locator('.start-menu-item[data-action="mode"]')
+      .textContent()) === "Window mode: Tiled",
     "Start menu shows current tiled mode",
   );
   await page.locator('.start-menu-item[data-action="mode"]').click();
@@ -2056,7 +2214,9 @@ try {
   );
   const settingsShortcutText =
     (await page.locator(".settings-shortcuts").textContent()) ?? "";
-  const settingsShortcutCount = await page.locator(".settings-shortcut").count();
+  const settingsShortcutCount = await page
+    .locator(".settings-shortcut")
+    .count();
   check(
     settingsShortcutCount >= 12 &&
       settingsShortcutText.includes("Ctrl+Shift+C") &&
@@ -2240,10 +2400,7 @@ try {
   await page.keyboard.press("Enter");
   await waitForMarker("__RELOAD_FILE__", 2);
   const reloadOutput = (await shellOutput.textContent()) ?? "";
-  check(
-    reloadOutput.includes("persisted"),
-    "VFS file survives reload",
-  );
+  check(reloadOutput.includes("persisted"), "VFS file survives reload");
 
   await page.keyboard.type("win");
   await page.keyboard.press("Enter");

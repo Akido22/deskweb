@@ -9,7 +9,12 @@
  * copying their tree and removing the source afterwards.
  */
 
-import { RECYCLE_DIR_NAME, RECYCLE_ROOT_PATH, type Result, type Vfs } from "./index";
+import {
+  RECYCLE_DIR_NAME,
+  RECYCLE_ROOT_PATH,
+  type Result,
+  type Vfs,
+} from "./index";
 import { fail, ok } from "./types";
 
 const INDEX_NAME = "_index.json";

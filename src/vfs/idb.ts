@@ -29,11 +29,7 @@ export class IndexedDbVfs extends BaseVfs {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private disposed = false;
 
-  private constructor(
-    root: VfsDirNode,
-    db: IDBPDatabase,
-    debounceMs: number,
-  ) {
+  private constructor(root: VfsDirNode, db: IDBPDatabase, debounceMs: number) {
     super(root);
     this.db = db;
     this.debounceMs = debounceMs;

@@ -21,11 +21,7 @@ export function beginPointerDrag(
     if (!active) {
       return;
     }
-    onMove(
-      moveEvent.clientX - startX,
-      moveEvent.clientY - startY,
-      moveEvent,
-    );
+    onMove(moveEvent.clientX - startX, moveEvent.clientY - startY, moveEvent);
   };
 
   const finish = (endEvent: PointerEvent): void => {

@@ -139,13 +139,11 @@ describe("Task Manager", () => {
     const instance = createApp(ctx, "taskmgr");
     await tick();
 
-    const rows = instance.root.querySelectorAll<HTMLTableRowElement>(
-      ".taskmgr-row",
-    );
+    const rows =
+      instance.root.querySelectorAll<HTMLTableRowElement>(".taskmgr-row");
     expect(rows).toHaveLength(3);
     expect(
-      instance.root.querySelector<HTMLElement>(".taskmgr-summary")
-        ?.textContent,
+      instance.root.querySelector<HTMLElement>(".taskmgr-summary")?.textContent,
     ).toContain("3 open windows");
     expect(rows[0]?.querySelector(".taskmgr-state")?.textContent).toBe(
       "Focused",
@@ -168,9 +166,7 @@ describe("Task Manager", () => {
     endTask?.click();
     await tick();
     expect(closed).toEqual(["win-2"]);
-    expect(
-      instance.root.querySelectorAll(".taskmgr-row"),
-    ).toHaveLength(2);
+    expect(instance.root.querySelectorAll(".taskmgr-row")).toHaveLength(2);
 
     windows.push({
       id: "win-9",
@@ -252,9 +248,7 @@ describe("Clock / Calendar", () => {
     await vi.advanceTimersByTimeAsync(1000);
     expect(root.querySelector(".clock-time")?.textContent).toBe("16:10:37");
     changeSettings({ clock24: false });
-    expect(root.querySelector(".clock-time")?.textContent).toBe(
-      "04:10:37 PM",
-    );
+    expect(root.querySelector(".clock-time")?.textContent).toBe("04:10:37 PM");
   });
 
   it("builds six-week month grids and shifts across year boundaries", () => {
@@ -358,9 +352,7 @@ describe("Recycle Bin service", () => {
       expect(missingParent.error.code).toBe("E_NOT_FOUND");
     }
     expect(
-      (await loadRecycleItems(vfs)).some(
-        (item) => item.name === "CHILD.TXT",
-      ),
+      (await loadRecycleItems(vfs)).some((item) => item.name === "CHILD.TXT"),
     ).toBe(true);
   });
 
@@ -420,13 +412,10 @@ describe("File Manager and Recycle Bin UI", () => {
     );
     expect(row).not.toBeNull();
     expect(
-      recycle.root.querySelector<HTMLElement>(".recycle-original")
-        ?.textContent,
+      recycle.root.querySelector<HTMLElement>(".recycle-original")?.textContent,
     ).toMatch(/keep\.txt/i);
     row?.click();
-    recycle.root
-      .querySelector<HTMLButtonElement>(".recycle-restore")
-      ?.click();
+    recycle.root.querySelector<HTMLButtonElement>(".recycle-restore")?.click();
     await tick();
     expect(await vfs.readFile("C:\\KEEP.TXT")).toMatchObject({
       ok: true,
@@ -434,8 +423,7 @@ describe("File Manager and Recycle Bin UI", () => {
     });
     expect(await loadRecycleItems(vfs)).toHaveLength(0);
     expect(
-      recycle.root.querySelector<HTMLElement>(".recycle-empty-message")
-        ?.hidden,
+      recycle.root.querySelector<HTMLElement>(".recycle-empty-message")?.hidden,
     ).toBe(false);
   });
 
@@ -445,9 +433,7 @@ describe("File Manager and Recycle Bin UI", () => {
     await moveToRecycle(vfs, "C:\\OLD.TXT");
     const recycle = createApp(ctx, "recycle");
     await tick();
-    recycle.root
-      .querySelector<HTMLButtonElement>(".recycle-empty")
-      ?.click();
+    recycle.root.querySelector<HTMLButtonElement>(".recycle-empty")?.click();
     const confirm = recycle.root.querySelector<HTMLElement>(".recycle-confirm");
     expect(confirm?.hidden).toBe(false);
     recycle.root
@@ -457,8 +443,7 @@ describe("File Manager and Recycle Bin UI", () => {
     expect(await loadRecycleItems(vfs)).toHaveLength(0);
     expect(confirm?.hidden).toBe(true);
     expect(
-      recycle.root.querySelector<HTMLElement>(".recycle-empty-message")
-        ?.hidden,
+      recycle.root.querySelector<HTMLElement>(".recycle-empty-message")?.hidden,
     ).toBe(false);
   });
 });

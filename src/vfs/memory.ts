@@ -171,11 +171,7 @@ function parseSerializedNode(
   } else {
     const nameError = validateName(name);
     if (nameError) {
-      return fail(
-        nameError.code,
-        nameError.message,
-        nameError.path,
-      );
+      return fail(nameError.code, nameError.message, nameError.path);
     }
   }
 
@@ -201,12 +197,7 @@ function parseSerializedNode(
     }
     const dir = createDirNode(name, mtime);
     for (const childValue of children) {
-      const childRes = parseSerializedNode(
-        childValue,
-        depth + 1,
-        false,
-        count,
-      );
+      const childRes = parseSerializedNode(childValue, depth + 1, false, count);
       if (!childRes.ok) {
         return childRes;
       }
@@ -288,9 +279,7 @@ export abstract class BaseVfs implements Vfs {
   private resolveAbsolute(input: string): Result<ResolvedPath> {
     let normalized = input;
     if (input.includes("/")) {
-      console.warn(
-        `[vfs] Forward slash normalized to backslash: ${input}`,
-      );
+      console.warn(`[vfs] Forward slash normalized to backslash: ${input}`);
       normalized = input.replace(/\//g, "\\");
     }
     if (!/^[cC]:\\/.test(normalized)) {
@@ -338,7 +327,11 @@ export abstract class BaseVfs implements Vfs {
       }
       const next = current.children.get(segment);
       if (!next) {
-        return fail("E_NOT_FOUND", "File or directory not found", resolved.path);
+        return fail(
+          "E_NOT_FOUND",
+          "File or directory not found",
+          resolved.path,
+        );
       }
       current = next;
     }
@@ -519,8 +512,7 @@ export abstract class BaseVfs implements Vfs {
           mtime: child.mtime,
         }),
       ).filter(
-        (entry) =>
-          !(isRoot && entry.name.toLowerCase() === RECYCLE_DIR_NAME),
+        (entry) => !(isRoot && entry.name.toLowerCase() === RECYCLE_DIR_NAME),
       );
       entries.sort((a, b) => {
         if (a.type !== b.type) {
@@ -577,11 +569,7 @@ export abstract class BaseVfs implements Vfs {
         return fail("E_IO", "Maximum depth exceeded", resolved.path);
       }
       if (!this.nodeBudgetAllows()) {
-        return fail(
-          "E_IO",
-          "Maximum number of nodes exceeded",
-          resolved.path,
-        );
+        return fail("E_IO", "Maximum number of nodes exceeded", resolved.path);
       }
 
       parentInfo.parent.children.set(
@@ -617,11 +605,7 @@ export abstract class BaseVfs implements Vfs {
         return fail("E_IO", "Maximum depth exceeded", resolved.path);
       }
       if (!this.nodeBudgetAllows()) {
-        return fail(
-          "E_IO",
-          "Maximum number of nodes exceeded",
-          resolved.path,
-        );
+        return fail("E_IO", "Maximum number of nodes exceeded", resolved.path);
       }
 
       const now = Date.now();
@@ -635,10 +619,7 @@ export abstract class BaseVfs implements Vfs {
     });
   }
 
-  rm(
-    path: string,
-    opts?: { recursive?: boolean },
-  ): Promise<Result<void>> {
+  rm(path: string, opts?: { recursive?: boolean }): Promise<Result<void>> {
     return this.safe(() => {
       const resolvedRes = this.resolveAbsolute(path);
       if (!resolvedRes.ok) {

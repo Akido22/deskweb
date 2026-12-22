@@ -1,11 +1,7 @@
 import "fake-indexeddb/auto";
 import { deleteDB } from "idb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  runBoot,
-  type BootContext,
-  type BootError,
-} from "../src/boot/boot";
+import { runBoot, type BootContext, type BootError } from "../src/boot/boot";
 import { BIOS_LOGO } from "../src/boot/post";
 import { IndexedDbVfs, MemoryVfs, type Vfs } from "../src/vfs";
 
@@ -114,9 +110,7 @@ describe("runBoot", () => {
   it("uses a four-line ASCII logo within 50 columns", () => {
     expect(BIOS_LOGO).toHaveLength(4);
     expect(
-      BIOS_LOGO.every(
-        (line) => line.length <= 50 && line.trim().length > 0,
-      ),
+      BIOS_LOGO.every((line) => line.length <= 50 && line.trim().length > 0),
     ).toBe(true);
   });
 
@@ -237,9 +231,7 @@ describe("runBoot", () => {
       ),
     );
     const screen = root.querySelector("#boot-screen");
-    expect(screen?.textContent ?? "").toContain(
-      "DeskWeb BIOS v0.8.0 «Beige»",
-    );
+    expect(screen?.textContent ?? "").toContain("DeskWeb BIOS v0.8.0 «Beige»");
     expect(screen?.textContent ?? "").toContain("BIOS Version : 0.5.3");
     expect(screen?.textContent ?? "").toContain("Press ENTER to continue...");
 
@@ -263,9 +255,7 @@ describe("runBoot", () => {
     expect(text).toContain(
       "Main Processor : Web CPU @ 60 Hz (logical cores: 8)",
     );
-    expect(text).toContain(
-      "Memory Test : 640K OK (system RAM: 8 GB approx.)",
-    );
+    expect(text).toContain("Memory Test : 640K OK (system RAM: 8 GB approx.)");
   });
 
   it("falls back to unavailable when navigator hardware hints are missing", async () => {
@@ -276,9 +266,7 @@ describe("runBoot", () => {
     expect(text).toContain(
       "Main Processor : Web CPU @ 60 Hz (logical cores: unavailable)",
     );
-    expect(text).toContain(
-      "Memory Test : 640K OK (system RAM: unavailable)",
-    );
+    expect(text).toContain("Memory Test : 640K OK (system RAM: unavailable)");
   });
 
   it("treats invalid navigator hardware hints as unavailable", async () => {
@@ -309,7 +297,8 @@ describe("runBoot", () => {
       }
       return {
         ...actual,
-        IndexedDbVfs: FailingIndexedDbVfs as unknown as typeof actual.IndexedDbVfs,
+        IndexedDbVfs:
+          FailingIndexedDbVfs as unknown as typeof actual.IndexedDbVfs,
         MemoryVfs: FailingMemoryVfs as unknown as typeof actual.MemoryVfs,
       };
     });

@@ -2,6 +2,9 @@ import "./styles/palette.css";
 import "./styles/base.css";
 import "./apps/apps.css";
 import "./wm/styles.css";
+import "./styles/pwa.css";
+import "./styles/a11y.css";
+import { registerSW } from "virtual:pwa-register";
 import { registerApps } from "./apps";
 import { runBoot } from "./boot/boot";
 import {
@@ -13,6 +16,8 @@ import {
   type FileOpenEvent,
 } from "./kernel/bus";
 import { initPersistence } from "./persistence/desktop";
+import { installPrompt } from "./pwa/install";
+import { PwaOfflineBanner, PwaUpdateBanner } from "./pwa/notices";
 import {
   RELOAD_REQUEST_EVENT,
   WM_RESET_LAYOUT_EVENT,
@@ -48,6 +53,35 @@ function isPngPath(path: string): boolean {
 // Apply the persisted theme, wallpaper and accent before the desktop mounts.
 applyStoredSettings(document);
 
+// PWA: capture installability early and show a reload prompt for a waiting
+// service worker instead of silently updating behind the user's back.
+installPrompt.attach();
+const updateBanner = new PwaUpdateBanner(document, {
+  onReload: () => {
+    void updateServiceWorker?.(true);
+  },
+});
+const offlineBanner = new PwaOfflineBanner(document);
+document.body.append(updateBanner.element, offlineBanner.element);
+let updateServiceWorker: ((reloadPage?: boolean) => Promise<void>) | null =
+  null;
+updateServiceWorker = registerSW({
+  immediate: true,
+  onNeedRefresh: () => {
+    updateBanner.show();
+  },
+  onOfflineReady: () => {
+    offlineBanner.show();
+  },
+  onRegisterError: (error) => {
+    console.warn(
+      `DeskWeb: service worker registration failed: ${
+        error instanceof Error ? error.message : String(error)
+      }`,
+    );
+  },
+});
+
 const root = document.querySelector<HTMLElement>("#app");
 
 if (root) {
@@ -78,9 +112,7 @@ if (root) {
           shellHost.hidden = false;
           shellHost.querySelector<HTMLInputElement>(".terminal-input")?.focus();
         }
-        context.shell.context.io.writeLine(
-          "Type 'exit' to power off DeskWeb.",
-        );
+        context.shell.context.io.writeLine("Type 'exit' to power off DeskWeb.");
       };
 
       const showWindowManager = (): void => {

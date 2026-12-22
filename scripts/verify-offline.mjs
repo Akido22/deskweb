@@ -1,10 +1,12 @@
 import { spawn } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 import { findBrowser, waitForServer } from "./browser-utils.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const SW_PATH = join(ROOT, "dist", "sw.js");
 const PORT = Number.parseInt(process.env.DESKWEB_VERIFY_PORT ?? "4173", 10);
 const BASE_URL = `http://127.0.0.1:${PORT}/`;
 
@@ -63,6 +65,7 @@ const preview = spawn(
 );
 
 let browser;
+let originalServiceWorker;
 try {
   await waitForServer(BASE_URL);
   browser = await chromium.launch({
@@ -81,7 +84,9 @@ try {
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
   });
-  if (!(await page.evaluate(() => Boolean(navigator.serviceWorker.controller)))) {
+  if (
+    !(await page.evaluate(() => Boolean(navigator.serviceWorker.controller)))
+  ) {
     await page.reload({ waitUntil: "load" });
     await page.waitForFunction(
       () => Boolean(navigator.serviceWorker.controller),
@@ -100,13 +105,39 @@ try {
 
   await passBoot(page);
 
+  // A new service worker revision must offer an explicit update instead of
+  // silently swapping the running application.
+  originalServiceWorker = readFileSync(SW_PATH, "utf8");
+  writeFileSync(
+    SW_PATH,
+    `${originalServiceWorker}\n// verify-offline: simulated new release\n`,
+  );
+  await page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.getRegistration();
+    await registration?.update();
+  });
+  await page.waitForSelector(".pwa-update-banner:not([hidden])", {
+    timeout: 15_000,
+  });
+  await page.locator(".pwa-update-later").click();
+  if (await page.locator(".pwa-update-banner").isVisible()) {
+    throw new Error("PWA update banner did not close after Later");
+  }
+  await page.reload({ waitUntil: "load" });
+  await passBoot(page);
+  await page.waitForSelector(".pwa-update-banner:not([hidden])", {
+    timeout: 15_000,
+  });
+  const reloadNavigation = page.waitForNavigation({ waitUntil: "load" });
+  await page.locator(".pwa-update-reload").click();
+  await reloadNavigation;
+  await passBoot(page);
+
   await context.setOffline(true);
   await page.reload({ waitUntil: "load" });
   await passBoot(page);
 
-  const scriptCount = await page.evaluate(
-    () => document.scripts.length,
-  );
+  const scriptCount = await page.evaluate(() => document.scripts.length);
   if (scriptCount === 0) {
     throw new Error("Offline page did not load application scripts");
   }
@@ -124,5 +155,8 @@ try {
   process.exitCode = 1;
 } finally {
   await browser?.close();
+  if (originalServiceWorker !== undefined) {
+    writeFileSync(SW_PATH, originalServiceWorker);
+  }
   preview.kill();
 }

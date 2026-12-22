@@ -12,7 +12,11 @@ function formatNumber(value: number): string {
   return String(rounded);
 }
 
-function calculate(left: number, right: number, operator: string): number | null {
+function calculate(
+  left: number,
+  right: number,
+  operator: string,
+): number | null {
   switch (operator) {
     case "+":
       return left + right;

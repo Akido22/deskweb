@@ -38,8 +38,6 @@ export const dir: CommandHandler = async (ctx, args) => {
       );
     }
   }
-  ctx.io.writeLine(
-    `         ${fileCount} file(s)          ${fileBytes} bytes`,
-  );
+  ctx.io.writeLine(`         ${fileCount} file(s)          ${fileBytes} bytes`);
   return 0;
 };

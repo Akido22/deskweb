@@ -4,8 +4,7 @@
  */
 
 export type Result<T, E = VfsError> =
-  | { ok: true; value: T }
-  | { ok: false; error: E };
+  { ok: true; value: T } | { ok: false; error: E };
 
 export type VfsErrorCode =
   | "E_NOT_FOUND"
@@ -196,11 +195,7 @@ export function normalizePathResult(
     }
 
     if (!/^[cC]:\\/.test(normalizedCwd)) {
-      return fail(
-        "E_INVALID_PATH",
-        `Invalid current directory: ${cwd}`,
-        cwd,
-      );
+      return fail("E_INVALID_PATH", `Invalid current directory: ${cwd}`, cwd);
     }
 
     let combined: string;

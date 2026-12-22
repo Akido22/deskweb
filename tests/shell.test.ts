@@ -1,18 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  AppRegistryImpl,
-  type AppDefinition,
-} from "../src/kernel/apps";
-import {
-  APP_OPEN_EVENT,
-  POWER_OFF_EVENT,
-  kernelBus,
-} from "../src/kernel/bus";
+import { AppRegistryImpl, type AppDefinition } from "../src/kernel/apps";
+import { APP_OPEN_EVENT, POWER_OFF_EVENT, kernelBus } from "../src/kernel/bus";
 import { CommandHistory } from "../src/shell/history";
-import {
-  Shell,
-  type ShellMode,
-} from "../src/shell/shell";
+import { Shell, type ShellMode } from "../src/shell/shell";
 import {
   DomTerminalIO,
   type KeyEvent,
@@ -218,12 +208,18 @@ describe("Shell commands", () => {
     await shell.executeLine("echo data > a.txt");
     await shell.executeLine("copy a.txt b.txt");
     await shell.executeLine("move b.txt c.txt");
-    expect(await vfs.readFile("C:\\a.txt")).toEqual({ ok: true, value: "data" });
+    expect(await vfs.readFile("C:\\a.txt")).toEqual({
+      ok: true,
+      value: "data",
+    });
     expect(await vfs.readFile("C:\\b.txt")).toEqual({
       ok: false,
       error: expect.objectContaining({ code: "E_NOT_FOUND" }),
     });
-    expect(await vfs.readFile("C:\\c.txt")).toEqual({ ok: true, value: "data" });
+    expect(await vfs.readFile("C:\\c.txt")).toEqual({
+      ok: true,
+      value: "data",
+    });
   });
 
   it("run notepad in fullscreen explains that GUI mode is required", async () => {
@@ -373,10 +369,7 @@ describe("Shell expansion commands", () => {
 
   it("more shows long files with page markers", async () => {
     const { shell, io, vfs } = makeHarness();
-    const lines = Array.from(
-      { length: 45 },
-      (_, index) => `line ${index + 1}`,
-    );
+    const lines = Array.from({ length: 45 }, (_, index) => `line ${index + 1}`);
     await vfs.writeFile("C:\\long.txt", lines.join("\n"));
     await shell.executeLine("more long.txt");
     expect(io.output).toContain("line 1");
@@ -737,9 +730,8 @@ describe("DOM terminal clipboard", () => {
     };
     const restoreClipboard = setClipboard(clipboard);
     try {
-      const input = container.querySelector<HTMLInputElement>(
-        ".terminal-input",
-      );
+      const input =
+        container.querySelector<HTMLInputElement>(".terminal-input");
       expect(input).not.toBeNull();
       io.setInputLine("dir");
       input?.setSelectionRange(0, 3);

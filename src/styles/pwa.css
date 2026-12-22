@@ -1,0 +1,48 @@
+.pwa-banner {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  z-index: 500;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: min(620px, calc(100vw - 24px));
+  padding: 6px 10px;
+  border: 2px solid #000000;
+  border-radius: 0;
+  background: var(--color-button-bg);
+  color: #000000;
+  box-shadow: 2px 2px 0 #000000;
+  font-family: "Courier New", monospace;
+  font-size: 12px;
+  line-height: 16px;
+  transform: translateX(-50%);
+}
+
+.pwa-banner-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.pwa-banner-action {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border: 2px solid #000000;
+  border-radius: 0;
+  background: var(--color-button-bg);
+  color: #000000;
+  font-family: "Courier New", monospace;
+  font-size: 12px;
+  line-height: 16px;
+  cursor: pointer;
+}
+
+.pwa-banner-action:hover:not(:disabled) {
+  background: var(--color-button-hover);
+}
+
+.pwa-banner-action:disabled {
+  color: #808080;
+  cursor: default;
+}

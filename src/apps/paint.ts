@@ -29,12 +29,7 @@ const HISTORY_LIMIT = 40;
 const ZOOM_LEVELS = [100, 200, 400] as const;
 
 type PaintTool =
-  | "pencil"
-  | "line"
-  | "rectangle"
-  | "ellipse"
-  | "fill"
-  | "eraser";
+  "pencil" | "line" | "rectangle" | "ellipse" | "fill" | "eraser";
 
 const PAINT_TOOLS: Array<{ id: PaintTool; label: string }> = [
   { id: "pencil", label: "Pencil" },
@@ -192,7 +187,10 @@ export const paintApp: AppDefinition = {
       button.className = "app-button paint-tool";
       button.dataset["tool"] = tool.id;
       button.textContent = tool.label;
-      button.setAttribute("aria-pressed", tool.id === "pencil" ? "true" : "false");
+      button.setAttribute(
+        "aria-pressed",
+        tool.id === "pencil" ? "true" : "false",
+      );
       button.title = tool.label;
       toolsRow.append(button);
       toolButtons.set(tool.id, button);
@@ -581,9 +579,7 @@ export const paintApp: AppDefinition = {
       return filled;
     };
 
-    const pointerPoint = (
-      event: PointerEvent,
-    ): { x: number; y: number } => {
+    const pointerPoint = (event: PointerEvent): { x: number; y: number } => {
       const rect = canvas.getBoundingClientRect();
       const scaleX = rect.width > 0 ? CANVAS_WIDTH / rect.width : 1;
       const scaleY = rect.height > 0 ? CANVAS_HEIGHT / rect.height : 1;
@@ -743,14 +739,7 @@ export const paintApp: AppDefinition = {
       }
       const point = pointerPoint(event);
       if (currentTool === "pencil" || currentTool === "eraser") {
-        drawLine(
-          context,
-          lastX,
-          lastY,
-          point.x,
-          point.y,
-          activeStrokeColor(),
-        );
+        drawLine(context, lastX, lastY, point.x, point.y, activeStrokeColor());
         lastX = point.x;
         lastY = point.y;
         return;
@@ -873,7 +862,8 @@ export const paintApp: AppDefinition = {
         gridCanvas.height = cssHeight;
       }
       context.clearRect(0, 0, cssWidth, cssHeight);
-      const step = (zoomPercent >= 400 ? 1 : zoomPercent >= 200 ? 2 : 8) * scale;
+      const step =
+        (zoomPercent >= 400 ? 1 : zoomPercent >= 200 ? 2 : 8) * scale;
       context.fillStyle = "#808080";
       for (let x = 0; x <= cssWidth; x += step) {
         context.fillRect(Math.min(x, cssWidth - 1), 0, 1, cssHeight);

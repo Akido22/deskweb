@@ -64,7 +64,8 @@ export function computeTiledRects(
   }
 
   const columns = count === 1 ? 1 : 2;
-  const rows = count === 1 ? 1 : count === 2 ? 1 : count <= 4 ? 2 : Math.ceil(count / 2);
+  const rows =
+    count === 1 ? 1 : count === 2 ? 1 : count <= 4 ? 2 : Math.ceil(count / 2);
   const cellW = Math.floor(area.w / columns);
   const cellH = Math.floor(area.h / rows);
 

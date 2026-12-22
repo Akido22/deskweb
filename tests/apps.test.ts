@@ -87,7 +87,12 @@ describe("application registration", () => {
   it("registers all ten singleton applications", () => {
     const apps = new AppRegistryImpl();
     registerApps(apps);
-    expect(apps.list().map((definition) => definition.id).sort()).toEqual([
+    expect(
+      apps
+        .list()
+        .map((definition) => definition.id)
+        .sort(),
+    ).toEqual([
       "about",
       "calc",
       "clock",
@@ -99,9 +104,9 @@ describe("application registration", () => {
       "taskmgr",
       "terminal",
     ]);
-    expect(apps.list().every((definition) => definition.singleton === true)).toBe(
-      true,
-    );
+    expect(
+      apps.list().every((definition) => definition.singleton === true),
+    ).toBe(true);
   });
 });
 
@@ -109,7 +114,8 @@ describe("Terminal app", () => {
   it("hosts a working windowed shell", async () => {
     const { ctx } = createContext();
     const instance = createInstance(ctx, "terminal");
-    const input = instance.root.querySelector<HTMLInputElement>(".terminal-input");
+    const input =
+      instance.root.querySelector<HTMLInputElement>(".terminal-input");
     expect(input).not.toBeNull();
     if (!input) {
       return;
@@ -133,18 +139,14 @@ describe("Notepad app", () => {
   it("opens and saves files through the VFS", async () => {
     const { ctx, vfs } = createContext();
     const instance = createInstance(ctx, "notepad");
-    const pathInput = instance.root.querySelector<HTMLInputElement>(
-      ".notepad-path",
-    );
-    const editor = instance.root.querySelector<HTMLTextAreaElement>(
-      ".notepad-editor",
-    );
-    const openButton = instance.root.querySelector<HTMLButtonElement>(
-      ".notepad-open",
-    );
-    const saveButton = instance.root.querySelector<HTMLButtonElement>(
-      ".notepad-save",
-    );
+    const pathInput =
+      instance.root.querySelector<HTMLInputElement>(".notepad-path");
+    const editor =
+      instance.root.querySelector<HTMLTextAreaElement>(".notepad-editor");
+    const openButton =
+      instance.root.querySelector<HTMLButtonElement>(".notepad-open");
+    const saveButton =
+      instance.root.querySelector<HTMLButtonElement>(".notepad-save");
     const status = instance.root.querySelector<HTMLElement>(".notepad-status");
     if (!pathInput || !editor || !openButton || !saveButton) {
       throw new Error("Notepad controls missing");
@@ -174,7 +176,8 @@ describe("Notepad app", () => {
     instance.onArgs?.({ path: "C:\\opened.txt" });
     await tick();
     expect(
-      instance.root.querySelector<HTMLTextAreaElement>(".notepad-editor")?.value,
+      instance.root.querySelector<HTMLTextAreaElement>(".notepad-editor")
+        ?.value,
     ).toBe("opened by argument");
     expect(
       instance.root.querySelector<HTMLInputElement>(".notepad-path")?.value,
@@ -184,21 +187,18 @@ describe("Notepad app", () => {
   it("confirms before New discards a modified document", async () => {
     const { ctx } = createContext();
     const instance = createInstance(ctx, "notepad");
-    const editor = instance.root.querySelector<HTMLTextAreaElement>(
-      ".notepad-editor",
-    );
-    const newButton = instance.root.querySelector<HTMLButtonElement>(
-      ".notepad-new",
-    );
+    const editor =
+      instance.root.querySelector<HTMLTextAreaElement>(".notepad-editor");
+    const newButton =
+      instance.root.querySelector<HTMLButtonElement>(".notepad-new");
     const overlay = instance.root.querySelector<HTMLElement>(
       ".notepad-dialog-overlay",
     );
     const cancel = instance.root.querySelector<HTMLButtonElement>(
       ".notepad-dialog-cancel",
     );
-    const confirm = instance.root.querySelector<HTMLButtonElement>(
-      ".notepad-dialog-ok",
-    );
+    const confirm =
+      instance.root.querySelector<HTMLButtonElement>(".notepad-dialog-ok");
     if (!editor || !newButton || !overlay || !cancel || !confirm) {
       throw new Error("Notepad New controls missing");
     }
@@ -208,8 +208,9 @@ describe("Notepad app", () => {
 
     newButton.click();
     expect(overlay.hidden).toBe(false);
-    expect(instance.root.querySelector(".notepad-dialog-message")?.textContent)
-      .toContain("Discard");
+    expect(
+      instance.root.querySelector(".notepad-dialog-message")?.textContent,
+    ).toContain("Discard");
     cancel.click();
     expect(overlay.hidden).toBe(true);
     expect(editor.value).toBe("unsaved");
@@ -230,21 +231,18 @@ describe("Notepad app", () => {
   it("saves a document to a new path through the Save As dialog", async () => {
     const { ctx, vfs } = createContext();
     const instance = createInstance(ctx, "notepad");
-    const editor = instance.root.querySelector<HTMLTextAreaElement>(
-      ".notepad-editor",
-    );
-    const saveAs = instance.root.querySelector<HTMLButtonElement>(
-      ".notepad-save-as",
-    );
+    const editor =
+      instance.root.querySelector<HTMLTextAreaElement>(".notepad-editor");
+    const saveAs =
+      instance.root.querySelector<HTMLButtonElement>(".notepad-save-as");
     const overlay = instance.root.querySelector<HTMLElement>(
       ".notepad-dialog-overlay",
     );
     const dialogInput = instance.root.querySelector<HTMLInputElement>(
       ".notepad-dialog-input",
     );
-    const dialogOk = instance.root.querySelector<HTMLButtonElement>(
-      ".notepad-dialog-ok",
-    );
+    const dialogOk =
+      instance.root.querySelector<HTMLButtonElement>(".notepad-dialog-ok");
     const dialogError = instance.root.querySelector<HTMLElement>(
       ".notepad-dialog-error",
     );
@@ -273,8 +271,9 @@ describe("Notepad app", () => {
     expect(
       instance.root.querySelector<HTMLInputElement>(".notepad-path")?.value,
     ).toBe("C:\\saved-as.txt");
-    expect(instance.root.querySelector(".notepad-dirty")?.hasAttribute("hidden"))
-      .toBe(true);
+    expect(
+      instance.root.querySelector(".notepad-dirty")?.hasAttribute("hidden"),
+    ).toBe(true);
     expect(
       instance.root.querySelector<HTMLElement>(".notepad-status")?.textContent,
     ).toContain("Saved");
@@ -283,18 +282,14 @@ describe("Notepad app", () => {
   it("marks the buffer as modified and clears the marker after saving", async () => {
     const { ctx } = createContext();
     const instance = createInstance(ctx, "notepad");
-    const editor = instance.root.querySelector<HTMLTextAreaElement>(
-      ".notepad-editor",
-    );
-    const pathInput = instance.root.querySelector<HTMLInputElement>(
-      ".notepad-path",
-    );
-    const saveButton = instance.root.querySelector<HTMLButtonElement>(
-      ".notepad-save",
-    );
-    const dirtyBadge = instance.root.querySelector<HTMLElement>(
-      ".notepad-dirty",
-    );
+    const editor =
+      instance.root.querySelector<HTMLTextAreaElement>(".notepad-editor");
+    const pathInput =
+      instance.root.querySelector<HTMLInputElement>(".notepad-path");
+    const saveButton =
+      instance.root.querySelector<HTMLButtonElement>(".notepad-save");
+    const dirtyBadge =
+      instance.root.querySelector<HTMLElement>(".notepad-dirty");
     if (!editor || !pathInput || !saveButton || !dirtyBadge) {
       throw new Error("Notepad dirty-state controls missing");
     }
@@ -314,9 +309,8 @@ describe("Notepad app", () => {
   it("finds and replaces text, including Replace All", () => {
     const { ctx } = createContext();
     const instance = createInstance(ctx, "notepad");
-    const editor = instance.root.querySelector<HTMLTextAreaElement>(
-      ".notepad-editor",
-    );
+    const editor =
+      instance.root.querySelector<HTMLTextAreaElement>(".notepad-editor");
     const findToggle = instance.root.querySelector<HTMLButtonElement>(
       ".notepad-find-toggle",
     );
@@ -326,9 +320,8 @@ describe("Notepad app", () => {
     const replaceInput = instance.root.querySelector<HTMLInputElement>(
       ".notepad-replace-input",
     );
-    const findNext = instance.root.querySelector<HTMLButtonElement>(
-      ".notepad-find-next",
-    );
+    const findNext =
+      instance.root.querySelector<HTMLButtonElement>(".notepad-find-next");
     const replaceOne = instance.root.querySelector<HTMLButtonElement>(
       ".notepad-replace-one",
     );
@@ -380,9 +373,8 @@ describe("Notepad app", () => {
   it("toggles word wrap and keeps line numbers in sync with edits", () => {
     const { ctx } = createContext();
     const instance = createInstance(ctx, "notepad");
-    const editor = instance.root.querySelector<HTMLTextAreaElement>(
-      ".notepad-editor",
-    );
+    const editor =
+      instance.root.querySelector<HTMLTextAreaElement>(".notepad-editor");
     const wrap = instance.root.querySelector<HTMLInputElement>(".notepad-wrap");
     const gutter = instance.root.querySelector<HTMLElement>(".notepad-lines");
     const status = instance.root.querySelector<HTMLElement>(".notepad-status");
@@ -430,9 +422,7 @@ describe("Notepad app", () => {
 
     const second = createInstance(ctx, "notepad");
     const values = Array.from(
-      second.root.querySelectorAll<HTMLOptionElement>(
-        ".notepad-recent option",
-      ),
+      second.root.querySelectorAll<HTMLOptionElement>(".notepad-recent option"),
     ).map((option) => option.value);
     expect(values).toContain("c:\\opened.txt");
 
@@ -441,12 +431,10 @@ describe("Notepad app", () => {
       JSON.stringify(["c:\\missing.txt"]),
     );
     const third = createInstance(ctx, "notepad");
-    const select = third.root.querySelector<HTMLSelectElement>(
-      ".notepad-recent",
-    );
-    const editor = third.root.querySelector<HTMLTextAreaElement>(
-      ".notepad-editor",
-    );
+    const select =
+      third.root.querySelector<HTMLSelectElement>(".notepad-recent");
+    const editor =
+      third.root.querySelector<HTMLTextAreaElement>(".notepad-editor");
     const status = third.root.querySelector<HTMLElement>(".notepad-status");
     if (!select || !editor || !status) {
       throw new Error("Notepad recent controls missing");
@@ -477,12 +465,10 @@ describe("Notepad app", () => {
   it("handles Ctrl+S, Ctrl+N, Ctrl+F and Ctrl+O shortcuts inside the window", async () => {
     const { ctx, vfs } = createContext();
     const instance = createInstance(ctx, "notepad");
-    const editor = instance.root.querySelector<HTMLTextAreaElement>(
-      ".notepad-editor",
-    );
-    const pathInput = instance.root.querySelector<HTMLInputElement>(
-      ".notepad-path",
-    );
+    const editor =
+      instance.root.querySelector<HTMLTextAreaElement>(".notepad-editor");
+    const pathInput =
+      instance.root.querySelector<HTMLInputElement>(".notepad-path");
     const findInput = instance.root.querySelector<HTMLInputElement>(
       ".notepad-find-input",
     );
@@ -582,12 +568,10 @@ describe("File Manager app", () => {
       ) ?? undefined;
 
     expect(findEntry("DESKWEB")).toBeDefined();
-    const nameInput = instance.root.querySelector<HTMLInputElement>(
-      ".fm-name-input",
-    );
-    const mkdirButton = instance.root.querySelector<HTMLButtonElement>(
-      ".fm-mkdir",
-    );
+    const nameInput =
+      instance.root.querySelector<HTMLInputElement>(".fm-name-input");
+    const mkdirButton =
+      instance.root.querySelector<HTMLButtonElement>(".fm-mkdir");
     if (!nameInput || !mkdirButton) {
       throw new Error("File Manager controls missing");
     }
@@ -640,9 +624,7 @@ describe("File Manager app", () => {
       const instance = createInstance(ctx, "fm");
       await tick();
       instance.root
-        .querySelector<HTMLButtonElement>(
-          '.fm-entry[data-name="AUTOEXEC.BAT"]',
-        )
+        .querySelector<HTMLButtonElement>('.fm-entry[data-name="AUTOEXEC.BAT"]')
         ?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
       expect(received).toEqual([{ path: "c:\\autoexec.bat" }]);
     } finally {
@@ -655,7 +637,8 @@ describe("File Manager app", () => {
     const instance = createInstance(ctx, "fm");
     await tick();
 
-    const address = instance.root.querySelector<HTMLInputElement>(".fm-address");
+    const address =
+      instance.root.querySelector<HTMLInputElement>(".fm-address");
     if (!address) {
       throw new Error("File Manager address bar missing");
     }
@@ -689,12 +672,10 @@ describe("File Manager app", () => {
     const instance = createInstance(ctx, "fm");
     await tick();
 
-    const nameInput = instance.root.querySelector<HTMLInputElement>(
-      ".fm-name-input",
-    );
-    const newFileButton = instance.root.querySelector<HTMLButtonElement>(
-      ".fm-new-file",
-    );
+    const nameInput =
+      instance.root.querySelector<HTMLInputElement>(".fm-name-input");
+    const newFileButton =
+      instance.root.querySelector<HTMLButtonElement>(".fm-new-file");
     const status = instance.root.querySelector<HTMLElement>(".fm-status");
     if (!nameInput || !newFileButton) {
       throw new Error("File Manager controls missing");
@@ -732,12 +713,10 @@ describe("File Manager app", () => {
         cancelable: true,
       }),
     );
-    const dialogOverlay = instance.root.querySelector<HTMLElement>(
-      ".fm-dialog-overlay",
-    );
-    const dialogInput = instance.root.querySelector<HTMLInputElement>(
-      ".fm-dialog-input",
-    );
+    const dialogOverlay =
+      instance.root.querySelector<HTMLElement>(".fm-dialog-overlay");
+    const dialogInput =
+      instance.root.querySelector<HTMLInputElement>(".fm-dialog-input");
     if (!dialogOverlay || !dialogInput) {
       throw new Error("Rename dialog missing");
     }
@@ -842,9 +821,8 @@ describe("File Manager app", () => {
     row?.click();
     instance.root.querySelector<HTMLButtonElement>(".fm-delete")?.click();
     const dialogBox = instance.root.querySelector<HTMLElement>(".fm-dialog");
-    const dialogOverlay = instance.root.querySelector<HTMLElement>(
-      ".fm-dialog-overlay",
-    );
+    const dialogOverlay =
+      instance.root.querySelector<HTMLElement>(".fm-dialog-overlay");
     if (!dialogBox || !dialogOverlay) {
       throw new Error("Delete dialog missing");
     }
@@ -920,9 +898,9 @@ describe("File Manager app", () => {
       throw new Error("File Manager context menu elements missing");
     }
     const labels = (): string[] =>
-      Array.from(
-        menu.querySelectorAll<HTMLButtonElement>(".fm-menu-item"),
-      ).map((item) => item.textContent ?? "");
+      Array.from(menu.querySelectorAll<HTMLButtonElement>(".fm-menu-item")).map(
+        (item) => item.textContent ?? "",
+      );
 
     row.dispatchEvent(
       new MouseEvent("contextmenu", {
@@ -960,14 +938,11 @@ describe("File Manager app", () => {
     expect(labels()).toEqual(
       expect.arrayContaining(["New File", "New Folder", "Paste", "Refresh"]),
     );
-    document.body.dispatchEvent(
-      new MouseEvent("mousedown", { bubbles: true }),
-    );
+    document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
     expect(menu.hidden).toBe(true);
 
-    const nameInput = instance.root.querySelector<HTMLInputElement>(
-      ".fm-name-input",
-    );
+    const nameInput =
+      instance.root.querySelector<HTMLInputElement>(".fm-name-input");
     if (!nameInput) {
       throw new Error("File Manager name input missing");
     }
@@ -980,9 +955,7 @@ describe("File Manager app", () => {
         clientY: 2,
       }),
     );
-    Array.from(
-      menu.querySelectorAll<HTMLButtonElement>(".fm-menu-item"),
-    )
+    Array.from(menu.querySelectorAll<HTMLButtonElement>(".fm-menu-item"))
       .find((item) => item.textContent === "New File")
       ?.click();
     await tick();
@@ -1025,12 +998,10 @@ describe("File Manager app", () => {
       instance.root.querySelector('.fm-entry[data-name="DROP.TXT"]'),
     ).toBeNull();
 
-    const nameInput = instance.root.querySelector<HTMLInputElement>(
-      ".fm-name-input",
-    );
-    const newFileButton = instance.root.querySelector<HTMLButtonElement>(
-      ".fm-new-file",
-    );
+    const nameInput =
+      instance.root.querySelector<HTMLInputElement>(".fm-name-input");
+    const newFileButton =
+      instance.root.querySelector<HTMLButtonElement>(".fm-new-file");
     if (!nameInput || !newFileButton) {
       throw new Error("File Manager controls missing");
     }
@@ -1125,12 +1096,7 @@ function installPaintCanvasMock(): PaintCanvasMock {
       paintSpan(x, y, w, h, [0, 0, 0, 0]);
     },
     drawImage: vi.fn(),
-    getImageData(
-      _x: number,
-      _y: number,
-      w: number,
-      h: number,
-    ): ImageData {
+    getImageData(_x: number, _y: number, w: number, h: number): ImageData {
       return {
         data: new Uint8ClampedArray(data),
         width: w,
@@ -1198,9 +1164,8 @@ describe("Paint app", () => {
   it("provides a 320×200 canvas and a 16-color palette", () => {
     const { ctx } = createContext();
     const instance = createInstance(ctx, "paint");
-    const canvas = instance.root.querySelector<HTMLCanvasElement>(
-      ".paint-canvas",
-    );
+    const canvas =
+      instance.root.querySelector<HTMLCanvasElement>(".paint-canvas");
     expect(canvas?.width).toBe(320);
     expect(canvas?.height).toBe(200);
     const swatches = instance.root.querySelectorAll(".paint-swatch");
@@ -1218,12 +1183,10 @@ describe("Paint app", () => {
       "data:image/png;base64,AAAA",
     );
     const instance = createInstance(ctx, "paint");
-    const pathInput = instance.root.querySelector<HTMLInputElement>(
-      ".paint-path",
-    );
-    const saveButton = instance.root.querySelector<HTMLButtonElement>(
-      ".paint-save",
-    );
+    const pathInput =
+      instance.root.querySelector<HTMLInputElement>(".paint-path");
+    const saveButton =
+      instance.root.querySelector<HTMLButtonElement>(".paint-save");
     const status = instance.root.querySelector<HTMLElement>(".paint-status");
     if (!pathInput || !saveButton) {
       throw new Error("Paint controls missing");
@@ -1303,12 +1266,10 @@ describe("Paint app", () => {
     const { ctx, vfs } = createContext();
     await vfs.writeFile("C:\\DESKWEB\\DOCS\\BROKEN.PNG", "not an image");
     const instance = createInstance(ctx, "paint");
-    const pathInput = instance.root.querySelector<HTMLInputElement>(
-      ".paint-path",
-    );
-    const openButton = instance.root.querySelector<HTMLButtonElement>(
-      ".paint-open",
-    );
+    const pathInput =
+      instance.root.querySelector<HTMLInputElement>(".paint-path");
+    const openButton =
+      instance.root.querySelector<HTMLButtonElement>(".paint-open");
     const status = instance.root.querySelector<HTMLElement>(".paint-status");
     if (!pathInput || !openButton) {
       throw new Error("Paint controls missing");
@@ -1324,15 +1285,12 @@ describe("Paint app", () => {
     const { ctx } = createContext();
     const mock = installPaintCanvasMock();
     const instance = createInstance(ctx, "paint");
-    const canvas = instance.root.querySelector<HTMLCanvasElement>(
-      ".paint-canvas",
-    );
-    const undoButton = instance.root.querySelector<HTMLButtonElement>(
-      ".paint-undo",
-    );
-    const redoButton = instance.root.querySelector<HTMLButtonElement>(
-      ".paint-redo",
-    );
+    const canvas =
+      instance.root.querySelector<HTMLCanvasElement>(".paint-canvas");
+    const undoButton =
+      instance.root.querySelector<HTMLButtonElement>(".paint-undo");
+    const redoButton =
+      instance.root.querySelector<HTMLButtonElement>(".paint-redo");
     if (!canvas || !undoButton || !redoButton) {
       throw new Error("Paint controls missing");
     }
@@ -1384,9 +1342,8 @@ describe("Paint app", () => {
     const { ctx } = createContext();
     const mock = installPaintCanvasMock();
     const instance = createInstance(ctx, "paint");
-    const canvas = instance.root.querySelector<HTMLCanvasElement>(
-      ".paint-canvas",
-    );
+    const canvas =
+      instance.root.querySelector<HTMLCanvasElement>(".paint-canvas");
     const red = instance.root.querySelector<HTMLButtonElement>(
       '.paint-swatch[data-color="#ff0000"]',
     );
@@ -1414,9 +1371,8 @@ describe("Paint app", () => {
     const { ctx } = createContext();
     const mock = installPaintCanvasMock();
     const instance = createInstance(ctx, "paint");
-    const canvas = instance.root.querySelector<HTMLCanvasElement>(
-      ".paint-canvas",
-    );
+    const canvas =
+      instance.root.querySelector<HTMLCanvasElement>(".paint-canvas");
     const red = instance.root.querySelector<HTMLButtonElement>(
       '.paint-swatch[data-color="#ff0000"]',
     );
@@ -1460,9 +1416,8 @@ describe("Paint app", () => {
     const { ctx } = createContext();
     const mock = installPaintCanvasMock();
     const instance = createInstance(ctx, "paint");
-    const canvas = instance.root.querySelector<HTMLCanvasElement>(
-      ".paint-canvas",
-    );
+    const canvas =
+      instance.root.querySelector<HTMLCanvasElement>(".paint-canvas");
     if (!canvas) {
       throw new Error("Paint canvas missing");
     }
@@ -1479,14 +1434,12 @@ describe("Paint app", () => {
     const { ctx } = createContext();
     installPaintCanvasMock();
     const instance = createInstance(ctx, "paint");
-    const canvas = instance.root.querySelector<HTMLCanvasElement>(
-      ".paint-canvas",
-    );
+    const canvas =
+      instance.root.querySelector<HTMLCanvasElement>(".paint-canvas");
     const grid = instance.root.querySelector<HTMLCanvasElement>(".paint-grid");
     const zoom = instance.root.querySelector<HTMLSelectElement>(".paint-zoom");
-    const gridButton = instance.root.querySelector<HTMLButtonElement>(
-      ".paint-grid-toggle",
-    );
+    const gridButton =
+      instance.root.querySelector<HTMLButtonElement>(".paint-grid-toggle");
     if (!canvas || !grid || !zoom || !gridButton) {
       throw new Error("Paint view controls missing");
     }
@@ -1510,24 +1463,21 @@ describe("Paint app", () => {
       "data:image/png;base64,AAAA",
     );
     const instance = createInstance(ctx, "paint");
-    const saveAs = instance.root.querySelector<HTMLButtonElement>(
-      ".paint-save-as",
-    );
+    const saveAs =
+      instance.root.querySelector<HTMLButtonElement>(".paint-save-as");
     const overlay = instance.root.querySelector<HTMLElement>(
       ".paint-dialog-overlay",
     );
     const dialogInput = instance.root.querySelector<HTMLInputElement>(
       ".paint-dialog-input",
     );
-    const dialogOk = instance.root.querySelector<HTMLButtonElement>(
-      ".paint-dialog-ok",
-    );
+    const dialogOk =
+      instance.root.querySelector<HTMLButtonElement>(".paint-dialog-ok");
     const dialogTitle = instance.root.querySelector<HTMLElement>(
       ".paint-dialog-title",
     );
-    const pathInput = instance.root.querySelector<HTMLInputElement>(
-      ".paint-path",
-    );
+    const pathInput =
+      instance.root.querySelector<HTMLInputElement>(".paint-path");
     if (
       !saveAs ||
       !overlay ||
@@ -1564,7 +1514,10 @@ describe("Paint app", () => {
       value: "data:image/png;base64,AAAA",
     });
 
-    await vfs.writeFile("C:\\DESKWEB\\DOCS\\TWO.PNG", "data:image/png;base64,BBBB");
+    await vfs.writeFile(
+      "C:\\DESKWEB\\DOCS\\TWO.PNG",
+      "data:image/png;base64,BBBB",
+    );
     saveAs.click();
     dialogInput.value = "C:\\DESKWEB\\DOCS\\TWO.PNG";
     dialogOk.click();

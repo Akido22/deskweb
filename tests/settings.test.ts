@@ -27,6 +27,7 @@ import { Shell } from "../src/shell/shell";
 import type { TerminalIO } from "../src/shell/terminalio";
 import { MemoryVfs } from "../src/vfs";
 import { WM_LAYOUT_STORAGE_KEY } from "../src/wm/layout";
+import { installPrompt } from "../src/pwa/install";
 
 const dummyIO: TerminalIO = {
   write: () => undefined,
@@ -107,7 +108,9 @@ describe("settings store", () => {
 
     const style = document.documentElement.style;
     expect(style.getPropertyValue("--color-desktop-bg")).toBe("#c3b091");
-    expect(style.getPropertyValue("--color-window-inactive-bg")).toBe("#c3b091");
+    expect(style.getPropertyValue("--color-window-inactive-bg")).toBe(
+      "#c3b091",
+    );
     expect(style.getPropertyValue("--color-accent")).toBe("#000080");
     expect(style.getPropertyValue("--color-window-active-bg")).toBe("#000080");
     expect(style.getPropertyValue("--color-icon-selected")).toBe("#000080");
@@ -172,12 +175,12 @@ describe("settings store", () => {
 
     expect(restored.startMode).toBe("gui");
     expect(restored.clock24).toBe(false);
-    expect(document.documentElement.style.getPropertyValue("--color-desktop-bg")).toBe(
-      "#123456",
-    );
-    expect(document.documentElement.style.getPropertyValue("--color-accent")).toBe(
-      "#abcdef",
-    );
+    expect(
+      document.documentElement.style.getPropertyValue("--color-desktop-bg"),
+    ).toBe("#123456");
+    expect(
+      document.documentElement.style.getPropertyValue("--color-accent"),
+    ).toBe("#abcdef");
     expect(document.documentElement.dataset["theme"]).toBe("classic");
     expect(shouldStartInGui()).toBe(true);
   });
@@ -280,8 +283,9 @@ describe("Settings app", () => {
   it("applies theme, wallpaper, accent and start-mode controls immediately", () => {
     const { root } = openSettings();
 
-    const themeSelect =
-      root.querySelector<HTMLSelectElement>(".settings-theme-select");
+    const themeSelect = root.querySelector<HTMLSelectElement>(
+      ".settings-theme-select",
+    );
     expect(themeSelect).not.toBeNull();
     if (!themeSelect) {
       return;
@@ -313,7 +317,9 @@ describe("Settings app", () => {
       document.documentElement.style.getPropertyValue("--color-accent"),
     ).toBe("#ff0000");
     expect(
-      document.documentElement.style.getPropertyValue("--color-window-active-bg"),
+      document.documentElement.style.getPropertyValue(
+        "--color-window-active-bg",
+      ),
     ).toBe("#ff0000");
 
     const gui = root.querySelector<HTMLInputElement>(
@@ -362,8 +368,9 @@ describe("Settings app", () => {
     localStorage.setItem(historyKey, JSON.stringify(["dir"]));
 
     await vfs.writeFile("C:\\scratch.txt", "keep me");
-    const vfsButton =
-      root.querySelector<HTMLButtonElement>(".settings-reset-vfs");
+    const vfsButton = root.querySelector<HTMLButtonElement>(
+      ".settings-reset-vfs",
+    );
     const vfsConfirm = root.querySelector<HTMLElement>(
       '.settings-confirm[data-confirm="vfs"]',
     );
@@ -438,5 +445,58 @@ describe("Settings app", () => {
     expect(layoutSpy).toHaveBeenCalledTimes(1);
     expect(localStorage.getItem(historyKey)).toBe(JSON.stringify(["dir"]));
     window.removeEventListener(WM_RESET_LAYOUT_EVENT, layoutSpy);
+  });
+});
+
+describe("Settings PWA installation", () => {
+  it("enables the Install button only while the install prompt is deferred", async () => {
+    installPrompt.attach();
+    try {
+      let promptCalls = 0;
+      const event = new Event("beforeinstallprompt", { cancelable: true });
+      Object.defineProperties(event, {
+        prompt: {
+          value: () => {
+            promptCalls += 1;
+            return Promise.resolve();
+          },
+        },
+        userChoice: {
+          value: Promise.resolve({ outcome: "accepted", platform: "web" }),
+        },
+      });
+      window.dispatchEvent(event);
+
+      const { root } = openSettings();
+      const button = root.querySelector<HTMLButtonElement>(
+        ".settings-install-button",
+      );
+      const status = root.querySelector<HTMLElement>(
+        ".settings-install-status",
+      );
+      expect(button?.disabled).toBe(false);
+      expect(status?.textContent).toContain("Install DeskWeb as a standalone");
+
+      button?.click();
+      await vi.waitFor(() => {
+        expect(status?.textContent).toContain("Installation accepted");
+      });
+      expect(promptCalls).toBe(1);
+      expect(button?.disabled).toBe(true);
+    } finally {
+      installPrompt.detach();
+    }
+  });
+
+  it("explains the fallback when installation is unavailable", () => {
+    const { root } = openSettings();
+    const button = root.querySelector<HTMLButtonElement>(
+      ".settings-install-button",
+    );
+    const status = root.querySelector<HTMLElement>(".settings-install-status");
+    expect(button?.disabled).toBe(true);
+    expect(status?.textContent).toContain(
+      "Installation is not available in this browser",
+    );
   });
 });

@@ -2,13 +2,7 @@ import { APP_OPEN_EVENT, kernelBus } from "../../kernel/bus";
 import type { CommandHandler } from "../shell";
 import { writeUsage } from "../format";
 
-const RUNNABLE_APPS = new Set([
-  "terminal",
-  "notepad",
-  "calc",
-  "fm",
-  "paint",
-]);
+const RUNNABLE_APPS = new Set(["terminal", "notepad", "calc", "fm", "paint"]);
 
 export const run: CommandHandler = async (ctx, args) => {
   const requested = args[0];
@@ -24,9 +18,7 @@ export const run: CommandHandler = async (ctx, args) => {
   }
 
   if (ctx.mode === "fullscreen") {
-    ctx.io.writeLine(
-      "Application can only run in GUI mode. Type 'win' first.",
-    );
+    ctx.io.writeLine("Application can only run in GUI mode. Type 'win' first.");
     return 1;
   }
 

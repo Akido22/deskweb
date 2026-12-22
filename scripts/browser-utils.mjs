@@ -10,8 +10,7 @@ export function sleep(ms) {
 
 export function findBrowser() {
   const explicit =
-    process.env.CHROME_PATH ??
-    process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
+    process.env.CHROME_PATH ?? process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
   if (explicit && existsSync(explicit)) {
     return explicit;
   }

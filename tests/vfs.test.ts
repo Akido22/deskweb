@@ -23,7 +23,9 @@ function nextDbName(): string {
 
 function valueOf<T>(result: Result<T>): T {
   if (!result.ok) {
-    throw new Error(`Expected ok, got ${result.error.code}: ${result.error.message}`);
+    throw new Error(
+      `Expected ok, got ${result.error.code}: ${result.error.message}`,
+    );
   }
   return result.value;
 }
@@ -205,9 +207,9 @@ describe.each(backends)("$name", ({ create }) => {
     expect(valueOf(await vfs.readFile("C:\\b.txt"))).toBe("hello");
 
     expect((await vfs.copy("C:\\a.txt", "C:\\DESKWEB\\DOCS")).ok).toBe(true);
-    expect(
-      valueOf(await vfs.readFile("C:\\DESKWEB\\DOCS\\a.txt")),
-    ).toBe("hello");
+    expect(valueOf(await vfs.readFile("C:\\DESKWEB\\DOCS\\a.txt"))).toBe(
+      "hello",
+    );
 
     expect(errorOf(await vfs.copy("C:\\missing.txt", "C:\\c.txt")).code).toBe(
       "E_NOT_FOUND",
@@ -222,9 +224,9 @@ describe.each(backends)("$name", ({ create }) => {
     expect(valueOf(await vfs.readFile("C:\\b.txt"))).toBe("hello");
 
     expect((await vfs.move("C:\\b.txt", "C:\\DESKWEB\\DOCS")).ok).toBe(true);
-    expect(
-      valueOf(await vfs.readFile("C:\\DESKWEB\\DOCS\\b.txt")),
-    ).toBe("hello");
+    expect(valueOf(await vfs.readFile("C:\\DESKWEB\\DOCS\\b.txt"))).toBe(
+      "hello",
+    );
     expect(errorOf(await vfs.stat("C:\\b.txt")).code).toBe("E_NOT_FOUND");
 
     expect(errorOf(await vfs.move("C:\\missing.txt", "C:\\c.txt")).code).toBe(
@@ -284,8 +286,9 @@ describe.each(backends)("$name", ({ create }) => {
   it("rejects files larger than 1 MiB", async () => {
     const vfs = await create();
     expect(
-      errorOf(await vfs.writeFile("C:\\big.txt", "x".repeat(MAX_FILE_BYTES + 1)))
-        .code,
+      errorOf(
+        await vfs.writeFile("C:\\big.txt", "x".repeat(MAX_FILE_BYTES + 1)),
+      ).code,
     ).toBe("E_IO");
   });
 
@@ -296,9 +299,7 @@ describe.each(backends)("$name", ({ create }) => {
       segments.push(`d${depth}`);
       expect((await vfs.mkdir(`C:\\${segments.join("\\")}`)).ok).toBe(true);
     }
-    expect(
-      (await vfs.mkdir(`C:\\${segments.join("\\")}\\d17`)).ok,
-    ).toBe(false);
+    expect((await vfs.mkdir(`C:\\${segments.join("\\")}\\d17`)).ok).toBe(false);
   });
 });
 
@@ -316,8 +317,8 @@ describe("IndexedDbVfs persistence", () => {
     const second = await IndexedDbVfs.create({ dbName });
     createdVfs.push(second);
     expect(valueOf(await second.readFile("C:\\persisted.txt"))).toBe("saved");
-    expect(
-      valueOf(await second.readFile("C:\\DESKWEB\\DOCS\\note.txt")),
-    ).toBe("note");
+    expect(valueOf(await second.readFile("C:\\DESKWEB\\DOCS\\note.txt"))).toBe(
+      "note",
+    );
   });
 });

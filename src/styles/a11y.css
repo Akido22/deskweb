@@ -1,0 +1,35 @@
+/*
+ * Keyboard accessibility: every interactive control gets a clearly visible
+ * focus ring. The ring keeps the retro square look and follows the active
+ * accent colour (or the terminal green on the fullscreen shell).
+ */
+:where(
+  button,
+  a[href],
+  input,
+  select,
+  textarea,
+  [tabindex],
+  [role="button"],
+  [role="menuitem"]
+):focus-visible {
+  outline: 2px solid var(--color-accent, currentColor);
+  outline-offset: 2px;
+}
+
+.shell-screen :where(button, input, textarea, [tabindex]):focus-visible,
+.terminal-input:focus-visible {
+  outline: 2px solid var(--ega-lightgreen, currentColor);
+  outline-offset: 2px;
+}
+
+.desktop-icon:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: -3px;
+}
+
+.start-menu-item:focus-visible,
+.context-menu-item:focus-visible,
+.taskbar-window-button:focus-visible {
+  outline-offset: -2px;
+}

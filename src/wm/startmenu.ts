@@ -3,6 +3,8 @@ export interface StartMenuOptions {
   onToggleMode(): void;
   onShutdown(): void;
   getModeLabel(): string;
+  onOpenChange?(open: boolean): void;
+  onRequestStartFocus?(): void;
 }
 
 const START_APPS = [
@@ -29,7 +31,10 @@ export class StartMenu {
   ) {
     this.element = doc.createElement("div");
     this.element.className = "start-menu";
+    this.element.id = "start-menu";
     this.element.hidden = true;
+    this.element.setAttribute("role", "menu");
+    this.element.setAttribute("aria-label", "Start menu");
 
     for (const item of START_APPS) {
       const button = this.createItem(item.label);
@@ -102,16 +107,23 @@ export class StartMenu {
     this.updateModeLabel();
     this.doc.addEventListener("click", this.handleDocumentClick);
     this.doc.addEventListener("keydown", this.handleKeyDown);
+    this.options.onOpenChange?.(true);
+    this.focusItemAt(0);
   }
 
   close(): void {
     if (!this.visible) {
       return;
     }
+    const focusWasInside = this.element.contains(this.doc.activeElement);
     this.visible = false;
     this.element.hidden = true;
     this.doc.removeEventListener("click", this.handleDocumentClick);
     this.doc.removeEventListener("keydown", this.handleKeyDown);
+    this.options.onOpenChange?.(false);
+    if (focusWasInside) {
+      this.options.onRequestStartFocus?.();
+    }
   }
 
   updateModeLabel(): void {
@@ -134,20 +146,65 @@ export class StartMenu {
   private readonly handleKeyDown = (event: KeyboardEvent): void => {
     if (event.key === "Escape") {
       this.close();
+      return;
+    }
+
+    const target = event.target;
+    if (!(target instanceof Node) || !this.element.contains(target)) {
+      return;
+    }
+
+    const items = this.menuItems();
+    if (items.length === 0) {
+      return;
+    }
+    const active = this.doc.activeElement;
+    const current =
+      active instanceof HTMLButtonElement ? items.indexOf(active) : -1;
+
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      this.focusItemAt(current < 0 ? 0 : (current + 1) % items.length);
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      this.focusItemAt(
+        current < 0
+          ? items.length - 1
+          : (current - 1 + items.length) % items.length,
+      );
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      this.focusItemAt(0);
+    } else if (event.key === "End") {
+      event.preventDefault();
+      this.focusItemAt(items.length - 1);
     }
   };
+
+  private menuItems(): HTMLButtonElement[] {
+    return Array.from(
+      this.element.querySelectorAll<HTMLButtonElement>(".start-menu-item"),
+    ).filter((item) => !item.disabled);
+  }
+
+  private focusItemAt(index: number): void {
+    this.menuItems()[index]?.focus();
+  }
 
   private createItem(label: string): HTMLButtonElement {
     const button = this.doc.createElement("button");
     button.type = "button";
     button.className = "start-menu-item";
     button.textContent = label;
+    button.tabIndex = -1;
+    button.setAttribute("role", "menuitem");
     return button;
   }
 
   private createSeparator(): HTMLDivElement {
     const separator = this.doc.createElement("div");
     separator.className = "start-menu-separator";
+    separator.setAttribute("role", "separator");
     return separator;
   }
 }

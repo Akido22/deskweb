@@ -23,6 +23,7 @@ import {
 } from "../settings/backup";
 import { SHORTCUTS } from "../settings/shortcuts";
 import { formatSettingsDateTime } from "../settings/time";
+import { installPrompt, type InstallSnapshot } from "../pwa/install";
 
 /** Settings / Control Panel: appearance, system, data and shortcuts. */
 export const settingsApp: AppDefinition = {
@@ -90,7 +91,10 @@ export const settingsApp: AppDefinition = {
       control: HTMLElement,
       className = "",
     ): HTMLDivElement => {
-      const row = make("div", `settings-row${className ? ` ${className}` : ""}`);
+      const row = make(
+        "div",
+        `settings-row${className ? ` ${className}` : ""}`,
+      );
       const label = make("span", "settings-label");
       label.textContent = labelText;
       row.append(label, control);
@@ -187,7 +191,10 @@ export const settingsApp: AppDefinition = {
       wallpaperButtons.push(swatch);
       wallpaperControls.append(swatch.button);
     }
-    const wallpaperCustom = make("input", "settings-color settings-wallpaper-custom");
+    const wallpaperCustom = make(
+      "input",
+      "settings-color settings-wallpaper-custom",
+    );
     wallpaperCustom.type = "color";
     wallpaperCustom.setAttribute("aria-label", "Custom wallpaper color");
     wallpaperCustom.value =
@@ -273,7 +280,10 @@ export const settingsApp: AppDefinition = {
     clockDisplay.setAttribute("aria-label", "Current date and time");
     system.append(createRow("Current date and time", clockDisplay));
 
-    const clockToggle = make("input", "settings-clock-toggle") as HTMLInputElement;
+    const clockToggle = make(
+      "input",
+      "settings-clock-toggle",
+    ) as HTMLInputElement;
     clockToggle.type = "checkbox";
     clockToggle.checked = settings.clock24;
     clockToggle.addEventListener("change", () => {
@@ -287,6 +297,61 @@ export const settingsApp: AppDefinition = {
     const clockLabel = make("label", "settings-check-label");
     clockLabel.append(clockToggle, "Use a 24-hour clock in the taskbar");
     system.append(clockLabel);
+
+    // Installability is captured by the PWA controller in main.ts. Settings
+    // only reflects the current state and offers the browser prompt.
+    const installControl = make("div", "settings-install");
+    const installButton = createButton(
+      "app-button settings-install-button",
+      "Install DeskWeb",
+    );
+    const installStatus = make("p", "settings-help settings-install-status");
+    installStatus.setAttribute("role", "status");
+    installStatus.setAttribute("aria-live", "polite");
+    installControl.append(installButton, installStatus);
+    system.append(createRow("Install app", installControl));
+
+    const renderInstall = (snapshot: InstallSnapshot): void => {
+      if (snapshot.availability === "installable") {
+        installButton.disabled = false;
+        installButton.textContent = "Install DeskWeb";
+        installStatus.textContent =
+          "Install DeskWeb as a standalone app. You can launch it from your Start menu or home screen.";
+      } else if (snapshot.availability === "installed") {
+        installButton.disabled = true;
+        installButton.textContent = "Installed";
+        installStatus.textContent =
+          "DeskWeb is installed and running as an app.";
+      } else {
+        installButton.disabled = true;
+        installButton.textContent = "Install DeskWeb";
+        installStatus.textContent =
+          "Installation is not available in this browser. Use the browser menu to install DeskWeb or add it to your home screen.";
+      }
+    };
+    const unsubscribeInstall = installPrompt.subscribe(renderInstall);
+    installButton.addEventListener("click", () => {
+      installButton.disabled = true;
+      const pending = installPrompt.promptInstall();
+      setStatus("Install prompt requested.");
+      void pending.then((outcome) => {
+        renderInstall(installPrompt.snapshot());
+        if (outcome === "accepted") {
+          setStatus("Installation accepted. DeskWeb may now open as an app.");
+          installStatus.textContent =
+            "Installation accepted. DeskWeb may now open as an app.";
+        } else if (outcome === "dismissed") {
+          setStatus(
+            "Installation dismissed. You can try again from this page.",
+          );
+          installStatus.textContent =
+            "Installation dismissed. You can try again on your next visit.";
+        } else {
+          setStatus("Installation is not available in this browser.");
+        }
+      });
+    });
+
     system.append(
       createHelp(
         "The date and time come from this computer. The start mode is saved and used automatically on the next start: GUI opens the desktop after boot, DOS shows the shell as usual.",
@@ -591,6 +656,7 @@ export const settingsApp: AppDefinition = {
       root,
       dispose: () => {
         clearInterval(clockTimer);
+        unsubscribeInstall();
         win?.removeEventListener(SETTINGS_CHANGED_EVENT, handleSettingsChanged);
       },
     };

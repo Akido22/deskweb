@@ -5,10 +5,7 @@ export const historyCommand: CommandHandler = async (ctx, args) => {
   const lines: string[] = [];
 
   ctx.history.entries().forEach((entry, index) => {
-    if (
-      pattern !== undefined &&
-      !entry.toLowerCase().includes(pattern)
-    ) {
+    if (pattern !== undefined && !entry.toLowerCase().includes(pattern)) {
       return;
     }
     lines.push(`${String(index + 1).padStart(4)}  ${entry}`);

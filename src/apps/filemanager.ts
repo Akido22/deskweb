@@ -264,7 +264,9 @@ export const fileManagerApp: AppDefinition = {
 
     const resolveEntry = (entry: DirEntry): string => {
       const normalized = ctx.vfs.normalize(entry.name, currentPath);
-      return normalized.ok ? normalized.value : childPath(currentPath, entry.name);
+      return normalized.ok
+        ? normalized.value
+        : childPath(currentPath, entry.name);
     };
 
     const syncAddress = (): void => {
@@ -344,7 +346,8 @@ export const fileManagerApp: AppDefinition = {
       }
       const rows = list.querySelectorAll<HTMLButtonElement>(".fm-entry");
       const row = Array.from(rows).find(
-        (candidate) => candidate.dataset["name"]?.toLowerCase() === name.toLowerCase(),
+        (candidate) =>
+          candidate.dataset["name"]?.toLowerCase() === name.toLowerCase(),
       );
       if (row) {
         selectEntry(target, row);
@@ -470,7 +473,11 @@ export const fileManagerApp: AppDefinition = {
       })();
     };
 
-    const beginDrag = (event: DragEvent, entry: DirEntry, path: string): void => {
+    const beginDrag = (
+      event: DragEvent,
+      entry: DirEntry,
+      path: string,
+    ): void => {
       dragging = { entry, path };
       clearDropHighlight();
       const transfer = event.dataTransfer;
@@ -588,7 +595,8 @@ export const fileManagerApp: AppDefinition = {
       } else {
         entries = result.value;
         setStatus(
-          options.status ?? `${entries.length} item(s) in ${currentPath.toUpperCase()}`,
+          options.status ??
+            `${entries.length} item(s) in ${currentPath.toUpperCase()}`,
         );
       }
       renderList();
@@ -632,7 +640,9 @@ export const fileManagerApp: AppDefinition = {
         setStatus(formatVfsError(pathResult.error));
         return;
       }
-      const rawTarget = isAbsolutePath(name) ? name : childPath(currentPath, name);
+      const rawTarget = isAbsolutePath(name)
+        ? name
+        : childPath(currentPath, name);
       const exists = await ctx.vfs.exists(rawTarget);
       if (!exists.ok) {
         setStatus(formatVfsError(exists.error));
@@ -650,7 +660,10 @@ export const fileManagerApp: AppDefinition = {
       nameInput.value = "";
       const message = `Created ${pathResult.value.toUpperCase()}`;
       setStatus(message);
-      await refresh({ selectName: baseName(pathResult.value), status: message });
+      await refresh({
+        selectName: baseName(pathResult.value),
+        status: message,
+      });
     };
 
     const createFolder = async (): Promise<void> => {
@@ -665,7 +678,9 @@ export const fileManagerApp: AppDefinition = {
         setStatus(formatVfsError(pathResult.error));
         return;
       }
-      const rawTarget = isAbsolutePath(name) ? name : childPath(currentPath, name);
+      const rawTarget = isAbsolutePath(name)
+        ? name
+        : childPath(currentPath, name);
       const result = await ctx.vfs.mkdir(rawTarget);
       if (!result.ok) {
         setStatus(formatVfsError(result.error));
@@ -674,7 +689,10 @@ export const fileManagerApp: AppDefinition = {
       nameInput.value = "";
       const message = `Created ${pathResult.value.toUpperCase()}`;
       setStatus(message);
-      await refresh({ selectName: baseName(pathResult.value), status: message });
+      await refresh({
+        selectName: baseName(pathResult.value),
+        status: message,
+      });
     };
 
     const copySelected = (): void => {
@@ -1138,7 +1156,10 @@ export const fileManagerApp: AppDefinition = {
     });
 
     list.addEventListener("contextmenu", (event) => {
-      if (event.target instanceof Element && event.target.closest(".fm-entry")) {
+      if (
+        event.target instanceof Element &&
+        event.target.closest(".fm-entry")
+      ) {
         return;
       }
       event.preventDefault();

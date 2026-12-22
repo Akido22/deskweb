@@ -33,6 +33,8 @@ export class Desktop {
 
     this.iconsEl = doc.createElement("div");
     this.iconsEl.className = "desktop-icons";
+    this.iconsEl.setAttribute("role", "group");
+    this.iconsEl.setAttribute("aria-label", "Desktop icons");
 
     for (const item of DESKTOP_ITEMS) {
       const definition = options.apps.get(item.id);
@@ -62,11 +64,13 @@ export class Desktop {
     this.element.append(this.iconsEl);
     this.element.addEventListener("click", this.handleClick);
     this.element.addEventListener("dblclick", this.handleDoubleClick);
+    this.element.addEventListener("keydown", this.handleKeyDown);
   }
 
   dispose(): void {
     this.element.removeEventListener("click", this.handleClick);
     this.element.removeEventListener("dblclick", this.handleDoubleClick);
+    this.element.removeEventListener("keydown", this.handleKeyDown);
     this.selectedIcon = null;
     this.element.remove();
   }
@@ -97,6 +101,26 @@ export class Desktop {
     if (!icon || !this.element.contains(icon)) {
       return;
     }
+    const appId = icon.dataset["appId"];
+    if (appId) {
+      this.options.onOpenApp(appId);
+    }
+  };
+
+  private readonly handleKeyDown = (event: KeyboardEvent): void => {
+    if (event.key !== "Enter" && event.key !== " ") {
+      return;
+    }
+    const target = event.target;
+    if (!(target instanceof Element)) {
+      return;
+    }
+    const icon = target.closest<HTMLElement>(".desktop-icon");
+    if (!icon || !this.element.contains(icon)) {
+      return;
+    }
+    event.preventDefault();
+    this.selectIcon(icon);
     const appId = icon.dataset["appId"];
     if (appId) {
       this.options.onOpenApp(appId);

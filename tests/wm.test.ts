@@ -58,11 +58,36 @@ function registerTestApps(
       defaultSize: { w: 400, h: 300 },
       minSize: { w: 300, h: 200 },
     },
-    { id: "calc", title: "Calculator", icon: "🧮", defaultSize: { w: 280, h: 300 } },
-    { id: "fm", title: "File Manager", icon: "📁", defaultSize: { w: 500, h: 400 } },
-    { id: "paint", title: "Paint", icon: "🎨", defaultSize: { w: 500, h: 420 } },
-    { id: "terminal", title: "Terminal", icon: "⌨️", defaultSize: { w: 520, h: 360 } },
-    { id: "about", title: "About", icon: "ℹ️", defaultSize: { w: 320, h: 220 } },
+    {
+      id: "calc",
+      title: "Calculator",
+      icon: "🧮",
+      defaultSize: { w: 280, h: 300 },
+    },
+    {
+      id: "fm",
+      title: "File Manager",
+      icon: "📁",
+      defaultSize: { w: 500, h: 400 },
+    },
+    {
+      id: "paint",
+      title: "Paint",
+      icon: "🎨",
+      defaultSize: { w: 500, h: 420 },
+    },
+    {
+      id: "terminal",
+      title: "Terminal",
+      icon: "⌨️",
+      defaultSize: { w: 520, h: 360 },
+    },
+    {
+      id: "about",
+      title: "About",
+      icon: "ℹ️",
+      defaultSize: { w: 320, h: 220 },
+    },
   ];
 
   for (const item of definitions) {
@@ -287,7 +312,9 @@ describe("WindowManager windows", () => {
     const handle = env.wm.open("notepad");
     env.wm.close(handle.id);
     expect(env.wm.getState(handle.id)).toBeUndefined();
-    expect(env.root.querySelector(`[data-window-id="${handle.id}"]`)).toBeNull();
+    expect(
+      env.root.querySelector(`[data-window-id="${handle.id}"]`),
+    ).toBeNull();
     expect(
       env.root.querySelector(
         `.taskbar-window-button[data-window-id="${handle.id}"]`,
@@ -448,7 +475,12 @@ describe("WindowManager modes", () => {
     const a = stateOf(env.wm, first.id);
     const b = stateOf(env.wm, second.id);
     expect(env.wm.getMode()).toBe("tiled");
-    expect(a).toMatchObject({ x: 0, y: 0, w: Math.floor(area.w / 2), h: area.h });
+    expect(a).toMatchObject({
+      x: 0,
+      y: 0,
+      w: Math.floor(area.w / 2),
+      h: area.h,
+    });
     expect(b).toMatchObject({
       x: Math.floor(area.w / 2),
       y: 0,
@@ -469,9 +501,9 @@ describe("WindowManager modes", () => {
     env.wm.open("calc");
     env.wm.setMode("tiled");
     const element = windowElement(env.root, handle.id);
-    expect(element.querySelector<HTMLButtonElement>(".wm-btn-max")?.hidden).toBe(
-      true,
-    );
+    expect(
+      element.querySelector<HTMLButtonElement>(".wm-btn-max")?.hidden,
+    ).toBe(true);
     expect(
       element.querySelector<HTMLElement>(".wm-resize-handle")?.hidden,
     ).toBe(true);
@@ -612,9 +644,8 @@ describe("WindowManager chrome", () => {
     env.wm.open("notepad");
     env.wm.open("calc");
 
-    const startButton = env.root.querySelector<HTMLButtonElement>(
-      ".taskbar-start",
-    );
+    const startButton =
+      env.root.querySelector<HTMLButtonElement>(".taskbar-start");
     startButton?.click();
     const menu = env.root.querySelector<HTMLElement>(".start-menu");
     expect(menu?.hidden).toBe(false);
@@ -631,9 +662,8 @@ describe("WindowManager chrome", () => {
 
   it("Start menu toggles floating and tiled mode and shows the current label", () => {
     const env = setupEnvironment();
-    const startButton = env.root.querySelector<HTMLButtonElement>(
-      ".taskbar-start",
-    );
+    const startButton =
+      env.root.querySelector<HTMLButtonElement>(".taskbar-start");
     startButton?.click();
     const modeButton = env.root.querySelector<HTMLButtonElement>(
       '.start-menu-item[data-action="mode"]',
@@ -775,10 +805,7 @@ describe("WindowManager keyboard shortcuts", () => {
 
     const altW = pressKey("w", { altKey: true }, input);
     expect(altW.defaultPrevented).toBe(false);
-    expect(env.wm.list().map((info) => info.id)).toEqual([
-      notepad.id,
-      calc.id,
-    ]);
+    expect(env.wm.list().map((info) => info.id)).toEqual([notepad.id, calc.id]);
 
     const escape = pressKey("Escape", {}, input);
     expect(escape.defaultPrevented).toBe(false);
@@ -854,9 +881,9 @@ describe("WindowManager snapping", () => {
     env.wm.setMode("tiled");
     const before = stateOf(env.wm, handle.id);
     dragWindow(env.root, handle.id, 100, 100, 5, 3);
-    expect(env.root.querySelector<HTMLElement>(".wm-snap-preview")?.hidden).toBe(
-      true,
-    );
+    expect(
+      env.root.querySelector<HTMLElement>(".wm-snap-preview")?.hidden,
+    ).toBe(true);
     expect(stateOf(env.wm, handle.id)).toMatchObject({
       x: before.x,
       y: before.y,
@@ -1057,5 +1084,92 @@ describe("WindowManager minimize all and toasts", () => {
 
     vi.advanceTimersByTime(TOAST_TTL_MS);
     expect(env.root.querySelectorAll(".wm-toast")).toHaveLength(0);
+  });
+});
+
+describe("WindowManager keyboard accessibility", () => {
+  it("opens desktop icons with Enter and Space", () => {
+    const env = setupEnvironment();
+    const notepadIcon = env.root.querySelector<HTMLElement>(
+      '.desktop-icon[data-app-id="notepad"]',
+    );
+    expect(notepadIcon).not.toBeNull();
+    const enter = pressKey("Enter", {}, notepadIcon ?? document);
+    expect(enter.defaultPrevented).toBe(true);
+    expect(env.wm.list().map((info) => info.appId)).toEqual(["notepad"]);
+    const notepadId = env.wm.list()[0]?.id;
+    if (notepadId) {
+      env.wm.close(notepadId);
+    }
+
+    const calcIcon = env.root.querySelector<HTMLElement>(
+      '.desktop-icon[data-app-id="calc"]',
+    );
+    pressKey(" ", {}, calcIcon ?? document);
+    expect(env.wm.list().map((info) => info.appId)).toEqual(["calc"]);
+  });
+
+  it("navigates the Start menu with arrow keys and restores focus on Escape", () => {
+    const env = setupEnvironment();
+    const start = env.root.querySelector<HTMLButtonElement>(".taskbar-start");
+    const menu = env.root.querySelector<HTMLElement>(".start-menu");
+    start?.click();
+
+    expect(menu?.getAttribute("role")).toBe("menu");
+    expect(menu?.getAttribute("aria-label")).toBe("Start menu");
+    expect(start?.getAttribute("aria-expanded")).toBe("true");
+    expect(document.activeElement?.getAttribute("role")).toBe("menuitem");
+    expect(document.activeElement?.getAttribute("data-app-id")).toBe("notepad");
+
+    pressKey("ArrowDown", {}, document.activeElement ?? document);
+    expect(document.activeElement?.getAttribute("data-app-id")).toBe("calc");
+    pressKey("ArrowUp", {}, document.activeElement ?? document);
+    expect(document.activeElement?.getAttribute("data-app-id")).toBe("notepad");
+    pressKey("End", {}, document.activeElement ?? document);
+    expect(document.activeElement?.getAttribute("data-action")).toBe(
+      "shutdown",
+    );
+    pressKey("Home", {}, document.activeElement ?? document);
+    expect(document.activeElement?.getAttribute("data-app-id")).toBe("notepad");
+    pressKey("ArrowUp", {}, document.activeElement ?? document);
+    expect(document.activeElement?.getAttribute("data-action")).toBe(
+      "shutdown",
+    );
+
+    pressKey("Escape");
+    expect(menu?.hidden).toBe(true);
+    expect(start?.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(start);
+  });
+
+  it("exposes windows as dialogs and labels taskbar and window controls", () => {
+    const env = setupEnvironment();
+    const handle = env.wm.open("notepad");
+    const element = windowElement(env.root, handle.id);
+    expect(element.getAttribute("role")).toBe("dialog");
+    expect(element.getAttribute("aria-modal")).toBe("false");
+    expect(element.getAttribute("aria-label")).toBe("Notepad");
+
+    const taskbarButton = env.root.querySelector<HTMLButtonElement>(
+      `.taskbar-window-button[data-window-id="${handle.id}"]`,
+    );
+    expect(taskbarButton?.getAttribute("aria-label")).toBe("Notepad");
+    expect(taskbarButton?.getAttribute("aria-pressed")).toBe("true");
+    expect(
+      env.root.querySelector(".taskbar-windows")?.getAttribute("aria-label"),
+    ).toBe("Open windows");
+    expect(
+      env.root.querySelector(".taskbar-start")?.getAttribute("aria-haspopup"),
+    ).toBe("menu");
+    expect(
+      element.querySelector(".wm-btn-close")?.getAttribute("aria-label"),
+    ).toBe("Close");
+    expect(
+      element.querySelector(".wm-btn-min")?.getAttribute("aria-label"),
+    ).toBe("Minimize");
+
+    handle.setTitle("Notes");
+    expect(element.getAttribute("aria-label")).toBe("Notes");
+    expect(taskbarButton?.getAttribute("aria-label")).toBe("Notes");
   });
 });

@@ -2,11 +2,7 @@ import type { AppRegistry } from "../kernel/apps";
 import { ROOT_PATH, type Vfs } from "../vfs";
 import { getCommand, getCommandNames } from "./commands";
 import { CommandHistory } from "./history";
-import {
-  parseLine,
-  type ParsedCommand,
-  type ParseError,
-} from "./parser";
+import { parseLine, type ParsedCommand, type ParseError } from "./parser";
 import type { KeyEvent, TerminalIO } from "./terminalio";
 
 export type ShellMode = "fullscreen" | "windowed";
@@ -52,8 +48,7 @@ export interface ShellOptions {
 }
 
 type ResolvedCommand =
-  | { ok: true; command: ParsedCommand }
-  | { ok: false; message: string };
+  { ok: true; command: ParsedCommand } | { ok: false; message: string };
 
 interface CapturedIO {
   io: TerminalIO;
@@ -261,9 +256,7 @@ export class Shell {
     const separator = lastSlash > lastBackslash ? "/" : "\\";
     const basePrefix = hasSeparator ? token.slice(separatorIndex + 1) : token;
 
-    let directoryPart = hasSeparator
-      ? token.slice(0, separatorIndex)
-      : ".";
+    let directoryPart = hasSeparator ? token.slice(0, separatorIndex) : ".";
     if (hasSeparator && /^[A-Za-z]:$/.test(directoryPart)) {
       directoryPart += separator;
     }
@@ -292,9 +285,7 @@ export class Shell {
       this.context.io.writeLine(names.join("  "));
       const shared = commonPrefix(names);
       if (shared.length > basePrefix.length) {
-        const prefix = hasSeparator
-          ? token.slice(0, separatorIndex + 1)
-          : "";
+        const prefix = hasSeparator ? token.slice(0, separatorIndex + 1) : "";
         return `${line.slice(0, tokenStart)}${prefix}${shared}`;
       }
       return line;
@@ -304,9 +295,7 @@ export class Shell {
     if (!match) {
       return line;
     }
-    const prefix = hasSeparator
-      ? token.slice(0, separatorIndex + 1)
-      : "";
+    const prefix = hasSeparator ? token.slice(0, separatorIndex + 1) : "";
     return `${line.slice(0, tokenStart)}${prefix}${match.name} `;
   }
 
@@ -387,10 +376,7 @@ export class Shell {
     return { io, output: () => chunks.join("") };
   }
 
-  private makeContext(
-    io: TerminalIO,
-    stdin: string | undefined,
-  ): ShellContext {
+  private makeContext(io: TerminalIO, stdin: string | undefined): ShellContext {
     const context: ShellContext = { ...this.context, io };
     if (stdin !== undefined) {
       context.stdin = stdin;
@@ -489,10 +475,7 @@ export class Shell {
     output: string,
     exit: CommandExit,
   ): Promise<CommandExit> {
-    const targetResult = this.context.vfs.normalize(
-      redirect,
-      this.context.cwd,
-    );
+    const targetResult = this.context.vfs.normalize(redirect, this.context.cwd);
     if (!targetResult.ok) {
       this.flushCaptured(output);
       this.context.io.writeLine(
@@ -525,9 +508,7 @@ export class Shell {
 
     const handler = getCommand(effective.name);
     if (!handler) {
-      this.context.io.writeLine(
-        `Bad command or file name: ${effective.name}`,
-      );
+      this.context.io.writeLine(`Bad command or file name: ${effective.name}`);
       return 1;
     }
 
@@ -555,9 +536,7 @@ export class Shell {
     );
   }
 
-  private async executePipeline(
-    stages: ParsedCommand[],
-  ): Promise<CommandExit> {
+  private async executePipeline(stages: ParsedCommand[]): Promise<CommandExit> {
     let stdin: string | undefined;
     let lastExit: CommandExit = 0;
 
@@ -636,8 +615,6 @@ export class Shell {
     if (output.length === 0) {
       return;
     }
-    this.context.io.write(
-      output.endsWith("\n") ? output : `${output}\n`,
-    );
+    this.context.io.write(output.endsWith("\n") ? output : `${output}\n`);
   }
 }

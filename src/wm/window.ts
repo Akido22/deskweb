@@ -61,6 +61,9 @@ export class WindowView {
     this.element = doc.createElement("div");
     this.element.className = "wm-window";
     this.element.dataset["windowId"] = state.id;
+    this.element.setAttribute("role", "dialog");
+    this.element.setAttribute("aria-modal", "false");
+    this.element.setAttribute("aria-label", state.title);
 
     const titlebar = doc.createElement("div");
     titlebar.className = "wm-titlebar";

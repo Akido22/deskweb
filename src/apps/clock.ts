@@ -134,7 +134,8 @@ export const clockApp: AppDefinition = {
         if (day.today) {
           cell.classList.add("clock-day-today");
         }
-        cell.dataset["date"] = `${day.year}-${String(day.month + 1).padStart(2, "0")}-${String(day.day).padStart(2, "0")}`;
+        cell.dataset["date"] =
+          `${day.year}-${String(day.month + 1).padStart(2, "0")}-${String(day.day).padStart(2, "0")}`;
         grid.append(cell);
       }
     };

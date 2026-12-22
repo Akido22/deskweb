@@ -47,6 +47,20 @@ All notable changes to DeskWeb are documented in this file.
   page reloads.
 - PWA manifest, generated PNG/maskable icons, service worker precache, and
   installable standalone metadata.
+- PWA updates and installation: the service worker now registers in prompt
+  mode. A new version shows an accessible Reload/Later banner, first-run
+  offline readiness is announced once, and `beforeinstallprompt` is captured
+  early. Settings → System has an Install DeskWeb button with a fallback
+  explanation when the browser offers no install prompt.
+- Accessibility: visible `:focus-visible` outlines for interactive controls,
+  Enter/Space activation of desktop icons, arrow/Home/End/Escape navigation
+  in the Start menu, taskbar window buttons labelled with their title and
+  pressed state, and dialog semantics plus accessible names for windows and
+  their controls.
+- Quality tooling: ESLint flat config for TypeScript, browser code and Node
+  scripts, Prettier, `lint` / `format` / `format:check` / `check` scripts, and
+  a GitHub Actions CI workflow running install, lint, format check, typecheck,
+  tests and build without a browser.
 - Verification tooling: `verify:offline` and `verify:acceptance` browser
   scripts using Playwright Core.
 - Applications can receive launch arguments; `File Manager` opens text files
@@ -103,7 +117,9 @@ All notable changes to DeskWeb are documented in this file.
 
 ### Verification
 
-- `pnpm test`: 236 tests across 9 files.
+- `pnpm lint` and `pnpm format:check`: successful.
+- `pnpm test`: 249 tests across 10 files.
 - `pnpm typecheck` and `pnpm build`: successful.
-- `pnpm verify:offline`: service-worker offline reload passed.
-- `pnpm verify:acceptance`: 264 browser checks passed with no console errors.
+- `pnpm verify:offline`: service-worker offline reload and the PWA update
+  banner flow (Later, reload, Reload) passed.
+- `pnpm verify:acceptance`: 276 browser checks passed with no console errors.

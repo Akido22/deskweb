@@ -48,14 +48,7 @@ async function search(
     if (entry.type === "dir" && depth < FIND_MAX_DEPTH) {
       const childEntries = await ctx.vfs.ls(path);
       if (childEntries.ok) {
-        await search(
-          ctx,
-          path,
-          childEntries.value,
-          depth + 1,
-          pattern,
-          state,
-        );
+        await search(ctx, path, childEntries.value, depth + 1, pattern, state);
       }
     }
   }
