@@ -20,7 +20,11 @@ export interface WindowHandle {
   getSize(): { w: number; h: number };
 }
 
-/** Read-only snapshot of a window exposed through the system API. */
+/**
+ * Read-only snapshot of a window exposed through the system API.
+ * @experimental Part of the experimental system-app surface, not frozen in
+ * SDK 1.0.
+ */
 export interface SystemWindow {
   id: string;
   appId: string;
@@ -33,6 +37,7 @@ export interface SystemWindow {
 /**
  * Minimal window-manager surface for system applications such as Task Manager.
  * Applications must not inspect the DOM to discover or close other windows.
+ * @experimental System-app API: may change in a minor SDK release.
  */
 export interface SystemApi {
   listWindows(): SystemWindow[];
@@ -46,7 +51,9 @@ export interface SystemApi {
 }
 
 export interface AppContext {
+  /** Stable in SDK 1.0 for file access through the documented VFS methods. */
   vfs: Vfs;
+  /** Stable in SDK 1.0 for running shell commands programmatically. */
   shell: Shell;
   apps: AppRegistry;
   window: WindowHandle;
@@ -58,7 +65,10 @@ export interface AppContext {
   dialogs: AppDialogs;
   /** Process-wide event bus used for app/system events. */
   bus: EventBus;
-  /** Optional for backwards compatibility with test stubs and older hosts. */
+  /**
+   * Optional for backwards compatibility with test stubs and older hosts.
+   * @experimental System-app API; not part of the frozen SDK 1.0 contract.
+   */
   system?: SystemApi;
 }
 

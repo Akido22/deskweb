@@ -9,11 +9,20 @@
  */
 import type { AppDefinition, AppRegistry } from "../kernel/apps";
 import { defineApp } from "./define";
+import { SDK_VERSION } from "./version";
 
+/**
+ * Host-page registration hook published as `window.DeskWeb`.
+ *
+ * Stable since SDK 1.0: the `apps` queue, `registerApp` and the `version`
+ * field. Host pages may call `registerApp` before the DeskWeb module boots.
+ */
 export interface DeskWebGlobal {
   /** Definitions queued before the host consumes them at boot. */
   apps?: unknown[];
   registerApp?(definition: AppDefinition): AppDefinition;
+  /** SDK contract version published by DeskWeb, e.g. `"1.0.0"`. */
+  version?: string;
 }
 
 declare global {
@@ -40,6 +49,7 @@ export function ensureDeskWebGlobal(scope: Window | undefined): void {
   if (!Array.isArray(api.apps)) {
     api.apps = [];
   }
+  api.version = SDK_VERSION;
   if (typeof api.registerApp !== "function") {
     api.registerApp = (definition: AppDefinition): AppDefinition => {
       api.apps?.push(definition);
