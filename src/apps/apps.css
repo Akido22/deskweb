@@ -175,6 +175,89 @@
   font-size: 12px;
 }
 
+.notepad-fif {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px;
+  border-bottom: 1px solid #808080;
+  background: #c0c0c0;
+}
+
+.notepad-fif-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.notepad-fif-query {
+  flex: 1 1 120px;
+  min-width: 80px;
+  height: 22px;
+  padding: 1px 4px;
+  border: 2px solid #808080;
+  border-radius: 0;
+  background: #ffffff;
+  color: #000000;
+  font-family: "Courier New", monospace;
+  font-size: 12px;
+}
+
+.notepad-fif-scope {
+  height: 22px;
+  padding: 0 2px;
+  border: 2px solid #808080;
+  border-radius: 0;
+  background: #ffffff;
+  color: #000000;
+  font-family: "Courier New", monospace;
+  font-size: 12px;
+}
+
+.notepad-fif-status {
+  font-size: 12px;
+}
+
+.notepad-fif-results {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 140px;
+  overflow: auto;
+  background: #ffffff;
+  border: 2px solid #808080;
+}
+
+.notepad-fif-results:empty {
+  display: none;
+}
+
+.notepad-fif-result {
+  display: block;
+  width: 100%;
+  padding: 2px 6px;
+  border: none;
+  border-bottom: 1px dotted #c0c0c0;
+  background: transparent;
+  color: #000000;
+  font-family: "Courier New", monospace;
+  font-size: 12px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.notepad-fif-result:hover,
+.notepad-fif-result:focus-visible {
+  background: #000080;
+  color: #ffffff;
+  outline: none;
+}
+
 .app-button {
   height: 22px;
   padding: 0 10px;

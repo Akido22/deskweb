@@ -469,6 +469,146 @@ describe("Notepad app", () => {
     ).toBe(true);
   });
 
+  it("searches files by scope, skips binaries and opens a match at its line", async () => {
+    const { ctx, vfs } = createContext();
+    await vfs.writeFile(
+      "C:\\DESKWEB\\DOCS\\FOUND.TXT",
+      "first line\nneedle in this folder\nlast line",
+    );
+    await vfs.writeFile("C:\\OTHER.TXT", "needle elsewhere");
+    await vfs.writeFile("C:\\BINARY.DAT", "needle\u0000with nul");
+    const instance = createInstance(ctx, "notepad");
+    const editor =
+      instance.root.querySelector<HTMLTextAreaElement>(".notepad-editor");
+    const fifButton = instance.root.querySelector<HTMLButtonElement>(
+      ".notepad-find-in-files",
+    );
+    if (!editor || !fifButton) {
+      throw new Error("Notepad Find in Files controls missing");
+    }
+    fifButton.click();
+    const panel = instance.root.querySelector<HTMLElement>(".notepad-fif");
+    const query =
+      instance.root.querySelector<HTMLInputElement>(".notepad-fif-query");
+    const scope =
+      instance.root.querySelector<HTMLSelectElement>(".notepad-fif-scope");
+    const searchButton = instance.root.querySelector<HTMLButtonElement>(
+      ".notepad-fif-search",
+    );
+    const status = instance.root.querySelector<HTMLElement>(
+      ".notepad-fif-status",
+    );
+    if (!panel || !query || !scope || !searchButton || !status) {
+      throw new Error("Notepad Find in Files panel missing");
+    }
+    expect(panel.hidden).toBe(false);
+    query.value = "needle";
+    searchButton.click();
+    await tick();
+    let results = instance.root.querySelectorAll<HTMLButtonElement>(
+      ".notepad-fif-result",
+    );
+    expect(results).toHaveLength(1);
+    expect(results[0].textContent).toContain(
+      "FOUND.TXT:2: needle in this folder",
+    );
+    expect(status.textContent).toContain("Found 1");
+
+    scope.value = "root";
+    searchButton.click();
+    await tick();
+    results = instance.root.querySelectorAll<HTMLButtonElement>(
+      ".notepad-fif-result",
+    );
+    const texts = Array.from(results, (button) => button.textContent ?? "");
+    expect(
+      texts.some((text) => text.includes("OTHER.TXT:1: needle elsewhere")),
+    ).toBe(true);
+    expect(texts.some((text) => text.includes("BINARY.DAT"))).toBe(false);
+
+    const other = Array.from(results).find(
+      (button) => button.dataset.path?.toLowerCase() === "c:\\other.txt",
+    );
+    other?.click();
+    await tick();
+    expect(editor.value).toBe("needle elsewhere");
+    expect(editor.value.slice(editor.selectionStart, editor.selectionEnd)).toBe(
+      "needle elsewhere",
+    );
+    expect(
+      instance.root.querySelector<HTMLElement>(".notepad-status")?.textContent,
+    ).toContain("line 1");
+  });
+
+  it("caps Find in Files results and can be cancelled", async () => {
+    const { ctx, vfs } = createContext();
+    await vfs.writeFile(
+      "C:\\MANY.TXT",
+      Array.from({ length: 205 }, (_, index) => `needle ${index + 1}`).join(
+        "\n",
+      ),
+    );
+    const instance = createInstance(ctx, "notepad");
+    const editor =
+      instance.root.querySelector<HTMLTextAreaElement>(".notepad-editor");
+    if (!editor) {
+      throw new Error("Notepad editor missing");
+    }
+    instance.root
+      .querySelector<HTMLButtonElement>(".notepad-find-in-files")
+      ?.click();
+    const query =
+      instance.root.querySelector<HTMLInputElement>(".notepad-fif-query");
+    const scope =
+      instance.root.querySelector<HTMLSelectElement>(".notepad-fif-scope");
+    const searchButton = instance.root.querySelector<HTMLButtonElement>(
+      ".notepad-fif-search",
+    );
+    const cancelButton = instance.root.querySelector<HTMLButtonElement>(
+      ".notepad-fif-cancel",
+    );
+    const status = instance.root.querySelector<HTMLElement>(
+      ".notepad-fif-status",
+    );
+    if (!query || !scope || !searchButton || !cancelButton || !status) {
+      throw new Error("Notepad Find in Files controls missing");
+    }
+    query.value = "needle";
+    scope.value = "root";
+    searchButton.click();
+    await tick();
+    expect(instance.root.querySelectorAll(".notepad-fif-result")).toHaveLength(
+      200,
+    );
+    expect(status.textContent).toContain("Showing first 200");
+
+    // Cancelling while a search is pending leaves the previous results alone
+    // and reports the cancellation.
+    query.value = "needle";
+    searchButton.click();
+    cancelButton.click();
+    await tick();
+    expect(status.textContent).toContain("Search cancelled");
+  });
+
+  it("reports an empty Find in Files query", async () => {
+    const { ctx } = createContext();
+    const instance = createInstance(ctx, "notepad");
+    instance.root
+      .querySelector<HTMLButtonElement>(".notepad-find-in-files")
+      ?.click();
+    const query =
+      instance.root.querySelector<HTMLInputElement>(".notepad-fif-query");
+    instance.root
+      .querySelector<HTMLButtonElement>(".notepad-fif-search")
+      ?.click();
+    expect(
+      instance.root.querySelector<HTMLElement>(".notepad-fif-status")
+        ?.textContent,
+    ).toContain("Search text is empty");
+    expect(query).not.toBeNull();
+  });
+
   it("saves a document to a new path through the Save As dialog", async () => {
     const { ctx, vfs } = createContext();
     const instance = createInstance(ctx, "notepad");

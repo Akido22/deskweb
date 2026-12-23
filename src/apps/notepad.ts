@@ -4,6 +4,7 @@ import { t } from "../i18n";
 import type { AppStorage } from "../kernel/services";
 import { hasFileDrag, readFileDragPath } from "../kernel/file-drag";
 import { isMarkdownPath, renderMarkdown } from "./markdown";
+import { decodeUtf8 } from "../vfs/binary";
 
 const INITIAL_PATH = "C:\\DESKWEB\\DOCS\\README.TXT";
 const NEW_DOCUMENT_PATH = "C:\\UNTITLED.TXT";
@@ -17,6 +18,49 @@ const LAST_LINE_GUARD = "\u200b";
 const MAX_MEASURED_LINES = 2000;
 /** Per-tab undo history is capped so long sessions stay bounded. */
 const MAX_UNDO = 100;
+/** Hard cap for "Find in Files" results so huge trees stay responsive. */
+const FIND_IN_FILES_LIMIT = 200;
+const BINARY_EXTENSIONS = new Set([
+  "png",
+  "jpg",
+  "jpeg",
+  "gif",
+  "webp",
+  "bmp",
+  "ico",
+  "mp3",
+  "wav",
+  "ogg",
+  "zip",
+  "exe",
+]);
+
+interface FindInFilesResult {
+  path: string;
+  line: number;
+  snippet: string;
+}
+
+function directoryName(filePath: string): string {
+  const index = Math.max(filePath.lastIndexOf("\\"), filePath.lastIndexOf("/"));
+  return index > 0 ? filePath.slice(0, index) : "c:\\";
+}
+
+function hasBinaryExtension(filePath: string): boolean {
+  const name = baseName(filePath).toLowerCase();
+  const dot = name.lastIndexOf(".");
+  return dot >= 0 && BINARY_EXTENSIONS.has(name.slice(dot + 1));
+}
+
+function hasNulByte(bytes: Uint8Array): boolean {
+  const limit = Math.min(bytes.length, 8192);
+  for (let index = 0; index < limit; index += 1) {
+    if (bytes[index] === 0) {
+      return true;
+    }
+  }
+  return false;
+}
 
 function filePathFromArgs(args: unknown): string | null {
   if (typeof args === "string") {
@@ -170,6 +214,11 @@ export const notepadApp: AppDefinition = {
     replaceToggle.className = "app-button notepad-replace-toggle";
     replaceToggle.textContent = t("notepad.replace");
 
+    const findInFilesButton = document.createElement("button");
+    findInFilesButton.type = "button";
+    findInFilesButton.className = "app-button notepad-find-in-files";
+    findInFilesButton.textContent = t("notepad.findInFiles");
+
     const viewSourceButton = document.createElement("button");
     viewSourceButton.type = "button";
     viewSourceButton.className = "app-button notepad-view-source";
@@ -206,6 +255,7 @@ export const notepadApp: AppDefinition = {
     options.append(
       findToggle,
       replaceToggle,
+      findInFilesButton,
       viewSourceButton,
       viewPreviewButton,
       wrapLabel,
@@ -266,6 +316,67 @@ export const notepadApp: AppDefinition = {
       searchCloseButton,
     );
 
+    const fifPanel = document.createElement("div");
+    fifPanel.className = "notepad-fif";
+    fifPanel.hidden = true;
+    fifPanel.setAttribute("role", "region");
+    fifPanel.setAttribute("aria-label", t("notepad.fifPanelAria"));
+
+    const fifRow = document.createElement("div");
+    fifRow.className = "notepad-fif-row";
+
+    const fifQuery = document.createElement("input");
+    fifQuery.className = "notepad-fif-query";
+    fifQuery.type = "text";
+    fifQuery.placeholder = t("notepad.fifQueryPlaceholder");
+    fifQuery.spellcheck = false;
+    fifQuery.setAttribute("aria-label", t("notepad.fifQueryAria"));
+
+    const fifScope = document.createElement("select");
+    fifScope.className = "notepad-fif-scope";
+    fifScope.setAttribute("aria-label", t("notepad.fifScopeAria"));
+    const fifScopeCurrent = document.createElement("option");
+    fifScopeCurrent.value = "current";
+    fifScopeCurrent.textContent = t("notepad.fifScopeCurrent");
+    const fifScopeRoot = document.createElement("option");
+    fifScopeRoot.value = "root";
+    fifScopeRoot.textContent = t("notepad.fifScopeRoot");
+    fifScope.append(fifScopeCurrent, fifScopeRoot);
+
+    const fifSearchButton = document.createElement("button");
+    fifSearchButton.type = "button";
+    fifSearchButton.className = "app-button notepad-fif-search";
+    fifSearchButton.textContent = t("notepad.fifSearch");
+
+    const fifCancelButton = document.createElement("button");
+    fifCancelButton.type = "button";
+    fifCancelButton.className = "app-button notepad-fif-cancel";
+    fifCancelButton.textContent = t("notepad.fifCancel");
+    fifCancelButton.disabled = true;
+
+    const fifCloseButton = document.createElement("button");
+    fifCloseButton.type = "button";
+    fifCloseButton.className = "app-button notepad-fif-close";
+    fifCloseButton.textContent = t("notepad.close");
+
+    fifRow.append(
+      fifQuery,
+      fifScope,
+      fifSearchButton,
+      fifCancelButton,
+      fifCloseButton,
+    );
+
+    const fifStatus = document.createElement("div");
+    fifStatus.className = "notepad-fif-status";
+    fifStatus.setAttribute("role", "status");
+
+    const fifResults = document.createElement("ul");
+    fifResults.className = "notepad-fif-results";
+    fifResults.setAttribute("aria-label", t("notepad.fifResultsAria"));
+
+    fifPanel.append(fifRow, fifStatus, fifResults);
+
     const preview = document.createElement("div");
     preview.className = "notepad-preview";
     preview.hidden = true;
@@ -310,6 +421,7 @@ export const notepadApp: AppDefinition = {
       tabBar,
       options,
       searchPanel,
+      fifPanel,
       preview,
       editorArea,
       status,
@@ -991,6 +1103,195 @@ export const notepadApp: AppDefinition = {
       setStatus(() => (enabled ? t("notepad.wrapOn") : t("notepad.wrapOff")));
     };
 
+    let fifToken = 0;
+    let fifRunning = false;
+    let fifStatusRender: () => string = () => t("notepad.fifIdle");
+
+    const setFifStatus = (render: () => string): void => {
+      fifStatusRender = render;
+      fifStatus.textContent = render();
+    };
+
+    const setFifRunning = (running: boolean): void => {
+      fifRunning = running;
+      fifCancelButton.disabled = !running;
+      fifSearchButton.disabled = running;
+      fifQuery.disabled = running;
+      fifScope.disabled = running;
+    };
+
+    const cancelFindInFiles = (): void => {
+      if (!fifRunning) {
+        return;
+      }
+      fifToken += 1;
+      setFifRunning(false);
+      setFifStatus(() => t("notepad.fifCancelled"));
+    };
+
+    const openFifPanel = (): void => {
+      fifPanel.hidden = false;
+      fifQuery.focus();
+      fifQuery.select();
+    };
+
+    const closeFifPanel = (): void => {
+      if (fifRunning) {
+        cancelFindInFiles();
+      }
+      fifPanel.hidden = true;
+      editor.focus();
+    };
+
+    const collectFiles = async (
+      dirPath: string,
+      token: number,
+      files: string[],
+    ): Promise<void> => {
+      const listing = await ctx.vfs.ls(dirPath);
+      if (!listing.ok || token !== fifToken) {
+        return;
+      }
+      for (const entry of listing.value) {
+        if (token !== fifToken) {
+          return;
+        }
+        if (entry.name.toLowerCase() === ".deskweb-recycle") {
+          continue;
+        }
+        const separator = dirPath.endsWith("\\") ? "" : "\\";
+        const childPath = `${dirPath}${separator}${entry.name}`;
+        if (entry.type === "dir") {
+          await collectFiles(childPath, token, files);
+        } else {
+          files.push(childPath);
+        }
+      }
+    };
+
+    const renderFifResults = (results: FindInFilesResult[]): void => {
+      fifResults.replaceChildren();
+      for (const result of results) {
+        const item = document.createElement("li");
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "notepad-fif-result";
+        button.dataset.path = result.path;
+        button.dataset.line = String(result.line);
+        button.textContent = `${result.path}:${result.line}: ${result.snippet}`;
+        button.addEventListener("click", () => {
+          void openFindResult(result);
+        });
+        item.append(button);
+        fifResults.append(item);
+      }
+    };
+
+    const openFindResult = async (result: FindInFilesResult): Promise<void> => {
+      await openPath(result.path);
+      const tab = getActiveTab();
+      if (tab.path.toLowerCase() !== result.path.toLowerCase()) {
+        return;
+      }
+      if (tab.preview) {
+        tab.preview = false;
+        updateMarkdownUi();
+      }
+      const lines = editor.value.split("\n");
+      const targetLine = Math.min(Math.max(result.line, 1), lines.length);
+      const before = lines.slice(0, targetLine - 1).join("\n");
+      const start = targetLine === 1 ? 0 : before.length + 1;
+      const lineText = lines[targetLine - 1] ?? "";
+      editor.focus();
+      editor.setSelectionRange(start, start + lineText.length);
+      editor.scrollTop = Math.max(0, (targetLine - 1) * LINE_HEIGHT);
+      gutter.scrollTop = editor.scrollTop;
+      updateLineNumbers();
+      setStatus(() =>
+        t("notepad.fifOpened", {
+          path: result.path.toUpperCase(),
+          line: String(targetLine),
+        }),
+      );
+    };
+
+    const runFindInFiles = async (): Promise<void> => {
+      const query = fifQuery.value;
+      if (query === "") {
+        setFifStatus(() => t("notepad.fifEmpty"));
+        fifQuery.focus();
+        return;
+      }
+      const requested =
+        fifScope.value === "root" ? "c:\\" : directoryName(getActiveTab().path);
+      const normalized = ctx.vfs.normalize(requested, "c:\\");
+      const scope = normalized.ok ? normalized.value : "c:\\";
+      fifToken += 1;
+      const token = fifToken;
+      setFifRunning(true);
+      renderFifResults([]);
+      setFifStatus(() => t("notepad.fifSearching"));
+
+      const files: string[] = [];
+      await collectFiles(scope, token, files);
+      if (token !== fifToken) {
+        return;
+      }
+
+      const results: FindInFilesResult[] = [];
+      const needle = query.toLowerCase();
+      let truncated = false;
+      files: for (const file of files) {
+        if (token !== fifToken) {
+          return;
+        }
+        if (hasBinaryExtension(file)) {
+          continue;
+        }
+        const read = await ctx.vfs.readBinary(file);
+        if (token !== fifToken) {
+          return;
+        }
+        if (!read.ok) {
+          continue;
+        }
+        const bytes = new Uint8Array(read.value);
+        if (hasNulByte(bytes)) {
+          continue;
+        }
+        const lines = decodeUtf8(bytes).split("\n");
+        for (let index = 0; index < lines.length; index += 1) {
+          if (!lines[index].toLowerCase().includes(needle)) {
+            continue;
+          }
+          if (results.length >= FIND_IN_FILES_LIMIT) {
+            truncated = true;
+            break files;
+          }
+          results.push({
+            path: file,
+            line: index + 1,
+            snippet: lines[index].trim().slice(0, 200),
+          });
+        }
+      }
+
+      if (token !== fifToken) {
+        return;
+      }
+      setFifRunning(false);
+      renderFifResults(results);
+      if (results.length === 0) {
+        setFifStatus(() => t("notepad.fifNone"));
+      } else if (truncated) {
+        setFifStatus(() =>
+          t("notepad.fifTruncated", { count: results.length }),
+        );
+      } else {
+        setFifStatus(() => t("notepad.fifCount", { count: results.length }));
+      }
+    };
+
     renderRecent();
     updateLineNumbers();
     renderTabs();
@@ -1029,6 +1330,28 @@ export const notepadApp: AppDefinition = {
     });
     replaceToggle.addEventListener("click", () => {
       openSearch("replace");
+    });
+    findInFilesButton.addEventListener("click", () => {
+      openFifPanel();
+    });
+    fifSearchButton.addEventListener("click", () => {
+      void runFindInFiles();
+    });
+    fifCancelButton.addEventListener("click", () => {
+      cancelFindInFiles();
+    });
+    fifCloseButton.addEventListener("click", () => {
+      closeFifPanel();
+    });
+    fifQuery.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        void runFindInFiles();
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        closeFifPanel();
+      }
     });
     viewSourceButton.addEventListener("click", () => {
       setPreview(false);
@@ -1141,7 +1464,11 @@ export const notepadApp: AppDefinition = {
         }
         if (key === "f") {
           event.preventDefault();
-          openSearch("find");
+          if (event.shiftKey) {
+            openFifPanel();
+          } else {
+            openSearch("find");
+          }
           return;
         }
         if (key === "h") {
@@ -1154,6 +1481,11 @@ export const notepadApp: AppDefinition = {
         event.preventDefault();
         closeSearch();
         editor.focus();
+        return;
+      }
+      if (event.key === "Escape" && !fifPanel.hidden) {
+        event.preventDefault();
+        closeFifPanel();
       }
     });
 
@@ -1210,6 +1542,18 @@ export const notepadApp: AppDefinition = {
         tabBar.setAttribute("aria-label", t("notepad.tabsAria"));
         findToggle.textContent = t("notepad.find");
         replaceToggle.textContent = t("notepad.replace");
+        findInFilesButton.textContent = t("notepad.findInFiles");
+        fifPanel.setAttribute("aria-label", t("notepad.fifPanelAria"));
+        fifQuery.placeholder = t("notepad.fifQueryPlaceholder");
+        fifQuery.setAttribute("aria-label", t("notepad.fifQueryAria"));
+        fifScope.setAttribute("aria-label", t("notepad.fifScopeAria"));
+        fifScopeCurrent.textContent = t("notepad.fifScopeCurrent");
+        fifScopeRoot.textContent = t("notepad.fifScopeRoot");
+        fifSearchButton.textContent = t("notepad.fifSearch");
+        fifCancelButton.textContent = t("notepad.fifCancel");
+        fifCloseButton.textContent = t("notepad.close");
+        fifResults.setAttribute("aria-label", t("notepad.fifResultsAria"));
+        fifStatus.textContent = fifStatusRender();
         viewSourceButton.textContent = t("notepad.source");
         viewPreviewButton.textContent = t("notepad.preview");
         preview.setAttribute("aria-label", t("notepad.previewAria"));

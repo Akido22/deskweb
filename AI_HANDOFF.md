@@ -161,6 +161,11 @@ service worker; offline-режим после первой загрузки по
   переключатель Source/Preview (`.notepad-view-source`/`.notepad-view-preview`,
   `.notepad-preview`) для `.md`/`.markdown`; рендер идёт только на чтение.
   Дефолтные ассоциации: `md`/`markdown` → `notepad`.
+- 0.13, шаг 3: Notepad «Find in Files» (`.notepad-find-in-files`,
+  `.notepad-fif`): запрос, область текущая папка/корень VFS, результаты
+  `path:line: snippet` (`.notepad-fif-result`), лимит 200 совпадений, отмена,
+  пропуск бинарных по расширению и NUL-байту; клик открывает файл во вкладке
+  и выделяет строку. Ctrl+Shift+F открывает панель.
 
 ## 4. Архитектурная карта
 
