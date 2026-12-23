@@ -24,6 +24,7 @@ import {
 } from "../src/settings/store";
 import { Shell } from "../src/shell/shell";
 import type { TerminalIO } from "../src/shell/terminalio";
+import { formatVfsError } from "../src/shell/format";
 import { MemoryVfs } from "../src/vfs";
 import { StartMenu } from "../src/wm/startmenu";
 
@@ -234,5 +235,36 @@ describe("i18n", () => {
     } finally {
       menu.dispose();
     }
+  });
+
+  it("localizes VFS errors and keeps English as the default", () => {
+    expect(
+      formatVfsError({
+        code: "E_NOT_FOUND",
+        message: "File not found",
+        path: "c:\\missing.txt",
+      }),
+    ).toBe("File not found: c:\\missing.txt");
+    expect(
+      formatVfsError({
+        code: "E_PATH_ESCAPE",
+        message: "Cannot go above root",
+      }),
+    ).toBe("Cannot go above root");
+
+    setStoredLanguage("ru");
+    expect(
+      formatVfsError({
+        code: "E_NOT_FOUND",
+        message: "File not found",
+        path: "c:\\missing.txt",
+      }),
+    ).toBe("Файл не найден: c:\\missing.txt");
+    expect(
+      formatVfsError({
+        code: "E_PATH_ESCAPE",
+        message: "Cannot go above root",
+      }),
+    ).toBe("Нельзя подняться выше корня");
   });
 });

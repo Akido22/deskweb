@@ -43,6 +43,18 @@ export const ENGLISH_TRANSLATIONS: Readonly<Record<string, string>> = {
   "common.file": "File",
   "common.folder": "Folder",
 
+  // --- errors ------------------------------------------------------------
+  "vfs.error.notFound": "File not found: {path}",
+  "vfs.error.alreadyExists": "File already exists: {path}",
+  "vfs.error.notADirectory": "Not a directory: {path}",
+  "vfs.error.isADirectory": "Is a directory: {path}",
+  "vfs.error.notEmpty": "Directory not empty: {path}",
+  "vfs.error.invalidName": "Invalid name: {path}",
+  "vfs.error.invalidPath": "Invalid path: {path}",
+  "vfs.error.pathEscape": "Cannot go above root",
+  "vfs.error.io": "I/O error: {path}",
+  "vfs.error.readOnly": "Read-only: {path}",
+
   // --- desktop -----------------------------------------------------------
   "desktop.icons.aria": "Desktop icons",
   "desktop.open": "Open {name}",
@@ -525,6 +537,18 @@ export const RUSSIAN_TRANSLATIONS: Readonly<Record<string, string>> = {
   "common.restore": "Восстановить",
   "common.file": "Файл",
   "common.folder": "Папка",
+
+  // --- errors ------------------------------------------------------------
+  "vfs.error.notFound": "Файл не найден: {path}",
+  "vfs.error.alreadyExists": "Файл уже существует: {path}",
+  "vfs.error.notADirectory": "Не каталог: {path}",
+  "vfs.error.isADirectory": "Это каталог: {path}",
+  "vfs.error.notEmpty": "Каталог не пуст: {path}",
+  "vfs.error.invalidName": "Недопустимое имя: {path}",
+  "vfs.error.invalidPath": "Недопустимый путь: {path}",
+  "vfs.error.pathEscape": "Нельзя подняться выше корня",
+  "vfs.error.io": "Ошибка ввода-вывода: {path}",
+  "vfs.error.readOnly": "Только для чтения: {path}",
 
   // --- desktop -----------------------------------------------------------
   "desktop.icons.aria": "Значки рабочего стола",
