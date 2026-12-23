@@ -1,4 +1,4 @@
-# AI Handoff — DeskWeb 0.11.0 «Beige»
+# AI Handoff — DeskWeb 0.12.0 «Beige»
 
 Ты — ИИ-разработчик, который продолжает проект DeskWeb. Этот файл можно
 использовать как готовый промт: он описывает, что уже сделано, как устроен
@@ -15,10 +15,9 @@ DeskWeb — локальное ретро-«ОС» в браузере: BIOS-з�
 на VFS (IndexedDB, с fallback на память).
 
 - Репозиторий: `D:\ProgramFiles\ProjectDir\LLMProjectDir\deskweb-os\deskweb`
-- Текущая ветка: `release/0.12.0-beige` (создана от `v0.11.0`, работа 0.12
-  ещё не начата)
-- Последний релиз: тег `v0.11.0` (предыдущий — `v0.10.0`)
-- Версия: `0.11.0`; кодовое имя: `«Beige»`
+- Текущая ветка: `release/0.12.0-beige` (создана от `v0.11.0`)
+- Последний релиз: тег `v0.12.0` (предыдущий — `v0.11.0`)
+- Версия: `0.12.0`; кодовое имя: `«Beige»`
 - Ветка `main`: `4d37310` — это ещё 0.8.0; актуальная работа в `release/0.12.0-beige`
 - Remote/PR пока не настроены.
 
@@ -44,8 +43,8 @@ pnpm verify:offline
 pnpm verify:acceptance
 ```
 
-Последний известный результат: 306 unit-тестов (13 файлов), 292 браузерных
-проверки в Chromium, `lint`/`format:check`/`typecheck`/`build`/`verify:offline`
+Последний известный результат: 326 unit-тестов (16 файлов), 306 браузерных
+проверок в Chromium, `lint`/`format:check`/`typecheck`/`build`/`verify:offline`
 проходят. Браузерные скрипты ищут Chromium/Chrome/Edge в системе и в кэше
 Playwright (Windows/Linux/macOS); путь можно задать через `CHROME_PATH`.
 
@@ -81,8 +80,8 @@ service worker; offline-режим после первой загрузки по
   minimize/maximize/restore, floating/tiled, layout persistence, snapping,
   taskbar context menu, minimize-all, toasts, window switcher, live-поиск в
   Start menu, закрепление приложений на taskbar (ПКМ по пункту Start menu).
-- Приложения (10): `terminal`, `notepad`, `calc`, `fm`, `paint`, `about`,
-  `settings`, `taskmgr`, `clock`, `recycle`.
+- Приложения (11): `terminal`, `notepad`, `calc`, `fm`, `paint`, `about`,
+  `settings`, `taskmgr`, `clock`, `recycle`, `search`.
 - Settings: темы Beige/Classic Gray, обои, акцент, стартовый режим DOS/GUI,
   12/24-часовой формат, живое переключение языка EN/RU, сброс VFS/раскладки,
   VFS backup/restore, file associations. Схема настроек — v2 с миграцией v1.
@@ -127,6 +126,28 @@ service worker; offline-режим после первой загрузки по
 - Критерий готовности 0.11 покрыт в `verify:acceptance`: внешний app пишет
   бинарный `C:\SDK.BIN`, файл открывается из File Manager в этом же app и
   переживает перезагрузку страницы.
+- 0.12: профили (`src/profiles/store.ts`) — реестр `deskweb.profiles.v1`,
+  активный `deskweb.profile.active.v1`; профиль Default сохраняет старые ключи
+  и БД `deskweb`, остальные получают префикс `deskweb.profile.<id>.` и БД
+  `deskweb-profile-<id>`. Переключение профиля сохраняет layout/VFS и
+  перезагружает страницу.
+- 0.12: настройки — схема v3 (`deskweb.settings.v3`, миграция v2/v1), поле
+  `restoreSession` (по умолчанию true), переключатель в Settings.
+- 0.12: рабочие столы и сессия — раскладка WM v2 (`desktopId`, `args`,
+  `desktops`, `activeDesktopId`), `src/wm/desktops.ts`; окна принадлежат
+  столу, переключение из taskbar/Start menu/`Ctrl+Alt+←/→`/`Ctrl+Alt+1–9`,
+  создание/переименование/удаление в Settings.
+- 0.12: глобальный поиск `search` (VFS, команды shell, приложения); выбор
+  файла/приложения — через bus, выбор команды подставляет её в Terminal.
+- 0.12: общий файловый буфер `src/kernel/file-clipboard.ts` (FM + shell
+  `clip`/`paste`), drag-and-drop `src/kernel/file-drag.ts` из FM в
+  Notepad/Paint.
+- 0.12: host-диалоги `ctx.dialogs.openFile/saveFile` с обзором VFS;
+  Notepad/Paint используют их для Open/Save As, File Manager — для
+  подтверждения удаления. Старые классы `.notepad-dialog-*`/`.paint-dialog-*`
+  сохранены через `classPrefix`.
+- Критерий 0.12 покрыт в `verify:acceptance` (блок 0.12 workspace): поиск,
+  восстановление сессии, второй профиль, drag-and-drop, виртуальные столы.
 
 ## 4. Архитектурная карта
 
@@ -146,7 +167,10 @@ service worker; offline-режим после первой загрузки по
 - `src/settings/` — настройки v2 + миграция v1, темы, время, backup, reset,
   календарь.
 - `src/kernel/` — `AppRegistry`, типы `AppContext`, event bus и host-сервисы
-  (`services.ts`: storage/settings/dialogs/bus, фабрика `createAppServices`).
+  (`services.ts`: storage/settings/dialogs/bus, файловые диалоги VFS,
+  фабрика `createAppServices`), `file-clipboard.ts` и `file-drag.ts`.
+- `src/profiles/` — реестр локальных профилей, активный профиль, namespace
+  ключей и имена IndexedDB.
 - `src/i18n/` — неймспейсы словарей EN/RU и `t()`.
 - `src/pwa/` — install prompt и update/offline баннеры.
 - `scripts/verify-acceptance.mjs` — большой сквозной сценарий в Chromium.
@@ -160,7 +184,7 @@ service worker; offline-режим после первой загрузки по
 ## 5. Важные решения и ловушки
 
 - Спецификации (`HARNESS_PROMPT.md`, `*_SPEC.md`) описывают исходные 0.8.0.
-  Не переписывай их при обычных изменениях; текущий продукт уже 0.11.0.
+  Не переписывай их при обычных изменениях; текущий продукт уже 0.12.0.
 - Версия в коде размазана по многим файлам. При следующем бампе проверяй
   `rg "0\\.8\\.0|DeskWeb 0\\.8|v0\\.8"` (и аналогично для новой версии);
   обновляй `package.json`, `index.html`, `src/boot/post.ts`, `src/i18n/`,
@@ -173,9 +197,17 @@ service worker; offline-режим после первой загрузки по
   скрыта в корневом `ls`, но доступна по прямому пути. Shell `del` теперь тоже
   переносит файлы туда (каталоги по-прежнему не удаляет). Сброс VFS удаляет
   корзину, потому что она часть VFS.
-- Settings хранит `deskweb.settings.v2` (миграция из `v1`); VFS-раскладка —
-  `deskweb.wm.layout`; история shell — `deskweb.shell.history`; env/aliases —
-  `deskweb.shell.state`; recent Notepad — `deskweb.notepad.recent`.
+- Settings хранит `deskweb.settings.v3` (миграция из `v2`/`v1`); VFS-раскладка
+  — `deskweb.wm.layout` (формат v2 с `desktopId`/`args`/`desktops`); история
+  shell — `deskweb.shell.history`; env/aliases — `deskweb.shell.state`;
+  recent Notepad — `deskweb.notepad.recent`. Для не-Default профиля все ключи
+  получают префикс `deskweb.profile.<id>.`; активный профиль —
+  `deskweb.profile.active.v1`.
+- Профиль Default использует прежнюю БД IndexedDB `deskweb` и прежние ключи,
+  поэтому старые данные не теряются; удаление профиля удаляет его ключи и
+  отдельную БД. Переключение профиля перезагружает страницу, поэтому
+  `initPersistence` снимается перед сменой активного id — иначе pagehide
+  сохранил бы layout старого профиля под новым ключом.
 - File associations лежат в `settings.fileAssociations` (`txt`→notepad,
   `png`→paint по умолчанию), pin-приложения — в `settings.pinnedApps`.
 Snapshot VFS имеет версию 2; при будущей схеме зарегистрируй миграцию через
@@ -224,13 +256,20 @@ Snapshot VFS имеет версию 2; при будущей схеме зар�
   требует reload.
 - System apps (`taskmgr`, `clock`, `recycle`) доступны из Start menu, но
   не имеют desktop-иконок.
+- Смена профиля перезагружает страницу; несохранённый текст в открытых
+  приложениях при этом не восстанавливается (сессия восстанавливает окна и
+  их аргументы, а не внутреннее состояние приложений). Файловый буфер
+  существует только в памяти вкладки.
+- Виртуальных столов не больше 9; удаление стола закрывает его окна. При
+  выключенном `restoreSession` окна не создаются, но сохранённая раскладка не
+  стирается.
 - Текущие specs и HARNESS_PROMPT формально относятся к 0.8.0.
 
 ## 7. Правила работы
 
 1. Сначала прочитай этот файл, затем релевантные `*_SPEC.md` и код.
 2. Не меняй `.md`-спецификации без явной просьбы пользователя.
-3. Не ломай существующие селекторы, CSS-классы, data-атрибуты и 284
+3. Не ломай существующие селекторы, CSS-классы, data-атрибуты и 306
    браузерные проверки.
 4. После изменений запускай:
    `pnpm lint && pnpm format:check && pnpm typecheck && pnpm test` и
@@ -262,9 +301,10 @@ Snapshot VFS имеет версию 2; при будущей схеме зар�
    Ближайшая веха — 0.11 «ядро платформы»: сервисы в `AppContext`, App SDK,
    бинарный VFS (схема v2), i18n-неймспейсы. Ветка `release/0.11.0-beige`
    создана от `v0.10.0`. Сервисы AppContext, App SDK и бинарный VFS уже
-   внедрены (см. выше), E2E-критерий 0.11 зелёный, релиз 0.11.0 выпущен;
-   дальше — 0.12 «рабочая среда»: ветка `release/0.12.0-beige` создана от
-   `v0.11.0`, детальные пункты и критерий — в `docs/ROADMAP.md`.
+   внедрены (см. выше), E2E-критерий 0.11 зелёный, релиз 0.11.0 выпущен.
+   0.12 «рабочая среда» реализована и выпущена: профили, рабочие столы,
+   восстановление сессии, глобальный поиск, файловый буфер/DnD, host-диалоги;
+   E2E-критерий 0.12 зелёный. Дальше — 0.13 «приложения» (`docs/ROADMAP.md`).
 
 ## 9. Полезные команды
 

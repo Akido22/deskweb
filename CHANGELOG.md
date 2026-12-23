@@ -2,6 +2,33 @@
 
 All notable changes to DeskWeb are documented in this file.
 
+## 0.12.0 «Beige» — 2026-12-23
+
+### Added
+
+- Local profiles: separate VFS databases, settings, window layouts, shell
+  state and application storage per profile, with migration of existing data
+  into the Default profile.
+- Virtual desktops (up to 9) with per-desktop windows, taskbar/Start menu
+  switchers, `Ctrl+Alt+←/→` and `Ctrl+Alt+1–9`, plus creation, renaming and
+  deletion in Settings.
+- Session restore of open windows with their arguments, persisted in WM layout
+  schema v2; a `restoreSession` toggle in Settings.
+- Global search application covering VFS files, shell commands and
+  applications; choosing a command inserts it into Terminal.
+- Shared file clipboard between File Manager and shell (`clip`, `paste`) and
+  drag-and-drop from File Manager into Notepad/Paint.
+- Host VFS file dialogs `ctx.dialogs.openFile` / `saveFile`, used by Notepad,
+  Paint and File Manager (confirmations); documented in `docs/APP_SDK.md`.
+- Settings schema v3 with migration from v2/v1; English/Russian UI for the new
+  controls; workspace browser E2E scenario.
+
+### Changed
+
+- Default profile keeps the pre-0.12 storage keys and IndexedDB database;
+  other profiles namespace keys and use a separate database.
+- Bumped the version to 0.12.0 across the app, tests and verification scripts.
+
 ## 0.11.0 «Beige» — 2026-12-23
 
 ### Added

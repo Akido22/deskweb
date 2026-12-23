@@ -1,4 +1,4 @@
-# DeskWeb 0.11.0 «Beige»
+# DeskWeb 0.12.0 «Beige»
 
 DeskWeb is a local-first retro operating system that runs entirely in the
 browser: a BIOS-style boot screen, a DOS shell, a Windows-like window manager,
@@ -27,6 +27,15 @@ backend and no account; files and settings stay in the browser.
 - **Window manager**: overlapping windows, drag, resize, minimize, maximize,
   snapping, Alt+Q/Alt+W window switching, taskbar menus and toasts. The Start
   menu has live search and per-app taskbar pinning.
+- **Workspaces**: local profiles with separate files, settings, layouts, shell
+  state and pinned apps; up to 9 virtual desktops per profile; optional session
+  restore that reopens windows with their file/path arguments.
+- **Global search**: one window searches VFS files, shell commands and
+  applications; choosing a command inserts it into Terminal.
+- **Files between apps**: a shared file clipboard (File Manager and shell
+  `clip`/`paste`) and drag-and-drop from File Manager into Notepad or Paint.
+- **Host dialogs**: Notepad, Paint and File Manager use the same VFS-aware
+  open/save/confirmation dialogs from `ctx.dialogs`.
 - **Virtual file system**: IndexedDB persistence with an in-memory fallback,
   versioned snapshots and migrations, Recycle Bin, file previews, VFS
   backup/restore, and host file import from File Manager.
@@ -108,4 +117,4 @@ Browser UI shortcuts are listed in Settings.
 
 ## Status
 
-Current version: **0.11.0 «Beige»** — platform-core release.
+Current version: **0.12.0 «Beige»** — workspace release.
