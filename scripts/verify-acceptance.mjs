@@ -98,7 +98,7 @@ try {
       () =>
         document
           .querySelector("#boot-screen")
-          ?.textContent?.includes("DeskWeb BIOS v0.11.0 «Beige»") ?? false,
+          ?.textContent?.includes("DeskWeb BIOS v0.12.0 «Beige»") ?? false,
       undefined,
       { timeout: 10_000 },
     );
@@ -124,7 +124,7 @@ try {
       () =>
         document
           .querySelector("#boot-screen")
-          ?.textContent?.includes("DeskWeb BIOS v0.11.0 «Beige»") ?? false,
+          ?.textContent?.includes("DeskWeb BIOS v0.12.0 «Beige»") ?? false,
       undefined,
       { timeout: 10_000 },
     );
@@ -200,7 +200,7 @@ try {
   };
 
   await page.goto(BASE_URL, { waitUntil: "load" });
-  check((await page.title()) === "DeskWeb 0.11.0 «Beige»", "browser tab title");
+  check((await page.title()) === "DeskWeb 0.12.0 «Beige»", "browser tab title");
   await page.waitForSelector("#boot-screen");
   await page.waitForFunction(
     () =>
@@ -237,7 +237,7 @@ try {
   );
 
   await runShellCommand("help", "shell commands:");
-  await runShellCommand("ver", "DeskWeb 0.11.0 «Beige»");
+  await runShellCommand("ver", "DeskWeb 0.12.0 «Beige»");
   await runShellCommand("about", "README.TXT");
   await runShellCommand("dir", "Directory of C:\\");
 
@@ -2214,11 +2214,16 @@ try {
       sections.map((section) => section.getAttribute("data-settings-section")),
     );
   check(
-    settingsSections.length === 4 &&
-      ["appearance", "system", "data", "shortcuts"].every((id) =>
-        settingsSections.includes(id),
-      ),
-    "Settings shows Appearance, System, Data and Shortcuts sections",
+    settingsSections.length === 6 &&
+      [
+        "appearance",
+        "system",
+        "profiles",
+        "desktops",
+        "data",
+        "shortcuts",
+      ].every((id) => settingsSections.includes(id)),
+    "Settings shows Appearance, System, Profiles, Desktops, Data and Shortcuts sections",
     settingsSections.join(", "),
   );
   const settingsShortcutText =
@@ -2653,7 +2658,7 @@ try {
   await waitForMarker("__AFTER_SHUTDOWN__", 2);
   check(
     ((await shellOutput.textContent()) ?? "").includes(
-      "DeskWeb 0.11.0 «Beige»",
+      "DeskWeb 0.12.0 «Beige»",
     ),
     "fullscreen shell works again after Shutdown",
   );
@@ -2753,7 +2758,7 @@ try {
       () =>
         document
           .querySelector("#boot-screen")
-          ?.textContent?.includes("DeskWeb BIOS v0.11.0 «Beige»") ?? false,
+          ?.textContent?.includes("DeskWeb BIOS v0.12.0 «Beige»") ?? false,
       undefined,
       { timeout: 10_000 },
     );
@@ -2829,7 +2834,7 @@ try {
       () =>
         document
           .querySelector("#boot-screen")
-          ?.textContent?.includes("DeskWeb BIOS v0.11.0 «Beige»") ?? false,
+          ?.textContent?.includes("DeskWeb BIOS v0.12.0 «Beige»") ?? false,
       undefined,
       { timeout: 10_000 },
     );
@@ -2873,6 +2878,286 @@ try {
     pass("binary file and external SDK app survive a page reload");
   } finally {
     await sdkContext.close();
+  }
+
+  // --- 0.12 workspace: profiles, session restore, search, drag-and-drop ---
+  {
+    const workspaceContext = await browser.newContext({ viewport: VIEWPORT });
+    const wsPage = await workspaceContext.newPage();
+    const wsErrors = [];
+    wsPage.on("console", (message) => {
+      if (message.type() === "error") {
+        wsErrors.push(`console: ${message.text()}`);
+      }
+    });
+    wsPage.on("pageerror", (error) => {
+      wsErrors.push(`pageerror: ${error.message}`);
+    });
+
+    const waitBootShell = async () => {
+      await wsPage.waitForFunction(
+        () =>
+          document
+            .querySelector("#boot-screen")
+            ?.textContent?.includes("DeskWeb BIOS v") ?? false,
+        undefined,
+        { timeout: 15_000 },
+      );
+      await wsPage.keyboard.press("x");
+      await wsPage.waitForFunction(
+        () =>
+          document
+            .querySelector("#boot-screen")
+            ?.textContent?.includes("Press ENTER to continue...") ?? false,
+        undefined,
+        { timeout: 15_000 },
+      );
+      await wsPage.keyboard.press("Enter");
+      await wsPage.waitForFunction(() => {
+        const input = document.querySelector("#shell-host .terminal-input");
+        return input instanceof HTMLElement;
+      });
+    };
+    const shellRun = async (command) => {
+      const input = wsPage.locator("#shell-host .terminal-input");
+      await input.fill(command);
+      await input.press("Enter");
+    };
+    const enterGui = async () => {
+      await shellRun("win");
+      await wsPage.waitForFunction(() => {
+        const wm = document.querySelector("#wm");
+        return wm instanceof HTMLElement && !wm.hidden;
+      });
+    };
+    const openApp = async (appId) => {
+      await wsPage.locator(".taskbar-start").click();
+      await wsPage.locator(`.start-menu-item[data-app-id="${appId}"]`).click();
+    };
+    const settingsWindow = () =>
+      wsPage.locator(".wm-window").filter({
+        has: wsPage.locator(".app-settings"),
+      });
+
+    try {
+      await wsPage.goto(BASE_URL);
+      await waitBootShell();
+      await shellRun("echo workspace-data > C:\\WORK.TXT");
+      await wsPage.waitForTimeout(150);
+      await shellRun("type C:\\WORK.TXT");
+      await wsPage.waitForFunction(() =>
+        (
+          document.querySelector("#shell-host .terminal-output")?.textContent ??
+          ""
+        ).includes("workspace-data"),
+      );
+      await enterGui();
+
+      await openApp("search");
+      const searchWindow = wsPage.locator(".wm-window").filter({
+        has: wsPage.locator(".app-search"),
+      });
+      const searchInput = searchWindow.locator(".search-input");
+      await searchInput.waitFor();
+      await searchInput.fill("work");
+      const fileResult = searchWindow
+        .locator('.search-result[data-kind="file"]')
+        .filter({ hasText: "WORK.TXT" });
+      await fileResult.first().waitFor({ timeout: 8_000 });
+      check((await fileResult.count()) >= 1, "Global search finds a VFS file");
+      await fileResult.first().click();
+      await wsPage.waitForFunction(
+        () =>
+          document.querySelector(".wm-window .notepad-editor")?.value ===
+          "workspace-data",
+        undefined,
+        { timeout: 8_000 },
+      );
+      pass("Global search opens the selected file in Notepad");
+
+      await searchInput.fill("dir");
+      const commandResult = searchWindow
+        .locator('.search-result[data-kind="command"]')
+        .filter({ hasText: "dir" });
+      await commandResult.first().waitFor({ timeout: 8_000 });
+      check(
+        (await commandResult.count()) >= 1,
+        "Global search finds a shell command",
+      );
+      await commandResult.first().click();
+      await wsPage.waitForFunction(
+        () =>
+          (
+            document.querySelector(".wm-window .app-terminal .terminal-input")
+              ?.value ?? ""
+          ).includes("dir"),
+        undefined,
+        { timeout: 8_000 },
+      );
+      pass("Choosing a shell command inserts it into Terminal");
+
+      await wsPage.reload({ waitUntil: "load" });
+      await waitBootShell();
+      await enterGui();
+      await wsPage.waitForSelector(".wm-window .app-notepad", {
+        timeout: 8_000,
+      });
+      check(
+        (await wsPage
+          .locator(".wm-window .notepad-editor")
+          .first()
+          .inputValue()) === "workspace-data",
+        "Session restore reopens Notepad with its file",
+      );
+      check(
+        (
+          await wsPage.locator(".wm-window .notepad-path").first().inputValue()
+        ).toUpperCase() === "C:\\WORK.TXT",
+        "Session restore keeps the file path argument",
+      );
+
+      await openApp("settings");
+      const firstSettings = settingsWindow();
+      await firstSettings.locator(".settings-profile-name").fill("Second");
+      await firstSettings.locator(".settings-profile-create-button").click();
+      const profileSelect = firstSettings.locator(".settings-profile-select");
+      const secondProfileValue = await profileSelect
+        .locator("option")
+        .filter({ hasText: "Second" })
+        .getAttribute("value");
+      await profileSelect.selectOption(secondProfileValue);
+      await wsPage.waitForFunction(
+        () =>
+          document
+            .querySelector("#boot-screen")
+            ?.textContent?.includes("DeskWeb BIOS v") ?? false,
+        undefined,
+        { timeout: 15_000 },
+      );
+      await waitBootShell();
+      await enterGui();
+      check(
+        (await wsPage.locator(".wm-window .app-notepad").count()) === 0,
+        "A second profile does not restore the first profile's windows",
+      );
+      await openApp("fm");
+      await wsPage.waitForSelector(".wm-window .app-fm", {
+        timeout: 8_000,
+      });
+      check(
+        (await wsPage
+          .locator('.wm-window .fm-entry[data-name="WORK.TXT"]')
+          .count()) === 0,
+        "A second profile does not see the first profile's files",
+      );
+
+      await openApp("settings");
+      const secondSettings = settingsWindow();
+      await secondSettings
+        .locator(".settings-profile-select")
+        .selectOption("default");
+      await wsPage.waitForFunction(
+        () =>
+          document
+            .querySelector("#boot-screen")
+            ?.textContent?.includes("DeskWeb BIOS v") ?? false,
+        undefined,
+        { timeout: 15_000 },
+      );
+      await waitBootShell();
+      await enterGui();
+      await wsPage.waitForSelector(".wm-window .app-notepad", {
+        timeout: 8_000,
+      });
+      check(
+        (await wsPage
+          .locator(".wm-window .notepad-editor")
+          .first()
+          .inputValue()) === "workspace-data",
+        "Switching back restores the first profile's session",
+      );
+
+      await openApp("fm");
+      await wsPage.waitForSelector(".wm-window .app-fm", {
+        timeout: 8_000,
+      });
+      await wsPage.locator(".wm-window .fm-name-input").fill("DROP.TXT");
+      await wsPage.locator(".wm-window .fm-new-file").click();
+      const dropRow = wsPage.locator(
+        '.wm-window .fm-entry[data-name="DROP.TXT"]',
+      );
+      await dropRow.waitFor({ timeout: 8_000 });
+      const notepadWindow = wsPage
+        .locator(".wm-window")
+        .filter({ has: wsPage.locator(".app-notepad") })
+        .first();
+      const fmWindow = wsPage
+        .locator(".wm-window")
+        .filter({ has: wsPage.locator(".app-fm") })
+        .first();
+      const fmTitlebar = fmWindow.locator(".wm-titlebar");
+      const fmTitlebarBox = await fmTitlebar.boundingBox();
+      if (fmTitlebarBox) {
+        await wsPage.mouse.move(
+          fmTitlebarBox.x + fmTitlebarBox.width / 2,
+          fmTitlebarBox.y + fmTitlebarBox.height / 2,
+        );
+        await wsPage.mouse.down();
+        await wsPage.mouse.move(VIEWPORT.width - 330, 80, { steps: 6 });
+        await wsPage.mouse.up();
+      }
+      await wsPage
+        .locator(".taskbar-window-button")
+        .filter({ hasText: "Notepad" })
+        .click();
+      await dropRow.dragTo(notepadWindow.locator(".notepad-editor"));
+      await wsPage.waitForFunction(
+        () =>
+          (document.querySelector(".wm-window .notepad-path")?.value ?? "")
+            .toUpperCase()
+            .includes("DROP.TXT"),
+        undefined,
+        { timeout: 8_000 },
+      );
+      pass("Dragging a file from File Manager to Notepad opens it");
+
+      await openApp("settings");
+      const desktopSettings = settingsWindow();
+      await desktopSettings.locator(".settings-desktop-name").fill("Design");
+      await desktopSettings.locator(".settings-desktop-create-button").click();
+      await wsPage
+        .locator(".taskbar-desktop-button")
+        .filter({ hasText: "Design" })
+        .waitFor();
+      check(
+        (await wsPage.locator(".taskbar-desktop-button").count()) === 2,
+        "Settings creates a second virtual desktop",
+      );
+      await wsPage
+        .locator(".taskbar-desktop-button")
+        .filter({ hasText: "Design" })
+        .click();
+      await wsPage.waitForTimeout(100);
+      check(
+        !(await notepadWindow.isVisible()),
+        "A window belongs to its own virtual desktop",
+      );
+      await wsPage
+        .locator('.taskbar-desktop-button[data-desktop-id="desktop-1"]')
+        .click();
+      await wsPage.waitForTimeout(100);
+      check(
+        await notepadWindow.isVisible(),
+        "Switching back shows the original desktop's windows",
+      );
+      check(
+        wsErrors.length === 0,
+        "The 0.12 workspace scenario produces no console errors",
+        wsErrors.join(" | "),
+      );
+    } finally {
+      await workspaceContext.close();
+    }
   }
 
   console.log(
