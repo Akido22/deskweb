@@ -9,6 +9,11 @@ import {
   registerExternalApp,
 } from "../src/sdk";
 import { defineApp } from "../src/sdk/define";
+import {
+  loadSettings,
+  registerKnownAppIds,
+  setFileAssociation,
+} from "../src/settings/store";
 import { StartMenu } from "../src/wm/startmenu";
 
 function makeDefinition(overrides: Partial<AppDefinition> = {}): AppDefinition {
@@ -144,5 +149,11 @@ describe("external app registration", () => {
     } finally {
       menu.dispose();
     }
+  });
+
+  it("accepts external apps as file handlers once registered", () => {
+    registerKnownAppIds(["hello"]);
+    setFileAssociation("sdk", "hello");
+    expect(loadSettings(localStorage).fileAssociations["sdk"]).toBe("hello");
   });
 });

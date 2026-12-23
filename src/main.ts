@@ -25,6 +25,7 @@ import {
   SETTINGS_CHANGED_EVENT,
   WM_RESET_LAYOUT_EVENT,
   applyStoredSettings,
+  registerKnownAppIds,
   resolveFileApp,
   shouldStartInGui,
 } from "./settings/store";
@@ -108,6 +109,9 @@ if (root) {
     onReady: (context) => {
       registerBuiltinApps(context.apps);
       installExternalApps(context.apps);
+      registerKnownAppIds(
+        context.apps.list().map((definition) => definition.id),
+      );
       const wm = createWindowManager({
         vfs: context.vfs,
         shell: context.shell,

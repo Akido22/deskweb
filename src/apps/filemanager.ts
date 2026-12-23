@@ -253,10 +253,23 @@ export const fileManagerApp: AppDefinition = {
     dialogAppSelect.className = "fm-dialog-app";
     dialogAppSelect.hidden = true;
     dialogAppSelect.setAttribute("aria-label", t("fm.openWith"));
-    for (const appId of ["notepad", "paint"]) {
+    const nonHandlerApps = new Set([
+      "about",
+      "calc",
+      "clock",
+      "fm",
+      "recycle",
+      "settings",
+      "taskmgr",
+      "terminal",
+    ]);
+    for (const definition of ctx.apps.list()) {
+      if (nonHandlerApps.has(definition.id)) {
+        continue;
+      }
       const option = document.createElement("option");
-      option.value = appId;
-      option.textContent = t(`app.${appId}.title`);
+      option.value = definition.id;
+      option.textContent = definition.title;
       dialogAppSelect.append(option);
     }
 
@@ -1037,7 +1050,10 @@ export const fileManagerApp: AppDefinition = {
       dialogInput.hidden = true;
       dialogInput.value = "";
       dialogAppSelect.hidden = false;
-      dialogAppSelect.value = preferred === "paint" ? "paint" : "notepad";
+      dialogAppSelect.value = preferred;
+      if (dialogAppSelect.value === "") {
+        dialogAppSelect.selectedIndex = 0;
+      }
       dialogRememberLabel.hidden = extension.length === 0;
       dialogRemember.checked = false;
       dialogRememberText.textContent = t("fm.openWith.remember", {
@@ -1122,7 +1138,11 @@ export const fileManagerApp: AppDefinition = {
       }
 
       if (dialogKind === "openWith") {
-        const appId = dialogAppSelect.value === "paint" ? "paint" : "notepad";
+        const appId = dialogAppSelect.value;
+        if (appId === "") {
+          closeDialog();
+          return;
+        }
         const extension = fileExtension(target.name);
         if (dialogRemember.checked && extension.length > 0) {
           ctx.settings.setFileAssociation(extension, appId);
@@ -1130,7 +1150,7 @@ export const fileManagerApp: AppDefinition = {
         const statusRender = () =>
           t("fm.status.openedWith", {
             name: target.name,
-            app: t(`app.${appId}.title`),
+            app: ctx.apps.get(appId)?.title ?? appId,
           });
         closeDialog();
         setStatus(statusRender);

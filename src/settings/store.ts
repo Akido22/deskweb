@@ -48,6 +48,26 @@ export const PINNABLE_APP_IDS: readonly string[] = [
   "recycle",
 ];
 
+const knownAppIds = new Set<string>(PINNABLE_APP_IDS);
+
+/**
+ * Teach the settings store about applications registered at runtime (the
+ * built-ins are known from the start). External app ids are then accepted for
+ * pinning and file associations just like built-in ones.
+ */
+export function registerKnownAppIds(ids: readonly string[]): void {
+  for (const id of ids) {
+    if (typeof id === "string" && id.trim() !== "") {
+      knownAppIds.add(id.trim().toLowerCase());
+    }
+  }
+}
+
+/** True for built-in applications and external apps registered at runtime. */
+export function isKnownAppId(value: unknown): value is string {
+  return typeof value === "string" && knownAppIds.has(value);
+}
+
 /** Associations used when a file has no valid user-defined handler. */
 export const DEFAULT_FILE_ASSOCIATIONS: Readonly<Record<string, string>> = {
   txt: "notepad",
@@ -210,7 +230,7 @@ function normalizePinnedApps(value: unknown): string[] {
       continue;
     }
     const id = entry.trim().toLowerCase();
-    if (PINNABLE_APP_IDS.includes(id) && !seen.has(id)) {
+    if (isKnownAppId(id) && !seen.has(id)) {
       seen.add(id);
       pinned.push(id);
     }
@@ -229,7 +249,7 @@ function normalizeFileAssociations(value: unknown): Record<string, string> {
       continue;
     }
     const appId = rawAppId.trim().toLowerCase();
-    if (PINNABLE_APP_IDS.includes(appId)) {
+    if (isKnownAppId(appId)) {
       result[extension] = appId;
     }
   }
@@ -432,9 +452,7 @@ export function resolveFileApp(
     settings?.fileAssociations ?? loadSettings().fileAssociations;
   const extension = fileExtension(path);
   const appId = extension ? associations[extension] : undefined;
-  return typeof appId === "string" && PINNABLE_APP_IDS.includes(appId)
-    ? appId
-    : "notepad";
+  return typeof appId === "string" && isKnownAppId(appId) ? appId : "notepad";
 }
 
 /**
@@ -450,7 +468,7 @@ export function setFileAssociation(
   const normalizedExtension = normalizeExtension(extension);
   const normalizedAppId = appId.trim().toLowerCase();
   const current = loadSettings(storage);
-  if (!normalizedExtension || !PINNABLE_APP_IDS.includes(normalizedAppId)) {
+  if (!normalizedExtension || !isKnownAppId(normalizedAppId)) {
     return current;
   }
   return changeSettings(

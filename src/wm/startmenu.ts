@@ -1,9 +1,9 @@
 import { t } from "../i18n";
 import type { AppDefinition } from "../kernel/apps";
 import {
-  PINNABLE_APP_IDS,
   SETTINGS_CHANGED_EVENT,
   changeSettings,
+  isKnownAppId,
   loadSettings,
 } from "../settings/store";
 import { ContextMenu } from "./contextmenu";
@@ -276,7 +276,7 @@ export class StartMenu {
       return;
     }
     const appId = item.dataset["appId"];
-    if (!appId || !PINNABLE_APP_IDS.includes(appId)) {
+    if (!appId || !isKnownAppId(appId)) {
       return;
     }
     event.preventDefault();
@@ -300,7 +300,7 @@ export class StartMenu {
   };
 
   private togglePin(appId: string): void {
-    if (!PINNABLE_APP_IDS.includes(appId)) {
+    if (!isKnownAppId(appId)) {
       return;
     }
     const current = loadSettings().pinnedApps;
