@@ -1,6 +1,7 @@
 import type { AppDefinition } from "../kernel/apps";
 import { formatVfsError } from "../shell/format";
 import { t } from "../i18n";
+import { hasFileDrag, readFileDragPath } from "../kernel/file-drag";
 import {
   bytesToBlob,
   decodeDataUrl,
@@ -1209,6 +1210,25 @@ export const paintApp: AppDefinition = {
     });
 
     resetHistory();
+
+    root.addEventListener("dragover", (event) => {
+      if (!hasFileDrag(event.dataTransfer)) {
+        return;
+      }
+      event.preventDefault();
+      if (event.dataTransfer) {
+        event.dataTransfer.dropEffect = "copy";
+      }
+    });
+    root.addEventListener("drop", (event) => {
+      const droppedPath = readFileDragPath(event.dataTransfer);
+      if (droppedPath === null) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      void openPath(droppedPath);
+    });
 
     return {
       root,

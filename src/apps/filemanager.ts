@@ -7,18 +7,19 @@ import type { DirEntry } from "../vfs";
 import { encodeDataUrl, hasPngSignature } from "../vfs/binary";
 import { moveToRecycle } from "../vfs/recycle";
 import { MAX_NAME_LENGTH, validateName } from "../vfs/types";
+import {
+  getFileClipboard,
+  setFileClipboard,
+  clearFileClipboard,
+  subscribeFileClipboard,
+  type FileClipboardEntry,
+} from "../kernel/file-clipboard";
+import { setFileDragData } from "../kernel/file-drag";
 
 interface TreeFolder {
   path: string;
   name: string;
   depth: number;
-}
-
-interface FileClipboard {
-  mode: "copy" | "cut";
-  path: string;
-  name: string;
-  type: DirEntry["type"];
 }
 
 interface FileMenuAction {
@@ -316,7 +317,7 @@ export const fileManagerApp: AppDefinition = {
     let entries: DirEntry[] = [];
     let selected: DirEntry | null = null;
     let selectedRow: HTMLButtonElement | null = null;
-    let clipboard: FileClipboard | null = null;
+    let clipboard: FileClipboardEntry | null = getFileClipboard();
     let previewGeneration = 0;
     let previewLabel: (() => string) | null = null;
     let previewObjectUrl: string | null = null;
@@ -334,10 +335,20 @@ export const fileManagerApp: AppDefinition = {
       status.textContent = render();
     };
 
-    const setClipboard = (item: FileClipboard | null): void => {
+    const setClipboard = (item: FileClipboardEntry | null): void => {
       clipboard = item;
+      if (item) {
+        setFileClipboard(item);
+      } else {
+        clearFileClipboard();
+      }
       pasteButton.disabled = item === null;
     };
+    const unsubscribeFileClipboard = subscribeFileClipboard((item) => {
+      clipboard = item;
+      pasteButton.disabled = item === null;
+    });
+    pasteButton.disabled = clipboard === null;
 
     const resolveEntry = (entry: DirEntry): string => {
       const normalized = ctx.vfs.normalize(entry.name, currentPath);
@@ -601,8 +612,7 @@ export const fileManagerApp: AppDefinition = {
       clearDropHighlight();
       const transfer = event.dataTransfer;
       if (transfer) {
-        transfer.effectAllowed = "move";
-        transfer.setData("text/plain", entry.name);
+        setFileDragData(transfer, path);
       }
     };
 
@@ -1472,6 +1482,7 @@ export const fileManagerApp: AppDefinition = {
       dispose() {
         document.removeEventListener("mousedown", onDocumentMouseDown);
         document.removeEventListener("keydown", onDocumentKeyDown);
+        unsubscribeFileClipboard();
         releasePreviewUrl();
       },
       onLanguageChange: () => {

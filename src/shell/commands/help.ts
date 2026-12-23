@@ -15,6 +15,8 @@ const HELP_LINES = [
   "  del <file>           Move a file to the Recycle Bin",
   "  copy <src> <dst>     Copy a file",
   "  move <src> <dst>     Move a file",
+  "  clip [copy|cut <path>|clear] Shared file clipboard (also used by File Manager)",
+  "  paste [directory]    Paste the shared file clipboard into a directory",
   "  ren <src> <dst>      Rename or move a file/folder",
   "  tree [path]          Show a recursive directory tree (limited)",
   "  more <file>          Print a file or pipe input (-- More -- every 20 lines)",

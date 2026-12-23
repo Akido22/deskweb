@@ -13,6 +13,7 @@ import { loadSettings } from "../src/settings/store";
 import { Shell } from "../src/shell/shell";
 import type { TerminalIO } from "../src/shell/terminalio";
 import { MemoryVfs } from "../src/vfs";
+import { DESKWEB_FILE_DRAG_TYPE } from "../src/kernel/file-drag";
 
 interface TestContext {
   ctx: AppContext;
@@ -586,6 +587,66 @@ describe("Notepad app", () => {
     press(outside, "n");
     expect(editor.value).toBe("keep me");
     outside.remove();
+  });
+});
+
+describe("file drag and drop", () => {
+  function fileTransfer(path: string): {
+    types: string[];
+    getData(type: string): string;
+    setData(type: string, value: string): void;
+    dropEffect?: string;
+    effectAllowed?: string;
+  } {
+    const data = new Map<string, string>([
+      [DESKWEB_FILE_DRAG_TYPE, path],
+      ["text/plain", path],
+    ]);
+    return {
+      types: [DESKWEB_FILE_DRAG_TYPE],
+      getData: (type) => data.get(type) ?? "",
+      setData: (type, value) => {
+        data.set(type, value);
+      },
+    };
+  }
+
+  function dragEvent(
+    type: "dragover" | "drop",
+    path: string,
+  ): Event & { dataTransfer: ReturnType<typeof fileTransfer> } {
+    const event = new Event(type, { bubbles: true, cancelable: true });
+    Object.defineProperty(event, "dataTransfer", {
+      value: fileTransfer(path),
+    });
+    return event as Event & { dataTransfer: ReturnType<typeof fileTransfer> };
+  }
+
+  it("opens a file dropped from File Manager in Notepad", async () => {
+    const { ctx, vfs } = createContext();
+    await vfs.writeFile("C:\\DROP.TXT", "dropped text");
+    const instance = createInstance(ctx, "notepad");
+    const editor =
+      instance.root.querySelector<HTMLTextAreaElement>(".notepad-editor");
+    if (!editor) {
+      throw new Error("Notepad editor missing");
+    }
+    instance.root.dispatchEvent(dragEvent("dragover", "C:\\DROP.TXT"));
+    const drop = dragEvent("drop", "C:\\DROP.TXT");
+    instance.root.dispatchEvent(drop);
+    await tick();
+    expect(drop.defaultPrevented).toBe(true);
+    expect(editor.value).toBe("dropped text");
+  });
+
+  it("opens a dropped file in Paint and rejects non-PNG content", async () => {
+    const { ctx, vfs } = createContext();
+    await vfs.writeFile("C:\\BROKEN.PNG", "not an image");
+    const instance = createInstance(ctx, "paint");
+    const status = instance.root.querySelector<HTMLElement>(".paint-status");
+    instance.root.dispatchEvent(dragEvent("drop", "C:\\BROKEN.PNG"));
+    await tick();
+    expect(status?.textContent).toContain("Invalid image");
   });
 });
 

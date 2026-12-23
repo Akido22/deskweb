@@ -2,6 +2,7 @@ import type { AppDefinition } from "../kernel/apps";
 import { formatVfsError } from "../shell/format";
 import { t } from "../i18n";
 import type { AppStorage } from "../kernel/services";
+import { hasFileDrag, readFileDragPath } from "../kernel/file-drag";
 
 const INITIAL_PATH = "C:\\DESKWEB\\DOCS\\README.TXT";
 const NEW_DOCUMENT_PATH = "C:\\UNTITLED.TXT";
@@ -878,6 +879,24 @@ export const notepadApp: AppDefinition = {
       resizeObserver.observe(editorArea);
       resizeObserver.observe(editor);
     }
+    root.addEventListener("dragover", (event) => {
+      if (!hasFileDrag(event.dataTransfer)) {
+        return;
+      }
+      event.preventDefault();
+      if (event.dataTransfer) {
+        event.dataTransfer.dropEffect = "copy";
+      }
+    });
+    root.addEventListener("drop", (event) => {
+      const path = readFileDragPath(event.dataTransfer);
+      if (path === null) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      requestOpen(path);
+    });
 
     return {
       root,

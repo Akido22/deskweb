@@ -742,7 +742,7 @@ describe("Shell input features", () => {
     const { shell, io } = makeHarness();
     const line = await shell.completeLine("c");
     expect(line).toBe("c");
-    expect(io.output).toContain("cd  cls  copy");
+    expect(io.output).toContain("cd  clip  cls  copy");
   });
 
   it("completes a unique path relative to cwd", async () => {

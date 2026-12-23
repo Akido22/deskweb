@@ -3,6 +3,7 @@ import { about } from "./about";
 import { aliasCommand } from "./alias";
 import { cd } from "./cd";
 import { cls } from "./cls";
+import { clip } from "./clip";
 import { copy } from "./copy";
 import { dateCommand } from "./date";
 import { del } from "./del";
@@ -16,6 +17,7 @@ import { historyCommand } from "./history";
 import { importfs } from "./importfs";
 import { mkdir } from "./mkdir";
 import { more } from "./more";
+import { paste } from "./paste";
 import { move } from "./move";
 import { ren } from "./ren";
 import { run } from "./run";
@@ -30,6 +32,7 @@ import { win } from "./win";
 export const commands: Readonly<Record<string, CommandHandler>> = {
   help,
   cls,
+  clip,
   ver,
   about,
   exit,
@@ -48,6 +51,7 @@ export const commands: Readonly<Record<string, CommandHandler>> = {
   importfs,
   tree,
   more,
+  paste,
   find: findCommand,
   date: dateCommand,
   time: timeCommand,
