@@ -1,7 +1,12 @@
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
+// Set DESKWEB_BASE to "/deskweb/" for GitHub Pages project sites; the default
+// root base keeps local development and the offline verification unchanged.
+const base = process.env.DESKWEB_BASE || "/";
+
 export default defineConfig({
+  base,
   plugins: [
     VitePWA({
       registerType: "prompt",
@@ -14,7 +19,8 @@ export default defineConfig({
         theme_color: "#C3B091",
         background_color: "#000000",
         display: "standalone",
-        start_url: "/",
+        start_url: base,
+        scope: base,
         icons: [
           {
             src: "icons/icon-192.png",

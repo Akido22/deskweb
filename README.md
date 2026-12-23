@@ -5,6 +5,8 @@ browser: a BIOS-style boot screen, a DOS shell, a Windows-like window manager,
 a virtual file system and a small set of desktop applications. There is no
 backend and no account; files and settings stay in the browser.
 
+**Live demo:** https://akido22.github.io/deskweb/
+
 ## Screenshots
 
 <p align="center">
@@ -75,6 +77,11 @@ pnpm preview
 
 Open `http://localhost:4173/`. After the first load the service worker serves
 the app offline.
+
+GitHub Pages deployment is built by `.github/workflows/pages.yml` on every push
+to `main` and is served from `https://akido22.github.io/deskweb/`. The Pages
+build sets `DESKWEB_BASE=/deskweb/` so assets, the manifest and the service
+worker resolve under the project sub-path; local builds keep the root base.
 
 ## Verification
 
