@@ -1,4 +1,4 @@
-# DeskWeb 0.12.0 «Beige»
+# DeskWeb 0.13.0 «Beige»
 
 DeskWeb is a local-first retro operating system that runs entirely in the
 browser: a BIOS-style boot screen, a DOS shell, a Windows-like window manager,
@@ -39,11 +39,15 @@ backend and no account; files and settings stay in the browser.
 - **Virtual file system**: IndexedDB persistence with an in-memory fallback,
   versioned snapshots and migrations, Recycle Bin, file previews, VFS
   backup/restore, and host file import from File Manager.
-- **Applications**: Notepad (find/replace, word wrap, line numbers, recent
-  files), Paint (PNG save/open/download, drawing tools, undo/redo, zoom),
-  File Manager, Calculator, Terminal, Settings, Task Manager, Clock/Calendar,
-  Recycle Bin and About. File Manager supports Open With and persistent file
-  associations.
+- **Applications**: Notepad (multi-document tabs with per-tab undo/redo,
+  Markdown Source/Preview, Find in Files, find/replace, word wrap, line
+  numbers, recent files), Paint (layer stack with visibility/opacity/order,
+  PNG and JPEG save/open/download with quality, drawing tools, undo/redo,
+  zoom), Media Viewer (PNG/JPEG/WebP/GIF with zoom, fit, rotate and folder
+  navigation; MP3/WAV/OGG with play/pause, seek and volume), File Manager,
+  Calculator, Terminal, Settings, Task Manager, Clock/Calendar (profile-scoped
+  events), Recycle Bin and About. File Manager supports image previews,
+  Open With and persistent file associations.
 - **Persistence and PWA**: window layout, shell history, settings and files
   survive reloads; the app can be installed and used offline.
 - **English and Russian UI** with live language switching, beige/classic-gray
@@ -117,4 +121,4 @@ Browser UI shortcuts are listed in Settings.
 
 ## Status
 
-Current version: **0.12.0 «Beige»** — workspace release.
+Current version: **0.13.0 «Beige»** — applications release.

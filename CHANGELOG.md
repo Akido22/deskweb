@@ -2,6 +2,48 @@
 
 All notable changes to DeskWeb are documented in this file.
 
+## 0.13.0 «Beige» — 2026-12-23
+
+### Added
+
+- Notepad tabs: multiple documents per window, per-tab dirty state and
+  undo/redo, close confirmation for modified tabs, active-tab window titles;
+  New/Open/Recent/`onArgs` open a new tab.
+- Notepad Markdown: dependency-free DOM renderer (headings, paragraphs,
+  emphasis, lists, fenced/inline code, links, blockquotes, horizontal rules)
+  with escaped user HTML and a Source/Preview toggle for `.md`/`.markdown`.
+- Notepad Find in Files: query with current-folder or VFS-root scope,
+  `path:line: snippet` results, 200-result limit, cancellation, binary
+  skipping; clicking a result opens the file at the matching line.
+- Paint layers: named layers with visibility, opacity, ordering, add,
+  duplicate, delete, rename and move up/down; drawing targets the active
+  layer, the display is a composite, and undo/redo covers drawing and layer
+  operations.
+- Paint formats: PNG and JPEG save/export with JPEG quality, JPEG opening,
+  `.jpg`/`.jpeg` associations and image previews in File Manager.
+- Clock/Calendar events: create, edit and delete events (title, date,
+  optional time, note), month-grid day markers and an upcoming list, stored
+  per profile in `ctx.storage` with a versioned envelope.
+- Media Viewer application: PNG/JPEG/WebP/GIF images with zoom, fit, rotate
+  and folder navigation, and MP3/WAV/OGG audio with play/pause, seek and
+  volume through Blob URLs; clear errors for unsupported files.
+- 0.13 browser E2E scenario covering Notepad tabs/Markdown, Paint layers and
+  JPEG, calendar events and the Media Viewer, including reload persistence
+  and profile isolation of events.
+
+### Changed
+
+- Default file associations now include `md`/`markdown` → Notepad,
+  `jpg`/`jpeg` → Paint, and `webp`/`gif`/`mp3`/`wav`/`ogg` → Media Viewer.
+- The built-in application set is twelve apps; Media Viewer is pinnable and
+  appears in the Start menu and File Manager Open With.
+- Bumped the version to 0.13.0 across the app, tests and verification scripts.
+
+### Fixed
+
+- File Manager image previews validate the actual image signature instead of
+  only the `.png` name and support PNG, JPEG, GIF and WebP.
+
 ## 0.12.0 «Beige» — 2026-12-23
 
 ### Added

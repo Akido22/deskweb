@@ -1,4 +1,4 @@
-# AI Handoff — DeskWeb 0.12.0 «Beige»
+# AI Handoff — DeskWeb 0.13.0 «Beige»
 
 Ты — ИИ-разработчик, который продолжает проект DeskWeb. Этот файл можно
 использовать как готовый промт: он описывает, что уже сделано, как устроен
@@ -15,10 +15,10 @@ DeskWeb — локальное ретро-«ОС» в браузере: BIOS-з�
 на VFS (IndexedDB, с fallback на память).
 
 - Репозиторий: `D:\ProgramFiles\ProjectDir\LLMProjectDir\deskweb-os\deskweb`
-- Текущая ветка: `release/0.13.0-beige` (создана от `v0.12.0`, работа 0.13
-  ещё не начата)
-- Последний релиз: тег `v0.12.0` (предыдущий — `v0.11.0`)
-- Версия: `0.12.0`; кодовое имя: `«Beige»`
+- Текущая ветка: `release/0.13.0-beige` (создана от `v0.12.0`, релиз 0.13.0
+  выпущен)
+- Последний релиз: тег `v0.13.0` (предыдущий — `v0.12.0`)
+- Версия: `0.13.0`; кодовое имя: `«Beige»`
 - Ветка `main`: `4d37310` — это ещё 0.8.0; актуальная работа в `release/0.13.0-beige`
 - Remote/PR пока не настроены.
 
@@ -44,7 +44,7 @@ pnpm verify:offline
 pnpm verify:acceptance
 ```
 
-Последний известный результат: 326 unit-тестов (16 файлов), 306 браузерных
+Последний известный результат: 347 unit-тестов (17 файлов), 335 браузерных
 проверок в Chromium, `lint`/`format:check`/`typecheck`/`build`/`verify:offline`
 проходят. Браузерные скрипты ищут Chromium/Chrome/Edge в системе и в кэше
 Playwright (Windows/Linux/macOS); путь можно задать через `CHROME_PATH`.
@@ -81,8 +81,8 @@ service worker; offline-режим после первой загрузки по
   minimize/maximize/restore, floating/tiled, layout persistence, snapping,
   taskbar context menu, minimize-all, toasts, window switcher, live-поиск в
   Start menu, закрепление приложений на taskbar (ПКМ по пункту Start menu).
-- Приложения (11): `terminal`, `notepad`, `calc`, `fm`, `paint`, `about`,
-  `settings`, `taskmgr`, `clock`, `recycle`, `search`.
+- Приложения (12): `terminal`, `notepad`, `calc`, `fm`, `paint`, `media`,
+  `about`, `settings`, `taskmgr`, `clock`, `recycle`, `search`.
 - Settings: темы Beige/Classic Gray, обои, акцент, стартовый режим DOS/GUI,
   12/24-часовой формат, живое переключение языка EN/RU, сброс VFS/раскладки,
   VFS backup/restore, file associations. Схема настроек — v2 с миграцией v1.
@@ -232,7 +232,7 @@ service worker; offline-режим после первой загрузки по
 ## 5. Важные решения и ловушки
 
 - Спецификации (`HARNESS_PROMPT.md`, `*_SPEC.md`) описывают исходные 0.8.0.
-  Не переписывай их при обычных изменениях; текущий продукт уже 0.12.0.
+Не переписывай их при обычных изменениях; текущий продукт уже 0.13.0.
 - Версия в коде размазана по многим файлам. При следующем бампе проверяй
   `rg "0\\.8\\.0|DeskWeb 0\\.8|v0\\.8"` (и аналогично для новой версии);
   обновляй `package.json`, `index.html`, `src/boot/post.ts`, `src/i18n/`,
@@ -302,7 +302,7 @@ Snapshot VFS имеет версию 2; при будущей схеме зар�
 - Paint: ластик рисует белым; история Undo/Redo в памяти; только PNG.
 - Settings/VFS reset перезагружает страницу; переключение языка больше не
   требует reload.
-- System apps (`taskmgr`, `clock`, `recycle`) доступны из Start menu, но
+- System apps (`taskmgr`, `clock`, `recycle`, `media`) доступны из Start menu, но
   не имеют desktop-иконок.
 - Смена профиля перезагружает страницу; несохранённый текст в открытых
   приложениях при этом не восстанавливается (сессия восстанавливает окна и
@@ -352,9 +352,11 @@ Snapshot VFS имеет версию 2; при будущей схеме зар�
    внедрены (см. выше), E2E-критерий 0.11 зелёный, релиз 0.11.0 выпущен.
    0.12 «рабочая среда» реализована и выпущена: профили, рабочие столы,
    восстановление сессии, глобальный поиск, файловый буфер/DnD, host-диалоги;
-   E2E-критерий 0.12 зелёный. Дальше — 0.13 «приложения»: ветка
-   `release/0.13.0-beige` создана от `v0.12.0`, шаги и критерий приёмки —
-   в `docs/ROADMAP.md`.
+   E2E-критерий 0.12 зелёный. 0.13 «приложения» реализована и выпущена:
+   вкладки и Markdown в Notepad, Find in Files, слои и JPEG в Paint,
+   события Календаря, Media Viewer; E2E-критерий 0.13 зелёный (блок
+   «0.13 applications» в `verify:acceptance`). Следующая веха ещё не
+   определена — см. `docs/ROADMAP.md`.
 
 ## 9. Полезные команды
 

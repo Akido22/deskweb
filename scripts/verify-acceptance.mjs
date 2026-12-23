@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -98,7 +98,7 @@ try {
       () =>
         document
           .querySelector("#boot-screen")
-          ?.textContent?.includes("DeskWeb BIOS v0.12.0 «Beige»") ?? false,
+          ?.textContent?.includes("DeskWeb BIOS v0.13.0 «Beige»") ?? false,
       undefined,
       { timeout: 10_000 },
     );
@@ -124,7 +124,7 @@ try {
       () =>
         document
           .querySelector("#boot-screen")
-          ?.textContent?.includes("DeskWeb BIOS v0.12.0 «Beige»") ?? false,
+          ?.textContent?.includes("DeskWeb BIOS v0.13.0 «Beige»") ?? false,
       undefined,
       { timeout: 10_000 },
     );
@@ -200,7 +200,7 @@ try {
   };
 
   await page.goto(BASE_URL, { waitUntil: "load" });
-  check((await page.title()) === "DeskWeb 0.12.0 «Beige»", "browser tab title");
+  check((await page.title()) === "DeskWeb 0.13.0 «Beige»", "browser tab title");
   await page.waitForSelector("#boot-screen");
   await page.waitForFunction(
     () =>
@@ -237,7 +237,7 @@ try {
   );
 
   await runShellCommand("help", "shell commands:");
-  await runShellCommand("ver", "DeskWeb 0.12.0 «Beige»");
+  await runShellCommand("ver", "DeskWeb 0.13.0 «Beige»");
   await runShellCommand("about", "README.TXT");
   await runShellCommand("dir", "Directory of C:\\");
 
@@ -558,6 +558,7 @@ try {
     "taskmgr",
     "clock",
     "recycle",
+    "media",
   ];
   for (const appId of appIds) {
     await openViaStart(appId);
@@ -575,8 +576,9 @@ try {
       "Task Manager",
       "Clock",
       "Recycle Bin",
+      "Media Viewer",
     ].every((title) => windowTitles.includes(title)),
-    "all ten application windows open",
+    "all listed application windows open",
     windowTitles.join(", "),
   );
   await closeAllWindows();
@@ -2661,7 +2663,7 @@ try {
   await waitForMarker("__AFTER_SHUTDOWN__", 2);
   check(
     ((await shellOutput.textContent()) ?? "").includes(
-      "DeskWeb 0.12.0 «Beige»",
+      "DeskWeb 0.13.0 «Beige»",
     ),
     "fullscreen shell works again after Shutdown",
   );
@@ -2761,7 +2763,7 @@ try {
       () =>
         document
           .querySelector("#boot-screen")
-          ?.textContent?.includes("DeskWeb BIOS v0.12.0 «Beige»") ?? false,
+          ?.textContent?.includes("DeskWeb BIOS v0.13.0 «Beige»") ?? false,
       undefined,
       { timeout: 10_000 },
     );
@@ -2837,7 +2839,7 @@ try {
       () =>
         document
           .querySelector("#boot-screen")
-          ?.textContent?.includes("DeskWeb BIOS v0.12.0 «Beige»") ?? false,
+          ?.textContent?.includes("DeskWeb BIOS v0.13.0 «Beige»") ?? false,
       undefined,
       { timeout: 10_000 },
     );
@@ -3160,6 +3162,630 @@ try {
       );
     } finally {
       await workspaceContext.close();
+    }
+  }
+
+  // --- 0.13 applications: Notepad tabs/Markdown, Paint layers/JPEG,
+  // Calendar events and the Media Viewer ---
+  {
+    const appsContext = await browser.newContext({ viewport: VIEWPORT });
+    const appPage = await appsContext.newPage();
+    const appErrors = [];
+    appPage.on("console", (message) => {
+      if (message.type() === "error") {
+        appErrors.push(`console: ${message.text()}`);
+      }
+    });
+    appPage.on("pageerror", (error) => {
+      appErrors.push(`pageerror: ${error.message}`);
+    });
+
+    const appBootShell = async () => {
+      await appPage.waitForFunction(
+        () =>
+          document
+            .querySelector("#boot-screen")
+            ?.textContent?.includes("DeskWeb BIOS v") ?? false,
+        undefined,
+        { timeout: 15_000 },
+      );
+      await appPage.keyboard.press("x");
+      await appPage.waitForFunction(
+        () =>
+          document
+            .querySelector("#boot-screen")
+            ?.textContent?.includes("Press ENTER to continue...") ?? false,
+        undefined,
+        { timeout: 15_000 },
+      );
+      await appPage.keyboard.press("Enter");
+      await appPage.waitForFunction(() => {
+        const input = document.querySelector("#shell-host .terminal-input");
+        return input instanceof HTMLElement;
+      });
+    };
+    const appShell = async (command) => {
+      const input = appPage.locator("#shell-host .terminal-input");
+      await input.fill(command);
+      await input.press("Enter");
+    };
+    const appEnterGui = async () => {
+      await appShell("win");
+      await appPage.waitForFunction(() => {
+        const wm = document.querySelector("#wm");
+        return wm instanceof HTMLElement && !wm.hidden;
+      });
+    };
+    const appStart = async (appId) => {
+      await appPage.locator(".taskbar-start").click();
+      await appPage.locator(`.start-menu-item[data-app-id="${appId}"]`).click();
+    };
+    const appWindow = (selector) =>
+      appPage
+        .locator(".wm-window")
+        .filter({ has: appPage.locator(selector) })
+        .first();
+    const closeAppWindow = async (locator) => {
+      await locator.locator(".wm-btn-close").click();
+      await locator
+        .waitFor({ state: "detached", timeout: 5_000 })
+        .catch(() => undefined);
+    };
+    const pad = (value) => String(value).padStart(2, "0");
+
+    const makeToneWav = () => {
+      const sampleRate = 8000;
+      const seconds = 2;
+      const samples = sampleRate * seconds;
+      const dataSize = samples * 2;
+      const buffer = Buffer.alloc(44 + dataSize);
+      buffer.write("RIFF", 0);
+      buffer.writeUInt32LE(36 + dataSize, 4);
+      buffer.write("WAVE", 8);
+      buffer.write("fmt ", 12);
+      buffer.writeUInt32LE(16, 16);
+      buffer.writeUInt16LE(1, 20);
+      buffer.writeUInt16LE(1, 22);
+      buffer.writeUInt32LE(sampleRate, 24);
+      buffer.writeUInt32LE(sampleRate * 2, 28);
+      buffer.writeUInt16LE(2, 32);
+      buffer.writeUInt16LE(16, 34);
+      buffer.write("data", 36);
+      buffer.writeUInt32LE(dataSize, 40);
+      for (let index = 0; index < samples; index += 1) {
+        const value = Math.round(
+          Math.sin((index / sampleRate) * Math.PI * 2 * 440) * 0.2 * 32767,
+        );
+        buffer.writeInt16LE(value, 44 + index * 2);
+      }
+      return buffer;
+    };
+
+    try {
+      await appPage.goto(BASE_URL);
+      await appBootShell();
+      await appShell("echo # Alpha heading > C:\\DESKWEB\\ALPHA.MD");
+      await appShell("echo # Beta heading > C:\\DESKWEB\\BETA.MD");
+      await appPage.waitForTimeout(150);
+      await appEnterGui();
+
+      // Notepad: two Markdown tabs, editing, saving and preview.
+      await appStart("notepad");
+      const notepadWindow = appWindow(".app-notepad");
+      await notepadWindow.locator(".notepad-editor").waitFor();
+      const openDocument = async (filePath) => {
+        await notepadWindow.locator(".notepad-editor").click();
+        await appPage.keyboard.press("Control+o");
+        await notepadWindow.locator(".notepad-dialog-input").fill(filePath);
+        await notepadWindow.locator(".notepad-dialog-ok").click();
+        await notepadWindow
+          .locator(".notepad-dialog-overlay")
+          .waitFor({ state: "hidden", timeout: 5_000 });
+      };
+      await openDocument("C:\\DESKWEB\\ALPHA.MD");
+      await openDocument("C:\\DESKWEB\\BETA.MD");
+      await appPage.waitForFunction(
+        () =>
+          document.querySelectorAll(".wm-window .notepad-tab").length === 2 &&
+          (document.querySelector(".wm-window .notepad-editor")?.value ?? "")
+            .toString()
+            .includes("Beta heading"),
+        undefined,
+        { timeout: 8_000 },
+      );
+      pass("Notepad opens two Markdown files in tabs");
+
+      await notepadWindow.locator(".notepad-view-preview").click();
+      await notepadWindow.locator(".notepad-preview h1").waitFor();
+      check(
+        (await notepadWindow.locator(".notepad-preview h1").textContent()) ===
+          "Beta heading",
+        "Markdown preview renders the active tab",
+      );
+      await notepadWindow.locator(".notepad-view-source").click();
+      await notepadWindow.locator(".notepad-editor").fill("# Beta edited");
+      await appPage.keyboard.press("Control+s");
+      await appPage.waitForFunction(
+        () =>
+          document
+            .querySelector(".wm-window .notepad-status")
+            ?.textContent?.includes("Saved") ?? false,
+        undefined,
+        { timeout: 5_000 },
+      );
+      await notepadWindow
+        .locator(".notepad-tab")
+        .filter({ hasText: "ALPHA.MD" })
+        .click();
+      await notepadWindow.locator(".notepad-editor").fill("# Alpha edited");
+      await appPage.keyboard.press("Control+s");
+      await appPage.waitForFunction(
+        () =>
+          document
+            .querySelector(".wm-window .notepad-status")
+            ?.textContent?.includes("Saved") ?? false,
+        undefined,
+        { timeout: 5_000 },
+      );
+      await notepadWindow.locator(".notepad-view-preview").click();
+      check(
+        (await notepadWindow.locator(".notepad-preview h1").textContent()) ===
+          "Alpha edited",
+        "Markdown preview follows the source after saving",
+      );
+      await notepadWindow
+        .locator(".notepad-tab")
+        .filter({ hasText: "BETA.MD" })
+        .click();
+      await notepadWindow.locator(".notepad-view-preview").click();
+      check(
+        (await notepadWindow.locator(".notepad-preview h1").textContent()) ===
+          "Beta edited",
+        "The second Markdown tab keeps its own preview",
+      );
+      await closeAppWindow(notepadWindow);
+
+      // Paint: drawing on two layers, visibility/order and JPEG export.
+      await appStart("paint");
+      const paintWindow = appWindow(".app-paint");
+      const paintCanvas = paintWindow.locator(".paint-canvas");
+      await paintCanvas.waitFor();
+      const paintPoint = async (x, y) => {
+        const box = await paintCanvas.boundingBox();
+        if (!box) {
+          throw new Error("Paint canvas has no layout box");
+        }
+        return {
+          x: box.x + ((x + 0.5) * box.width) / 320,
+          y: box.y + ((y + 0.5) * box.height) / 200,
+        };
+      };
+      const paintLine = async (fromX, fromY, toX, toY) => {
+        const from = await paintPoint(fromX, fromY);
+        const to = await paintPoint(toX, toY);
+        await appPage.mouse.move(from.x, from.y);
+        await appPage.mouse.down();
+        await appPage.mouse.move(to.x, to.y, { steps: 6 });
+        await appPage.mouse.up();
+      };
+      const paintPixel = async (x, y) =>
+        paintCanvas.evaluate(
+          (element, point) => {
+            const context = element.getContext("2d");
+            if (!context) {
+              return [];
+            }
+            return Array.from(
+              context.getImageData(point.x, point.y, 1, 1).data,
+            );
+          },
+          { x, y },
+        );
+      await paintWindow.locator('.paint-swatch[data-color="#ff0000"]').click();
+      await paintLine(20, 20, 200, 20);
+      await paintWindow.locator(".paint-layer-add").click();
+      await paintWindow.locator('.paint-swatch[data-color="#0000ff"]').click();
+      await paintLine(20, 20, 200, 20);
+      check(
+        (await paintWindow.locator(".paint-layer").count()) === 2,
+        "Paint adds a second layer",
+      );
+      let pixel = await paintPixel(100, 20);
+      check(
+        Array.isArray(pixel) && pixel[2] === 255 && pixel[0] === 0,
+        "The active upper layer covers the lower one",
+        JSON.stringify(pixel),
+      );
+      await paintWindow
+        .locator('.paint-layer[data-layer-id="layer-2"] .paint-layer-visible')
+        .click();
+      pixel = await paintPixel(100, 20);
+      check(
+        Array.isArray(pixel) && pixel[0] === 255 && pixel[2] === 0,
+        "Hiding a layer changes the composite",
+        JSON.stringify(pixel),
+      );
+      await paintWindow
+        .locator('.paint-layer[data-layer-id="layer-2"] .paint-layer-visible')
+        .click();
+      await paintWindow.locator(".paint-layer-down").click();
+      pixel = await paintPixel(100, 20);
+      check(
+        Array.isArray(pixel) && pixel[0] === 255 && pixel[2] === 0,
+        "Moving a layer down changes the composite",
+        JSON.stringify(pixel),
+      );
+      await paintWindow.locator(".paint-layer-up").click();
+      await paintWindow.locator(".paint-format").selectOption("jpeg");
+      check(
+        (
+          await paintWindow.locator(".paint-path").inputValue()
+        ).toUpperCase() === "C:\\DESKWEB\\DOCS\\PAINT.JPG",
+        "Choosing JPEG updates the default save path",
+      );
+      await paintWindow.locator(".paint-save").click();
+      await appPage.waitForFunction(
+        () =>
+          document
+            .querySelector(".wm-window .paint-status")
+            ?.textContent?.includes("Saved") ?? false,
+        undefined,
+        { timeout: 5_000 },
+      );
+      pass("Paint draws on two layers and saves a JPEG");
+      await closeAppWindow(paintWindow);
+
+      // Calendar: create an event, keep one, edit and delete another.
+      await appStart("clock");
+      const clockWindow = appWindow(".app-clock");
+      await clockWindow.locator(".clock-event-add").waitFor();
+      const today = new Date();
+      const eventDay = new Date(
+        today.getFullYear(),
+        today.getMonth(),
+        today.getDate() + 2,
+      );
+      const eventDate = `${eventDay.getFullYear()}-${pad(eventDay.getMonth() + 1)}-${pad(eventDay.getDate())}`;
+      const addEvent = async (title) => {
+        await clockWindow.locator(".clock-event-add").click();
+        await clockWindow.locator(".clock-event-title").fill(title);
+        await clockWindow.locator(".clock-event-date").fill(eventDate);
+        await clockWindow.locator(".clock-event-time").fill("10:30");
+        await clockWindow.locator(".clock-event-note").fill("Ship 0.13");
+        await clockWindow.locator(".clock-event-save").click();
+        await clockWindow
+          .locator(".clock-event-open")
+          .filter({ hasText: title })
+          .waitFor({ timeout: 5_000 });
+      };
+      await addEvent("Release party");
+      if (
+        eventDay.getMonth() !== today.getMonth() ||
+        eventDay.getFullYear() !== today.getFullYear()
+      ) {
+        await clockWindow.locator(".clock-next").click();
+      }
+      check(
+        await clockWindow
+          .locator(`.clock-day[data-date="${eventDate}"]`)
+          .evaluate((element) =>
+            element.classList.contains("clock-day-has-events"),
+          ),
+        "The month grid marks days with events",
+      );
+      await addEvent("Temp event");
+      await clockWindow
+        .locator(".clock-event-open")
+        .filter({ hasText: "Temp event" })
+        .click();
+      await clockWindow.locator(".clock-event-title").fill("Temp event edited");
+      await clockWindow.locator(".clock-event-save").click();
+      await clockWindow
+        .locator(".clock-event")
+        .filter({ hasText: "Temp event edited" })
+        .locator(".clock-event-delete")
+        .click();
+      await clockWindow.locator(".clock-dialog-ok").click();
+      await clockWindow
+        .locator(".clock-event")
+        .filter({ hasText: "Temp event edited" })
+        .waitFor({ state: "detached", timeout: 5_000 });
+      check(
+        (await clockWindow
+          .locator(".clock-event-open")
+          .filter({ hasText: "Release party" })
+          .count()) === 1,
+        "Calendar events can be edited and deleted",
+      );
+      await closeAppWindow(clockWindow);
+
+      // Media Viewer: import host files, open via File Manager associations.
+      const tonePath = join(tmpdir(), "TONE.WAV");
+      writeFileSync(tonePath, makeToneWav());
+      const gifPath = join(tmpdir(), "PIX.GIF");
+      writeFileSync(
+        gifPath,
+        Buffer.from(
+          "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+          "base64",
+        ),
+      );
+      await appStart("fm");
+      const fileManager = appWindow(".app-fm");
+      await fileManager.locator(".fm-entry").first().waitFor();
+      await fileManager
+        .locator(".fm-import-input")
+        .setInputFiles([gifPath, tonePath]);
+      await fileManager
+        .locator('.fm-entry[data-name="PIX.GIF"]')
+        .waitFor({ timeout: 8_000 });
+      await fileManager
+        .locator('.fm-entry[data-name="TONE.WAV"]')
+        .waitFor({ timeout: 8_000 });
+      await fileManager.locator('.fm-entry[data-name="PIX.GIF"]').dblclick();
+      const mediaWindow = appWindow(".app-media");
+      const mediaImage = mediaWindow.locator(".media-image");
+      await mediaImage.waitFor({ timeout: 8_000 });
+      const imageSource = await mediaImage.getAttribute("src");
+      check(
+        imageSource?.startsWith("blob:") === true,
+        "Media Viewer opens a GIF from File Manager via a Blob URL",
+      );
+      const transformBefore = await mediaImage.evaluate(
+        (element) => element.style.transform,
+      );
+      await mediaWindow.locator(".media-zoom-in").click();
+      const transformZoomed = await mediaImage.evaluate(
+        (element) => element.style.transform,
+      );
+      check(
+        transformZoomed.includes("scale(1.25)") &&
+          transformZoomed !== transformBefore,
+        "Media Viewer zoom changes the image scale",
+      );
+      await mediaWindow.locator(".media-rotate").click();
+      check(
+        (
+          await mediaImage.evaluate((element) => element.style.transform)
+        ).includes("rotate(90deg)"),
+        "Media Viewer rotates the image",
+      );
+      await appPage
+        .locator(".taskbar-window-button")
+        .filter({ hasText: "File Manager" })
+        .click();
+      await fileManager.locator('.fm-entry[data-name="TONE.WAV"]').dblclick();
+      await appPage.waitForFunction(
+        () =>
+          (
+            document.querySelector(".wm-window .media-name")?.textContent ?? ""
+          ).toUpperCase() === "TONE.WAV",
+        undefined,
+        { timeout: 8_000 },
+      );
+      const mediaAudio = mediaWindow.locator(".media-audio");
+      check(
+        (await mediaAudio.getAttribute("src"))?.startsWith("blob:") === true,
+        "Media Viewer loads audio from a Blob URL",
+      );
+      await mediaWindow.locator(".media-play").click();
+      const audioPlaying = await appPage
+        .waitForFunction(
+          () => {
+            const audio = document.querySelector(".wm-window .media-audio");
+            return (
+              audio instanceof HTMLAudioElement &&
+              (!audio.paused || audio.currentTime > 0.01 || audio.ended)
+            );
+          },
+          undefined,
+          { timeout: 5_000 },
+        )
+        .then(() => true)
+        .catch(() => false);
+      check(audioPlaying, "Media Viewer plays the audio file");
+      pass("Media Viewer opens images and audio from File Manager");
+      await closeAppWindow(mediaWindow);
+      await closeAppWindow(fileManager);
+
+      // Everything that was saved must survive a full page reload.
+      await appPage.reload({ waitUntil: "load" });
+      await appBootShell();
+      await appEnterGui();
+
+      await appStart("fm");
+      const fileManagerAfter = appWindow(".app-fm");
+      await fileManagerAfter.locator(".fm-entry").first().waitFor();
+      for (const name of ["TONE.WAV", "PIX.GIF", "DESKWEB"]) {
+        check(
+          (await fileManagerAfter
+            .locator(`.fm-entry[data-name="${name}"]`)
+            .count()) === 1,
+          `After reload File Manager still lists ${name}`,
+        );
+      }
+      await fileManagerAfter
+        .locator('.fm-entry[data-name="DESKWEB"]')
+        .dblclick();
+      const entryByText = async (name) => {
+        const names = await fileManagerAfter
+          .locator(".fm-entry")
+          .evaluateAll((elements) =>
+            elements.map((element) => element.dataset.name ?? ""),
+          );
+        const actual = names.find(
+          (entry) => entry.toUpperCase() === name.toUpperCase(),
+        );
+        if (!actual) {
+          throw new Error(
+            `File Manager entry ${name} not found in ${names.join(", ")}`,
+          );
+        }
+        return fileManagerAfter.locator(
+          `.fm-entry[data-name="${actual.replace(/"/g, '\\"')}"]`,
+        );
+      };
+      await (await entryByText("ALPHA.MD")).dblclick();
+      const restoredNotepad = appWindow(".app-notepad");
+      await restoredNotepad.locator(".notepad-editor").waitFor();
+      await appPage.waitForFunction(
+        () =>
+          (document.querySelector(".wm-window .notepad-editor")?.value ?? "")
+            .toString()
+            .includes("Alpha edited"),
+        undefined,
+        { timeout: 8_000 },
+      );
+      await restoredNotepad.locator(".notepad-view-preview").click();
+      await restoredNotepad.locator(".notepad-preview h1").waitFor();
+      check(
+        (await restoredNotepad.locator(".notepad-preview h1").textContent()) ===
+          "Alpha edited",
+        "Saved Markdown opens from File Manager with preview after reload",
+      );
+      await closeAppWindow(restoredNotepad);
+      await fileManagerAfter.locator('.fm-entry[data-name="DOCS"]').dblclick();
+      await (await entryByText("PAINT.JPG")).dblclick();
+      const restoredPaint = appWindow(".app-paint");
+      await restoredPaint.locator(".paint-canvas").waitFor();
+      await appPage.waitForFunction(
+        () =>
+          document
+            .querySelector(".wm-window .paint-status")
+            ?.textContent?.includes("Opened") ?? false,
+        undefined,
+        { timeout: 8_000 },
+      );
+      check(
+        (await restoredPaint.locator(".paint-layer").count()) === 1,
+        "The saved JPEG reopens in Paint as a single layer",
+      );
+      await closeAppWindow(restoredPaint);
+
+      const navigateFileManager = async (targetPath) => {
+        await fileManagerAfter.locator(".fm-address").fill(targetPath);
+        await fileManagerAfter.locator(".fm-address").press("Enter");
+      };
+      await navigateFileManager("C:\\");
+      await fileManagerAfter
+        .locator('.fm-entry[data-name="TONE.WAV"]')
+        .dblclick();
+      const mediaAfter = appWindow(".app-media");
+      await appPage.waitForFunction(
+        () => {
+          const audio = document.querySelector(".wm-window .media-audio");
+          return (
+            audio instanceof HTMLAudioElement &&
+            audio.getAttribute("src")?.startsWith("blob:") === true
+          );
+        },
+        undefined,
+        { timeout: 8_000 },
+      );
+      pass(
+        "Audio still opens from File Manager in the Media Viewer after reload",
+      );
+      await closeAppWindow(mediaAfter);
+      await fileManagerAfter
+        .locator('.fm-entry[data-name="PIX.GIF"]')
+        .dblclick();
+      await appPage.waitForFunction(
+        () => {
+          const image = document.querySelector(".wm-window .media-image");
+          return (
+            image instanceof HTMLImageElement &&
+            image.getAttribute("src")?.startsWith("blob:") === true
+          );
+        },
+        undefined,
+        { timeout: 8_000 },
+      );
+      pass(
+        "An image still opens from File Manager in the Media Viewer after reload",
+      );
+      await closeAppWindow(appWindow(".app-media"));
+      await closeAppWindow(fileManagerAfter);
+
+      await appStart("clock");
+      const clockAfter = appWindow(".app-clock");
+      await clockAfter
+        .locator(".clock-event-open")
+        .filter({ hasText: "Release party" })
+        .waitFor({ timeout: 8_000 });
+      if (
+        eventDay.getMonth() !== new Date().getMonth() ||
+        eventDay.getFullYear() !== new Date().getFullYear()
+      ) {
+        await clockAfter.locator(".clock-next").click();
+      }
+      check(
+        await clockAfter
+          .locator(`.clock-day[data-date="${eventDate}"]`)
+          .evaluate((element) =>
+            element.classList.contains("clock-day-has-events"),
+          ),
+        "The calendar event and its day marker survive reload",
+      );
+      await closeAppWindow(clockAfter);
+
+      // Calendar storage is profile-scoped.
+      await appStart("settings");
+      const settingsWindow = appWindow(".app-settings");
+      await settingsWindow.locator(".settings-profile-name").fill("AppsOther");
+      await settingsWindow.locator(".settings-profile-create-button").click();
+      const profileSelect = settingsWindow.locator(".settings-profile-select");
+      const otherValue = await profileSelect
+        .locator("option")
+        .filter({ hasText: "AppsOther" })
+        .getAttribute("value");
+      await profileSelect.selectOption(otherValue);
+      await appPage.waitForFunction(
+        () =>
+          document
+            .querySelector("#boot-screen")
+            ?.textContent?.includes("DeskWeb BIOS v") ?? false,
+        undefined,
+        { timeout: 15_000 },
+      );
+      await appBootShell();
+      await appEnterGui();
+      await appStart("clock");
+      const clockOther = appWindow(".app-clock");
+      await clockOther.locator(".clock-events-empty").waitFor();
+      check(
+        (await clockOther.locator(".clock-event").count()) === 0 &&
+          (await clockOther.locator(".clock-events-empty").isVisible()),
+        "Calendar events are not visible in another profile",
+      );
+      await appStart("settings");
+      const settingsOther = appWindow(".app-settings");
+      await settingsOther
+        .locator(".settings-profile-select")
+        .selectOption("default");
+      await appPage.waitForFunction(
+        () =>
+          document
+            .querySelector("#boot-screen")
+            ?.textContent?.includes("DeskWeb BIOS v") ?? false,
+        undefined,
+        { timeout: 15_000 },
+      );
+      await appBootShell();
+      await appEnterGui();
+      await appStart("clock");
+      const clockDefault = appWindow(".app-clock");
+      await clockDefault
+        .locator(".clock-event-open")
+        .filter({ hasText: "Release party" })
+        .waitFor({ timeout: 8_000 });
+      pass("The calendar event is visible again in the original profile");
+      check(
+        appErrors.length === 0,
+        "The 0.13 applications scenario produces no console errors",
+        appErrors.join(" | "),
+      );
+    } finally {
+      await appsContext.close();
     }
   }
 
