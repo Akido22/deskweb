@@ -66,6 +66,9 @@ export class WindowView {
     this.element.setAttribute("role", "dialog");
     this.element.setAttribute("aria-modal", "false");
     this.element.setAttribute("aria-label", state.title);
+    // Programmatic focus target: the window manager moves keyboard focus here
+    // when a window is activated and no app control has claimed it yet.
+    this.element.tabIndex = -1;
 
     const titlebar = doc.createElement("div");
     titlebar.className = "wm-titlebar";

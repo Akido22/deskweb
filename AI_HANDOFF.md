@@ -14,7 +14,14 @@
   настроек, `window.DeskWeb.version`; experimental: `AppContext.system`,
   `SystemApi`, `SystemWindow`. Контрактные тесты —
   `tests/sdk-contract.test.ts`. `docs/APP_SDK.md` переписан под v1.
-- Следующие шаги: a11y, perf, надёжность, документация, кроссбраузерность,
+- **Шаг 2 (a11y) — сделано.** `scripts/verify-a11y.mjs` (`pnpm verify:a11y`):
+  keyboard-only E2E + axe-core (dev-dep 4.14.1) по 7 экранам, 0 нарушений.
+  Исправления: Start menu теперь `dialog` + внутренний `menu`
+  (`start-menu-list`), фокус при shell → GUI уходит в окно/Start, Notepad
+  вкладки (`notepad-tab-button[role=tab]`, закрытие клавишей `Delete`), Paint
+  слои (`paint-layer-option[role=option]`, видимость клавишей `V`), палитра
+  24 px. Отчёт — `docs/ACCESSIBILITY.md`; шаг в CI.
+- Следующие шаги: perf, надёжность, документация, кроссбраузерность,
   релиз (см. `docs/ROADMAP.md`, раздел 1.0).
 
 ## 1. Суть проекта

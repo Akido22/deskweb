@@ -527,7 +527,7 @@ export class WindowManagerImpl implements WindowManager {
    * the switcher closes.
    */
   private blurEditableForSwitcher(): void {
-    const active = this.doc?.activeElement;
+    const active = this.doc?.activeElement ?? null;
     if (active instanceof HTMLElement && isEditableTarget(active)) {
       this.switcherEditableFocus = active;
       active.blur();
@@ -837,8 +837,29 @@ export class WindowManagerImpl implements WindowManager {
       }
       this.runCallback(() => win.instance.onFocus?.(), "onFocus");
     }
+    this.focusWindowDom(win);
 
     this.scheduleSave();
+  }
+
+  /**
+   * Keep keyboard focus inside the active window when it was activated from
+   * chrome (Start menu, taskbar, desktop) and the app did not focus a control
+   * itself. Never steal focus from a modal dialog or from a control that is
+   * already inside the window.
+   */
+  private focusWindowDom(win: ManagedWindow): void {
+    if (!this.container || this.container.hidden || win.view.element.hidden) {
+      return;
+    }
+    const active = this.doc?.activeElement ?? null;
+    if (win.view.element.contains(active)) {
+      return;
+    }
+    if (active instanceof Element && active.closest('[aria-modal="true"]')) {
+      return;
+    }
+    win.view.element.focus({ preventScroll: true });
   }
 
   list(): WindowInfo[] {

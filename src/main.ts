@@ -146,6 +146,16 @@ if (root) {
         if (wmRoot) {
           wmRoot.hidden = false;
         }
+        // The fullscreen shell input keeps focus while hidden; move focus into
+        // the GUI so F1/Alt shortcuts and Tab navigation keep working.
+        const active = document.activeElement;
+        if (active instanceof HTMLElement && shellHost?.contains(active)) {
+          active.blur();
+        }
+        const target =
+          wmRoot?.querySelector<HTMLElement>(".wm-window-active") ??
+          root.querySelector<HTMLElement>(".wm-taskbar .taskbar-start");
+        target?.focus({ preventScroll: true });
       };
 
       const showPowerOff = (): void => {

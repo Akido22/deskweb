@@ -1379,8 +1379,11 @@ describe("WindowManager keyboard accessibility", () => {
     const menu = env.root.querySelector<HTMLElement>(".start-menu");
     start?.click();
 
-    expect(menu?.getAttribute("role")).toBe("menu");
+    const commands = env.root.querySelector<HTMLElement>(".start-menu-list");
+    expect(menu?.getAttribute("role")).toBe("dialog");
     expect(menu?.getAttribute("aria-label")).toBe("Start menu");
+    expect(commands?.getAttribute("role")).toBe("menu");
+    expect(commands?.getAttribute("aria-label")).toBe("Start menu commands");
     expect(start?.getAttribute("aria-expanded")).toBe("true");
     expect(document.activeElement?.getAttribute("role")).toBe("menuitem");
     expect(document.activeElement?.getAttribute("data-app-id")).toBe("notepad");
@@ -1435,5 +1438,20 @@ describe("WindowManager keyboard accessibility", () => {
     handle.setTitle("Notes");
     expect(element.getAttribute("aria-label")).toBe("Notes");
     expect(taskbarButton?.getAttribute("aria-label")).toBe("Notes");
+  });
+
+  it("moves keyboard focus into the activated window without stealing it", () => {
+    const env = setupEnvironment();
+    const handle = env.wm.open("notepad");
+    const element = windowElement(env.root, handle.id);
+    expect(element.tabIndex).toBe(-1);
+    expect(document.activeElement).toBe(element);
+
+    const control = document.createElement("button");
+    control.textContent = "Inside";
+    element.querySelector(".wm-content")?.append(control);
+    control.focus();
+    env.wm.focus(handle.id);
+    expect(document.activeElement).toBe(control);
   });
 });

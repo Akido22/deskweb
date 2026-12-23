@@ -408,7 +408,7 @@ export const paintApp: AppDefinition = {
     layersTitle.className = "paint-layers-title";
     layersTitle.textContent = t("paint.layers");
 
-    const layerList = document.createElement("ul");
+    const layerList = document.createElement("div");
     layerList.className = "paint-layer-list";
     layerList.setAttribute("role", "listbox");
     layerList.setAttribute("aria-label", t("paint.layerListAria"));
@@ -853,12 +853,9 @@ export const paintApp: AppDefinition = {
       layerList.replaceChildren();
       for (const layer of [...layers].reverse()) {
         const active = layer.id === activeLayerId;
-        const item = document.createElement("li");
+        const item = document.createElement("div");
         item.className = "paint-layer";
         item.dataset.layerId = layer.id;
-        item.setAttribute("role", "option");
-        item.setAttribute("aria-selected", active ? "true" : "false");
-        item.tabIndex = active ? 0 : -1;
         if (active) {
           item.classList.add("is-active");
         }
@@ -866,10 +863,36 @@ export const paintApp: AppDefinition = {
           item.classList.add("is-hidden");
         }
 
+        // The listbox option is text-only: the visibility toggle is its
+        // sibling, because an option must not contain interactive controls.
+        const option = document.createElement("div");
+        option.className = "paint-layer-option";
+        option.setAttribute("role", "option");
+        option.setAttribute("aria-selected", active ? "true" : "false");
+        option.setAttribute(
+          "aria-label",
+          t("paint.layerAria", {
+            name: layer.name,
+            opacity: Math.round(layer.opacity * 100),
+            state: t(
+              layer.visible
+                ? "paint.layerVisibleState"
+                : "paint.layerHiddenState",
+            ),
+          }),
+        );
+        option.setAttribute("aria-keyshortcuts", "V");
+        option.tabIndex = active ? 0 : -1;
+
         const visibilityButton = document.createElement("button");
         visibilityButton.type = "button";
         visibilityButton.className = "paint-layer-visible";
         visibilityButton.textContent = layer.visible ? "👁" : "–";
+        // A listbox option may not own interactive descendants. The button
+        // stays clickable but is hidden from assistive tech; V on the focused
+        // layer toggles visibility (aria-keyshortcuts above).
+        visibilityButton.tabIndex = -1;
+        visibilityButton.setAttribute("aria-hidden", "true");
         visibilityButton.setAttribute(
           "aria-pressed",
           layer.visible ? "true" : "false",
@@ -894,14 +917,25 @@ export const paintApp: AppDefinition = {
         opacityBadge.className = "paint-layer-opacity-badge";
         opacityBadge.textContent = `${Math.round(layer.opacity * 100)}%`;
 
-        item.append(visibilityButton, name, opacityBadge);
+        option.append(name, " ", opacityBadge);
+        item.append(option, visibilityButton);
         item.addEventListener("click", () => {
           selectLayer(layer.id);
         });
-        item.addEventListener("keydown", (event) => {
+        option.addEventListener("keydown", (event) => {
           if (event.key === "Enter" || event.key === " ") {
             event.preventDefault();
             selectLayer(layer.id);
+            return;
+          }
+          if (event.key.toLowerCase() === "v") {
+            event.preventDefault();
+            setLayerVisibility(layer.id, !layer.visible);
+            layerList
+              .querySelector<HTMLElement>(
+                `.paint-layer[data-layer-id="${layer.id}"] .paint-layer-option`,
+              )
+              ?.focus();
             return;
           }
           const displayed = [...layers].reverse();
@@ -914,7 +948,7 @@ export const paintApp: AppDefinition = {
               selectLayer(next.id);
               layerList
                 .querySelector<HTMLElement>(
-                  `.paint-layer[data-layer-id="${next.id}"]`,
+                  `.paint-layer[data-layer-id="${next.id}"] .paint-layer-option`,
                 )
                 ?.focus();
             }

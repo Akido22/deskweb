@@ -21,7 +21,8 @@
     "generate:icons": "node scripts/generate-pwa-icons.mjs",
     "screenshots": "node scripts/capture-screenshots.mjs",
     "verify:offline": "node scripts/verify-offline.mjs",
-    "verify:acceptance": "node scripts/verify-acceptance.mjs"
+    "verify:acceptance": "node scripts/verify-acceptance.mjs",
+    "verify:a11y": "node scripts/verify-a11y.mjs"
   },
   "dependencies": {
     "idb": "^8.0.4"
@@ -29,6 +30,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.12",
+    "axe-core": "^4.14.1",
     "eslint": "^10.17.0",
     "fake-indexeddb": "^6.2.9",
     "globals": "^17.15.0",

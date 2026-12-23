@@ -586,15 +586,21 @@ export const notepadApp: AppDefinition = {
         const item = document.createElement("div");
         item.className = "notepad-tab";
         item.dataset.tabId = tab.id;
-        item.setAttribute("role", "tab");
-        item.setAttribute("aria-selected", active ? "true" : "false");
-        item.tabIndex = active ? 0 : -1;
         if (active) {
           item.classList.add("is-active");
         }
         if (isTabDirty(tab)) {
           item.classList.add("is-dirty");
         }
+
+        // The tab role lives on an inner element so the close button is its
+        // sibling: interactive controls must not be nested inside role="tab".
+        const tabButton = document.createElement("div");
+        tabButton.className = "notepad-tab-button";
+        tabButton.setAttribute("role", "tab");
+        tabButton.setAttribute("aria-selected", active ? "true" : "false");
+        tabButton.setAttribute("aria-keyshortcuts", "Delete");
+        tabButton.tabIndex = active ? 0 : -1;
 
         const label = document.createElement("span");
         label.className = "notepad-tab-label";
@@ -610,12 +616,19 @@ export const notepadApp: AppDefinition = {
         closeButton.type = "button";
         closeButton.className = "notepad-tab-close";
         closeButton.textContent = "×";
+        // A tablist may only own tabs. The close button stays clickable but is
+        // hidden from the accessibility tree; keyboard users close the focused
+        // tab with Delete (announced through aria-keyshortcuts).
+        closeButton.tabIndex = -1;
+        closeButton.setAttribute("aria-hidden", "true");
+        closeButton.title = t("notepad.closeTabAria", { name: tabName(tab) });
         closeButton.setAttribute(
           "aria-label",
           t("notepad.closeTabAria", { name: tabName(tab) }),
         );
 
-        item.append(label, dirtyDot, closeButton);
+        tabButton.append(label, dirtyDot);
+        item.append(tabButton, closeButton);
         item.addEventListener("click", (event) => {
           if (event.target === closeButton) {
             return;
@@ -626,10 +639,15 @@ export const notepadApp: AppDefinition = {
           event.stopPropagation();
           requestCloseTab(tab.id);
         });
-        item.addEventListener("keydown", (event) => {
+        tabButton.addEventListener("keydown", (event) => {
           if (event.key === "Enter" || event.key === " ") {
             event.preventDefault();
             activateTab(tab.id);
+            return;
+          }
+          if (event.key === "Delete") {
+            event.preventDefault();
+            requestCloseTab(tab.id);
             return;
           }
           if (
@@ -654,7 +672,7 @@ export const notepadApp: AppDefinition = {
             activateTab(next.id);
             tabBar
               .querySelector<HTMLElement>(
-                `.notepad-tab[data-tab-id="${next.id}"]`,
+                `.notepad-tab[data-tab-id="${next.id}"] .notepad-tab-button`,
               )
               ?.focus();
           }

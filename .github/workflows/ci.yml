@@ -51,5 +51,8 @@ jobs:
       - name: Browser acceptance
         run: pnpm verify:acceptance
 
+      - name: Accessibility audit
+        run: pnpm verify:a11y
+
       - name: Offline/PWA verification
         run: pnpm verify:offline

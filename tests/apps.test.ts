@@ -2550,3 +2550,52 @@ describe("Media Viewer app", () => {
     expect(error?.textContent).toContain("does not match");
   });
 });
+
+describe("keyboard accessibility semantics", () => {
+  it("keeps Notepad tabs free of nested controls and closes the focused tab with Delete", () => {
+    const { ctx } = createContext();
+    const instance = createInstance(ctx, "notepad");
+    instance.root.querySelector<HTMLButtonElement>(".notepad-new")?.click();
+    expect(instance.root.querySelectorAll(".notepad-tab")).toHaveLength(2);
+    const tabButtons = instance.root.querySelectorAll<HTMLElement>(
+      ".notepad-tab-button[role='tab']",
+    );
+    expect(tabButtons).toHaveLength(2);
+    for (const close of instance.root.querySelectorAll<HTMLButtonElement>(
+      ".notepad-tab-close",
+    )) {
+      expect(close.getAttribute("aria-hidden")).toBe("true");
+      expect(close.tabIndex).toBe(-1);
+    }
+    const activeTab = instance.root.querySelector<HTMLElement>(
+      ".notepad-tab-button[aria-selected='true']",
+    );
+    activeTab?.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Delete", bubbles: true }),
+    );
+    expect(instance.root.querySelectorAll(".notepad-tab")).toHaveLength(1);
+  });
+
+  it("keeps Paint layer options text-only and toggles visibility from the keyboard", () => {
+    const { ctx } = createContext();
+    const instance = createInstance(ctx, "paint");
+    const option = instance.root.querySelector<HTMLElement>(
+      ".paint-layer-option[role='option']",
+    );
+    expect(option).not.toBeNull();
+    expect(option?.querySelector("button")).toBeNull();
+    const visibility = instance.root.querySelector<HTMLButtonElement>(
+      ".paint-layer-visible",
+    );
+    expect(visibility?.getAttribute("aria-hidden")).toBe("true");
+    expect(visibility?.tabIndex).toBe(-1);
+    option?.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "v", bubbles: true }),
+    );
+    const hidden = instance.root.querySelector<HTMLElement>(
+      ".paint-layer-option[role='option']",
+    );
+    expect(hidden?.getAttribute("aria-label")).toContain("hidden");
+    expect(hidden?.getAttribute("aria-selected")).toBe("true");
+  });
+});

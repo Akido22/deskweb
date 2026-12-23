@@ -46,8 +46,8 @@
   align-items: center;
   gap: 3px;
   max-width: 190px;
-  min-height: 22px;
-  padding: 1px 2px 1px 8px;
+  min-height: 24px;
+  padding: 0 2px 0 0;
   border: 2px solid #808080;
   border-bottom: none;
   background: #b0b0b0;
@@ -62,10 +62,24 @@
   font-weight: bold;
 }
 
-.notepad-tab:focus-visible,
+.notepad-tab-button:focus-visible,
 .notepad-tab-close:focus-visible {
   outline: 2px solid #000080;
   outline-offset: -3px;
+}
+
+.notepad-tab-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: 22px;
+  padding: 1px 2px 1px 8px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
 
 .notepad-tab-label {
@@ -965,8 +979,8 @@
 }
 
 .paint-swatch {
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: 1px solid #000000;
   border-radius: 0;
@@ -1063,10 +1077,20 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 4px;
+  padding: 0;
   border: 1px solid transparent;
   cursor: pointer;
   user-select: none;
+}
+
+.paint-layer-option {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 2px 4px;
+  cursor: pointer;
 }
 
 .paint-layer.is-active {
@@ -1079,12 +1103,12 @@
   opacity: 0.6;
 }
 
-.paint-layer:focus-visible {
+.paint-layer-option:focus-visible {
   outline: 2px solid #000080;
   outline-offset: -2px;
 }
 
-.paint-layer.is-active:focus-visible {
+.paint-layer.is-active .paint-layer-option:focus-visible {
   outline-color: #ffffff;
 }
 

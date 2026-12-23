@@ -210,6 +210,14 @@ a11y проверки зелёные; SDK и формат данных замо�
 только через публичный вход). `docs/APP_SDK.md` описывает v1 и политику
 совместимости.
 
+**Статус шага 2: реализовано.** `pnpm verify:a11y` (`scripts/verify-a11y.mjs`)
+проходит keyboard-only путь boot → shell → win → Start menu →
+Notepad/Paint/Settings → файловый диалог с focus trap и Escape и запускает
+axe-core 4.14.1 по 7 ключевым экранам: 0 нарушений (WCAG A/AA 2.0–2.2 +
+best-practice). Исправлены: `role="menu"` Start menu, потеря фокуса при
+переходе shell → GUI, вложенные интерактивные элементы во вкладках Notepad и
+слоях Paint, target-size. Отчёт — `docs/ACCESSIBILITY.md`, шаг добавлен в CI.
+
 ## Организация работы
 
 - Один основной чат (сессия) на этап/веху; этот чат — архив стратегической

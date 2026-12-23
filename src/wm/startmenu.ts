@@ -51,6 +51,7 @@ interface StartMenuEntry {
  */
 export class StartMenu {
   readonly element: HTMLDivElement;
+  private readonly menuEl: HTMLDivElement;
   private readonly win: Window | null;
   private readonly searchInput: HTMLInputElement;
   private readonly emptyState: HTMLDivElement;
@@ -72,8 +73,16 @@ export class StartMenu {
     this.element.className = "start-menu";
     this.element.id = "start-menu";
     this.element.hidden = true;
-    this.element.setAttribute("role", "menu");
+    // The popup is a labelled dialog: it contains a search field and a
+    // footer besides the application commands, which a role="menu" container
+    // cannot legally own. Only the command list below uses the menu role.
+    this.element.setAttribute("role", "dialog");
     this.element.setAttribute("aria-label", t("start.aria"));
+
+    this.menuEl = doc.createElement("div");
+    this.menuEl.className = "start-menu-list";
+    this.menuEl.setAttribute("role", "menu");
+    this.menuEl.setAttribute("aria-label", t("start.items.aria"));
 
     this.searchInput = doc.createElement("input");
     this.searchInput.type = "search";
@@ -85,7 +94,7 @@ export class StartMenu {
     this.searchInput.addEventListener("input", () => {
       this.applyFilter();
     });
-    this.element.append(this.searchInput);
+    this.element.append(this.searchInput, this.menuEl);
 
     const definitions = options.getApps?.();
     const appItems: Array<{ appId: string; label: () => string }> = [];
@@ -119,16 +128,16 @@ export class StartMenu {
         this.options.onOpenApp(item.appId);
         this.close();
       });
-      this.element.append(button);
+      this.menuEl.append(button);
     }
 
     this.desktopsEl = doc.createElement("div");
     this.desktopsEl.className = "start-menu-desktops";
     this.desktopsEl.setAttribute("role", "group");
     this.desktopsEl.hidden = true;
-    this.element.append(this.desktopsEl);
+    this.menuEl.append(this.desktopsEl);
 
-    this.element.append(this.createSeparator());
+    this.menuEl.append(this.createSeparator());
 
     this.modeButton = this.createItem(() =>
       t("start.mode", { mode: this.options.getModeLabel() }),
@@ -139,7 +148,7 @@ export class StartMenu {
       this.updateModeLabel();
       this.close();
     });
-    this.element.append(this.modeButton);
+    this.menuEl.append(this.modeButton);
 
     const aboutButton = this.createItem(() => t("start.about"));
     aboutButton.dataset["appId"] = "about";
@@ -147,9 +156,9 @@ export class StartMenu {
       this.options.onOpenApp("about");
       this.close();
     });
-    this.element.append(aboutButton);
+    this.menuEl.append(aboutButton);
 
-    this.element.append(this.createSeparator());
+    this.menuEl.append(this.createSeparator());
 
     const shutdownButton = this.createItem(() => t("start.shutdown"));
     shutdownButton.dataset["action"] = "shutdown";
@@ -157,7 +166,7 @@ export class StartMenu {
       this.options.onShutdown();
       this.close();
     });
-    this.element.append(shutdownButton);
+    this.menuEl.append(shutdownButton);
 
     this.emptyState = doc.createElement("div");
     this.emptyState.className = "start-menu-empty";
@@ -437,7 +446,7 @@ export class StartMenu {
   }
 
   private updateSeparators(): void {
-    const children = Array.from(this.element.children);
+    const children = Array.from(this.menuEl.children);
     for (let index = 0; index < children.length; index += 1) {
       const child = children[index];
       if (

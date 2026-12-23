@@ -414,7 +414,9 @@ try {
       document.activeElement.matches('.start-menu-item[data-app-id="notepad"]'),
   );
   check(
-    (await page.locator(".start-menu").getAttribute("role")) === "menu" &&
+    (await page.locator(".start-menu").getAttribute("role")) === "dialog" &&
+      (await page.locator(".start-menu-list").getAttribute("role")) ===
+        "menu" &&
       (await page.locator(".taskbar-start").getAttribute("aria-expanded")) ===
         "true",
     "Start menu exposes menu semantics and expanded state",
