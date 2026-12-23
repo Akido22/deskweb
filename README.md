@@ -1,4 +1,4 @@
-# DeskWeb 0.10.0 «Beige»
+# DeskWeb 0.11.0 «Beige»
 
 DeskWeb is a local-first retro operating system that runs entirely in the
 browser: a BIOS-style boot screen, a DOS shell, a Windows-like window manager,
@@ -108,4 +108,4 @@ Browser UI shortcuts are listed in Settings.
 
 ## Status
 
-Current version: **0.10.0 «Beige»** — working-environment release.
+Current version: **0.11.0 «Beige»** — platform-core release.

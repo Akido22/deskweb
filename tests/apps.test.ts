@@ -170,7 +170,7 @@ describe("Notepad app", () => {
     pathInput.value = "C:\\DESKWEB\\DOCS\\README.TXT";
     openButton.click();
     await tick();
-    expect(editor.value).toBe("Welcome to DeskWeb 0.10.0 «Beige»");
+    expect(editor.value).toBe("Welcome to DeskWeb 0.11.0 «Beige»");
     expect(status?.textContent).toContain("Opened");
 
     editor.value = "Changed text";
@@ -1728,7 +1728,7 @@ describe("About app", () => {
   it("shows version, description and README reference", () => {
     const { ctx } = createContext();
     const instance = createInstance(ctx, "about");
-    expect(instance.root.textContent).toContain("DeskWeb 0.10.0 «Beige»");
+    expect(instance.root.textContent).toContain("DeskWeb 0.11.0 «Beige»");
     expect(instance.root.textContent).toContain("README.TXT");
   });
 });

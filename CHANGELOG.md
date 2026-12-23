@@ -2,6 +2,28 @@
 
 All notable changes to DeskWeb are documented in this file.
 
+## 0.11.0 «Beige» — 2026-12-23
+
+### Added
+
+- Host services in `AppContext`: namespaced `storage`, reactive `settings`,
+  Promise-based `dialogs` and the shared event `bus`.
+- Public App SDK (`src/sdk/`): `defineApp`, external app registration through
+  `registerExternalApp`/`window.DeskWeb`, Start menu and shell `run` support,
+  and external apps as File Manager handlers/file associations.
+- Binary VFS schema v2: `readBinary`/`readBlob`/`writeBinary`,
+  `ArrayBuffer`/`Blob` storage, IndexedDB blob-store, v1 → v2 snapshot
+  migration, removal of the 1 MiB limit and binary PNG files in Paint.
+- i18n dictionaries split into per-application namespaces.
+- Browser E2E criterion: an external app writes a binary file, opens it from
+  File Manager and keeps it across a page reload.
+
+### Changed
+
+- File Manager imports host files as bytes and previews PNG files via Blob
+  URLs; the Recycle Bin copies files without text conversion.
+- Bumped the version to 0.11.0 across the app, tests and verification scripts.
+
 ## 0.10.0 «Beige» — 2026-12-22
 
 ### Added
