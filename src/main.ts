@@ -16,7 +16,7 @@ import {
   type AppOpenEvent,
   type FileOpenEvent,
 } from "./kernel/bus";
-import { initPersistence } from "./persistence/desktop";
+import { disposePersistence, initPersistence } from "./persistence/desktop";
 import { installPrompt } from "./pwa/install";
 import { getLanguage, t } from "./i18n";
 import { PwaOfflineBanner, PwaUpdateBanner } from "./pwa/notices";
@@ -199,6 +199,9 @@ if (root) {
           if (typeof flushable.flush === "function") {
             await flushable.flush().catch(() => undefined);
           }
+          // The unload flush would otherwise write the current profile's
+          // layout under the newly activated profile id.
+          disposePersistence();
           if (setActiveProfileId(id)) {
             window.location.reload();
           }
