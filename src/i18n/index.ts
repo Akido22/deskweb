@@ -23,6 +23,7 @@ import { settingsNamespace } from "./namespaces/settings";
 import { shellNamespace } from "./namespaces/shell";
 import { taskmgrNamespace } from "./namespaces/taskmgr";
 import { terminalNamespace } from "./namespaces/terminal";
+import { searchNamespace } from "./namespaces/search";
 
 export type { Language, TranslationNamespace, TranslationParams };
 
@@ -43,6 +44,7 @@ export const TRANSLATION_NAMESPACES: readonly TranslationNamespace[] = [
   shellNamespace,
   taskmgrNamespace,
   terminalNamespace,
+  searchNamespace,
 ];
 
 function merge(language: Language): Record<string, string> {

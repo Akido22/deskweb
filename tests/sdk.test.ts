@@ -88,7 +88,7 @@ describe("external app registration", () => {
     registerBuiltinApps(apps);
     expect(installExternalApps(apps)).toBe(1);
     expect(apps.get("hello")).toBe(definition);
-    expect(apps.list()).toHaveLength(11);
+    expect(apps.list()).toHaveLength(12);
   });
 
   it("lets built-in applications win on an id conflict", () => {

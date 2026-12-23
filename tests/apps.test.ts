@@ -99,7 +99,7 @@ afterEach(() => {
 });
 
 describe("application registration", () => {
-  it("registers all ten singleton applications", () => {
+  it("registers all eleven singleton applications", () => {
     const apps = new AppRegistryImpl();
     registerApps(apps);
     expect(
@@ -115,6 +115,7 @@ describe("application registration", () => {
       "notepad",
       "paint",
       "recycle",
+      "search",
       "settings",
       "taskmgr",
       "terminal",

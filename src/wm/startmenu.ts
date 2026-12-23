@@ -33,6 +33,7 @@ const START_APPS = [
   { appId: "paint", labelKey: "app.paint.title" },
   { appId: "terminal", labelKey: "app.terminal.title" },
   { appId: "settings", labelKey: "app.settings.title" },
+  { appId: "search", labelKey: "app.search.title" },
   { appId: "taskmgr", labelKey: "app.taskmgr.title" },
   { appId: "clock", labelKey: "app.clock.title" },
   { appId: "recycle", labelKey: "app.recycle.title" },

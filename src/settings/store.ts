@@ -56,6 +56,7 @@ export const PINNABLE_APP_IDS: readonly string[] = [
   "taskmgr",
   "clock",
   "recycle",
+  "search",
 ];
 
 const knownAppIds = new Set<string>(PINNABLE_APP_IDS);

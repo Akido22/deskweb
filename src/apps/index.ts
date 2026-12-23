@@ -9,6 +9,7 @@ import { recycleApp } from "./recycle";
 import { settingsApp } from "./settings";
 import { taskManagerApp } from "./taskmgr";
 import { terminalApp } from "./terminal";
+import { searchApp } from "./search";
 
 /** Register the applications shipped with DeskWeb before wm.mount(). */
 export function registerBuiltinApps(apps: AppRegistry): void {
@@ -22,6 +23,7 @@ export function registerBuiltinApps(apps: AppRegistry): void {
   apps.register(taskManagerApp);
   apps.register(clockApp);
   apps.register(recycleApp);
+  apps.register(searchApp);
 }
 
 /**

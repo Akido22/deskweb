@@ -3,6 +3,23 @@ import { t } from "../i18n";
 import { Shell } from "../shell/shell";
 import { WindowTerminalIO } from "../shell/terminalio";
 
+function commandFromArgs(args: unknown): string | null {
+  if (typeof args === "string") {
+    return args;
+  }
+  if (Array.isArray(args)) {
+    const first = (args as unknown[]).find(
+      (value): value is string => typeof value === "string",
+    );
+    return first ?? null;
+  }
+  if (typeof args === "object" && args !== null) {
+    const command = (args as { command?: unknown }).command;
+    return typeof command === "string" ? command : null;
+  }
+  return null;
+}
+
 /** Terminal: the DOS shell hosted inside a GUI window. */
 export const terminalApp: AppDefinition = {
   id: "terminal",
@@ -51,6 +68,13 @@ export const terminalApp: AppDefinition = {
       },
       onFocus: () => {
         io.focus();
+      },
+      onArgs: (args) => {
+        const command = commandFromArgs(args);
+        if (command !== null) {
+          io.setInputLine(command);
+          io.focus();
+        }
       },
     };
   },
