@@ -54,6 +54,11 @@ export const notepadNamespace: TranslationNamespace = {
     "notepad.redone": "Redid change",
     "notepad.nothingToUndo": "Nothing to undo",
     "notepad.nothingToRedo": "Nothing to redo",
+    "notepad.source": "Source",
+    "notepad.preview": "Preview",
+    "notepad.previewAria": "Markdown preview",
+    "notepad.previewShown": "Preview",
+    "notepad.sourceShown": "Source",
   },
   ru: {
     "app.notepad.title": "Блокнот",
@@ -109,5 +114,10 @@ export const notepadNamespace: TranslationNamespace = {
     "notepad.redone": "Изменение повторено",
     "notepad.nothingToUndo": "Отменять нечего",
     "notepad.nothingToRedo": "Повторять нечего",
+    "notepad.source": "Исходник",
+    "notepad.preview": "Предпросмотр",
+    "notepad.previewAria": "Предпросмотр Markdown",
+    "notepad.previewShown": "Предпросмотр",
+    "notepad.sourceShown": "Исходник",
   },
 };

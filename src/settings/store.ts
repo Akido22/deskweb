@@ -82,6 +82,8 @@ export function isKnownAppId(value: unknown): value is string {
 /** Associations used when a file has no valid user-defined handler. */
 export const DEFAULT_FILE_ASSOCIATIONS: Readonly<Record<string, string>> = {
   txt: "notepad",
+  md: "notepad",
+  markdown: "notepad",
   png: "paint",
 };
 

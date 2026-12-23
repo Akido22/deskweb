@@ -207,6 +207,8 @@ describe("settings store", () => {
     expect(normalized.pinnedApps).toEqual(["notepad", "paint"]);
     expect(normalized.fileAssociations).toEqual({
       txt: "paint",
+      md: "notepad",
+      markdown: "notepad",
       png: "paint",
       jpg: "paint",
       exe: "fm",

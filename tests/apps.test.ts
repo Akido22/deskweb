@@ -419,6 +419,56 @@ describe("Notepad app", () => {
     expect(titles[titles.length - 1]).toBe("NOTES.TXT - Notepad");
   });
 
+  it("previews Markdown without rewriting the source", async () => {
+    const { ctx, vfs } = createContext();
+    const source = "# Hello\n\n**bold** <script>alert(1)</script>";
+    await vfs.writeFile("C:\\NOTES.MD", source);
+    const instance = createInstance(ctx, "notepad");
+    instance.onArgs?.("C:\\NOTES.MD");
+    await tick();
+    const editor =
+      instance.root.querySelector<HTMLTextAreaElement>(".notepad-editor");
+    const editorArea = instance.root.querySelector<HTMLElement>(
+      ".notepad-editor-area",
+    );
+    const preview =
+      instance.root.querySelector<HTMLElement>(".notepad-preview");
+    const sourceButton = instance.root.querySelector<HTMLButtonElement>(
+      ".notepad-view-source",
+    );
+    const previewButton = instance.root.querySelector<HTMLButtonElement>(
+      ".notepad-view-preview",
+    );
+    if (!editor || !editorArea || !preview || !sourceButton || !previewButton) {
+      throw new Error("Notepad Markdown controls missing");
+    }
+    expect(sourceButton.hidden).toBe(false);
+    expect(previewButton.hidden).toBe(false);
+    expect(preview.hidden).toBe(true);
+
+    previewButton.click();
+    expect(preview.hidden).toBe(false);
+    expect(editorArea.hidden).toBe(true);
+    expect(preview.querySelector("h1")?.textContent).toBe("Hello");
+    expect(preview.querySelector("strong")?.textContent).toBe("bold");
+    expect(preview.querySelector("script")).toBeNull();
+    expect(preview.textContent).toContain("<script>alert(1)</script>");
+
+    sourceButton.click();
+    expect(preview.hidden).toBe(true);
+    expect(editorArea.hidden).toBe(false);
+    expect(editor.value).toBe(source);
+  });
+
+  it("hides the Markdown toggle for plain text documents", () => {
+    const { ctx } = createContext();
+    const instance = createInstance(ctx, "notepad");
+    expect(
+      instance.root.querySelector<HTMLButtonElement>(".notepad-view-preview")
+        ?.hidden,
+    ).toBe(true);
+  });
+
   it("saves a document to a new path through the Save As dialog", async () => {
     const { ctx, vfs } = createContext();
     const instance = createInstance(ctx, "notepad");

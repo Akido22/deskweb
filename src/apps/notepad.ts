@@ -3,6 +3,7 @@ import { formatVfsError } from "../shell/format";
 import { t } from "../i18n";
 import type { AppStorage } from "../kernel/services";
 import { hasFileDrag, readFileDragPath } from "../kernel/file-drag";
+import { isMarkdownPath, renderMarkdown } from "./markdown";
 
 const INITIAL_PATH = "C:\\DESKWEB\\DOCS\\README.TXT";
 const NEW_DOCUMENT_PATH = "C:\\UNTITLED.TXT";
@@ -75,6 +76,8 @@ interface NotepadTab {
   redo: string[];
   /** True once the tab has been loaded from or saved to a real file. */
   loaded: boolean;
+  /** Markdown tabs can be shown rendered instead of as source. */
+  preview: boolean;
 }
 
 /** Notepad: tabs, open and save UTF-8 text files through the VFS. */
@@ -167,6 +170,18 @@ export const notepadApp: AppDefinition = {
     replaceToggle.className = "app-button notepad-replace-toggle";
     replaceToggle.textContent = t("notepad.replace");
 
+    const viewSourceButton = document.createElement("button");
+    viewSourceButton.type = "button";
+    viewSourceButton.className = "app-button notepad-view-source";
+    viewSourceButton.textContent = t("notepad.source");
+    viewSourceButton.hidden = true;
+
+    const viewPreviewButton = document.createElement("button");
+    viewPreviewButton.type = "button";
+    viewPreviewButton.className = "app-button notepad-view-preview";
+    viewPreviewButton.textContent = t("notepad.preview");
+    viewPreviewButton.hidden = true;
+
     const wrapLabel = document.createElement("label");
     wrapLabel.className = "notepad-wrap-label";
 
@@ -191,6 +206,8 @@ export const notepadApp: AppDefinition = {
     options.append(
       findToggle,
       replaceToggle,
+      viewSourceButton,
+      viewPreviewButton,
       wrapLabel,
       recentLabel,
       recentSelect,
@@ -249,6 +266,12 @@ export const notepadApp: AppDefinition = {
       searchCloseButton,
     );
 
+    const preview = document.createElement("div");
+    preview.className = "notepad-preview";
+    preview.hidden = true;
+    preview.tabIndex = 0;
+    preview.setAttribute("aria-label", t("notepad.previewAria"));
+
     const editorArea = document.createElement("div");
     editorArea.className = "notepad-editor-area";
 
@@ -282,7 +305,15 @@ export const notepadApp: AppDefinition = {
 
     status.append(statusText, dirtyBadge);
 
-    root.append(toolbar, tabBar, options, searchPanel, editorArea, status);
+    root.append(
+      toolbar,
+      tabBar,
+      options,
+      searchPanel,
+      preview,
+      editorArea,
+      status,
+    );
 
     let tabCounter = 0;
     const createTab = (
@@ -299,6 +330,7 @@ export const notepadApp: AppDefinition = {
         undo: [],
         redo: [],
         loaded,
+        preview: false,
       };
     };
 
@@ -340,6 +372,52 @@ export const notepadApp: AppDefinition = {
       root.dataset.dirty = dirty ? "true" : "false";
       dirtyBadge.hidden = !dirty;
       renderTabs();
+    };
+
+    const updateMarkdownUi = (): void => {
+      const tab = getActiveTab();
+      const markdown = isMarkdownPath(tab.path);
+      if (!markdown) {
+        tab.preview = false;
+      }
+      viewSourceButton.hidden = !markdown;
+      viewPreviewButton.hidden = !markdown;
+      viewSourceButton.setAttribute(
+        "aria-pressed",
+        tab.preview ? "false" : "true",
+      );
+      viewPreviewButton.setAttribute(
+        "aria-pressed",
+        tab.preview ? "true" : "false",
+      );
+      root.dataset.view = tab.preview ? "preview" : "source";
+      if (tab.preview) {
+        // Read-only render of the current source; the source itself is never
+        // rewritten by switching views.
+        preview.replaceChildren(renderMarkdown(editor.value));
+        preview.hidden = false;
+        editorArea.hidden = true;
+      } else {
+        preview.hidden = true;
+        preview.replaceChildren();
+        editorArea.hidden = false;
+      }
+    };
+
+    const setPreview = (enabled: boolean): void => {
+      const tab = getActiveTab();
+      if (enabled && !isMarkdownPath(tab.path)) {
+        return;
+      }
+      tab.preview = enabled;
+      updateMarkdownUi();
+      if (enabled) {
+        preview.focus();
+        setStatus(() => t("notepad.previewShown"));
+      } else {
+        editor.focus();
+        setStatus(() => t("notepad.sourceShown"));
+      }
     };
 
     const syncActiveTabFromEditor = (): void => {
@@ -518,6 +596,7 @@ export const notepadApp: AppDefinition = {
       setStatus(() => t("notepad.opened", { path: next.path.toUpperCase() }));
       updateTitle();
       updateDirtyUi();
+      updateMarkdownUi();
     };
 
     const requestCloseTab = (tabId: string): void => {
@@ -537,6 +616,7 @@ export const notepadApp: AppDefinition = {
           setStatus(() => t("notepad.newDocument"));
           updateTitle();
           updateDirtyUi();
+          updateMarkdownUi();
           editor.focus();
           return;
         }
@@ -554,6 +634,7 @@ export const notepadApp: AppDefinition = {
         setStatus(() => t("notepad.tabClosed", { name: tabName(tab) }));
         updateTitle();
         updateDirtyUi();
+        updateMarkdownUi();
         editor.focus();
       };
 
@@ -821,6 +902,7 @@ export const notepadApp: AppDefinition = {
       );
       updateTitle();
       updateDirtyUi();
+      updateMarkdownUi();
       editor.focus();
     };
 
@@ -866,6 +948,7 @@ export const notepadApp: AppDefinition = {
       );
       updateTitle();
       updateDirtyUi();
+      updateMarkdownUi();
     };
 
     const promptSaveAs = async (): Promise<void> => {
@@ -898,6 +981,7 @@ export const notepadApp: AppDefinition = {
       setStatus(() => t("notepad.newDocument"));
       updateTitle();
       updateDirtyUi();
+      updateMarkdownUi();
       editor.focus();
     };
 
@@ -912,6 +996,7 @@ export const notepadApp: AppDefinition = {
     renderTabs();
     updateTitle();
     updateDirtyUi();
+    updateMarkdownUi();
 
     newButton.addEventListener("click", () => {
       requestNew();
@@ -944,6 +1029,12 @@ export const notepadApp: AppDefinition = {
     });
     replaceToggle.addEventListener("click", () => {
       openSearch("replace");
+    });
+    viewSourceButton.addEventListener("click", () => {
+      setPreview(false);
+    });
+    viewPreviewButton.addEventListener("click", () => {
+      setPreview(true);
     });
     wrapCheckbox.addEventListener("change", () => {
       setWrap(wrapCheckbox.checked);
@@ -1119,6 +1210,9 @@ export const notepadApp: AppDefinition = {
         tabBar.setAttribute("aria-label", t("notepad.tabsAria"));
         findToggle.textContent = t("notepad.find");
         replaceToggle.textContent = t("notepad.replace");
+        viewSourceButton.textContent = t("notepad.source");
+        viewPreviewButton.textContent = t("notepad.preview");
+        preview.setAttribute("aria-label", t("notepad.previewAria"));
         wrapCheckbox.setAttribute("aria-label", t("notepad.wrapAria"));
         wrapText.textContent = t("notepad.wrap");
         recentLabel.textContent = t("notepad.recent");
@@ -1141,6 +1235,7 @@ export const notepadApp: AppDefinition = {
         dirtyBadge.textContent = t("notepad.modified");
         renderRecent();
         renderTabs();
+        updateMarkdownUi();
         updateTitle();
         statusText.textContent = renderStatus();
       },
