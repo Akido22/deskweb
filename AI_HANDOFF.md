@@ -44,7 +44,7 @@ pnpm verify:offline
 pnpm verify:acceptance
 ```
 
-Последний известный результат: 299 unit-тестов (13 файлов), 289 браузерных
+Последний известный результат: 305 unit-тестов (13 файлов), 289 браузерных
 проверки в Chromium, `lint`/`format:check`/`typecheck`/`build`/`verify:offline`
 проходят. Браузерные скрипты ищут Chromium/Chrome/Edge в системе и в кэше
 Playwright (Windows/Linux/macOS); путь можно задать через `CHROME_PATH`.
@@ -66,10 +66,11 @@ service worker; offline-режим после первой загрузки по
 - BIOS/POST: 6 стадий, skip любой клавишей, `Press ENTER to continue...`,
   строка `BIOS Version : 0.5.3`, CPU/RAM из `navigator`, чистый ASCII-логотип.
 - VFS: DOS-пути, регистронезависимость, seed-дерево, JSON export/import,
-  лимиты: имя 64 символа, файл 1 МиБ, глубина 16, 1000 узлов.
+  лимиты: имя 64 символа, глубина 16, 1000 узлов; размер файла не ограничен.
   Снапшоты версионированы, есть реестр миграций для будущих версий схемы.
-  `MemoryVfs` и `IndexedDbVfs` (БД `deskweb`, store `fs`, ключ `root`,
-  debounce 200 мс).
+  Файлы хранятся как байты (`Uint8Array`), снапшот v2 — JSON с base64.
+  `MemoryVfs` и `IndexedDbVfs` (БД `deskweb` v2: manifest в store `fs`/`root`,
+  байты в store `blobs`, debounce 200 мс).
 - Shell: `;`, `&&`, `|`, `>`, кавычки, история (100 записей), Tab-дополнение,
   `help`, `cls`, `ver`, `about`, `exit`, `dir`, `cd`, `mkdir`, `type`, `echo`,
   `del`, `copy`, `move`, `run`, `win`, `exportfs`, `importfs`, `ren`, `tree`,
@@ -112,6 +113,10 @@ service worker; offline-режим после первой загрузки по
   переименована в `registerBuiltinApps` (алиас `registerApps` оставлен для
   тестов); внешние приложения устанавливаются после неё, попадают в Start
   menu и доступны через shell `run <appId>`.
+- 0.11, шаг 3: бинарный VFS (схема v2). `readBinary`/`readBlob`/`writeBinary`
+  в `Vfs`; IndexedDB blob-store; миграция v1 → v2 (data-URL PNG становится
+  бинарным PNG); лимит 1 МиБ снят. Paint и File Manager работают с бинарными
+  файлами и Blob URL, импорт с хоста пишет байты.
 
 ## 4. Архитектурная карта
 
@@ -119,8 +124,8 @@ service worker; offline-режим после первой загрузки по
   показ shell/WM, power-off экран, routing `APP_OPEN_EVENT`/`FILE_OPEN_EVENT`
   (с учётом file associations), PWA-регистрация.
 - `src/boot/` — загрузка, BIOS POST, логотип, skip/auto-continue.
-- `src/vfs/` — VFS-типы/лимиты, `MemoryVfs`, `IndexedDbVfs`, recycle-хранилище,
-  реестр миграций снапшотов.
+- `src/vfs/` — VFS-типы/лимиты, бинарные хелперы, `MemoryVfs`, `IndexedDbVfs`
+  (manifest + blob-store), recycle-хранилище, реестр миграций снапшотов.
 - `src/shell/` — парсер, команды, история, `TerminalIO`, completion, clipboard,
   `state.ts` (сохранённые env/aliases).
 - `src/wm/` — окна, desktop, taskbar, Start menu, layout, контекстные меню,
@@ -150,8 +155,10 @@ service worker; offline-режим после первой загрузки по
   `rg "0\\.8\\.0|DeskWeb 0\\.8|v0\\.8"` (и аналогично для новой версии);
   обновляй `package.json`, `index.html`, `src/boot/post.ts`, `src/i18n.ts`,
   About/Terminal, seed README, тесты и `scripts/verify-*.mjs`.
-- VFS хранит только строки. PNG Paint — это `data:image/png;base64,...`
-  в текстовом файле. File Manager: `.png` → Paint, остальные файлы → Notepad.
+- VFS хранит байты; текст читается/пишется через `readFile`/`writeFile`
+  (UTF-8), бинарные данные — через `readBinary`/`readBlob`/`writeBinary`.
+  Paint сохраняет настоящий PNG, File Manager показывает его через Blob URL.
+  File Manager: `.png` → Paint, остальные файлы → Notepad.
 - `File Manager` delete перемещает элементы в корзину; `C:\.deskweb-recycle`
   скрыта в корневом `ls`, но доступна по прямому пути. Shell `del` теперь тоже
   переносит файлы туда (каталоги по-прежнему не удаляет). Сброс VFS удаляет
@@ -161,8 +168,8 @@ service worker; offline-режим после первой загрузки по
   `deskweb.shell.state`; recent Notepad — `deskweb.notepad.recent`.
 - File associations лежат в `settings.fileAssociations` (`txt`→notepad,
   `png`→paint по умолчанию), pin-приложения — в `settings.pinnedApps`.
-  Snapshot VFS имеет версию 1; при будущей схеме зарегистрируй миграцию через
-  `registerVfsMigration` и подними `VFS_SNAPSHOT_VERSION`.
+Snapshot VFS имеет версию 2; при будущей схеме зарегистрируй миграцию через
+`registerVfsMigration` и подними `VFS_SNAPSHOT_VERSION`.
 - `exit` в полноэкранном shell показывает power-off экран; `exit` в Terminal
   закрывает окно Terminal. GUI `Shutdown` возвращает в DOS-shell.
 - `Alt+Tab`, `Alt+F4`, `Meta` в Windows обычно перехватываются ОС/браузером.
@@ -198,8 +205,8 @@ service worker; offline-режим после первой загрузки по
 - `more` — упрощённый пейджер; `tree`/`find` имеют лимиты.
 - Папки в корзине копируются рекурсивно, так как `vfs.copy/move` для каталогов
   не используется.
-- Импорт файлов с хоста хранит изображения как data URL, остальные файлы как
-  текст (VFS строковый); очень большие/бинарные файлы могут быть отклонены.
+- Импорт файлов с хоста записывает байты в VFS (MIME берётся из `File.type`
+  или расширения); PNG/data URL больше не используется.
 - Live-язык не перерисовывает уже открытые контекстные меню, временные ошибки
   внутри открытых диалогов и уже напечатанный shell-вывод.
 - Paint: ластик рисует белым; история Undo/Redo в памяти; только PNG.
@@ -244,8 +251,8 @@ service worker; offline-режим после первой загрузки по
    платформа с элементами инструмента. Подробный план — `docs/ROADMAP.md`.
    Ближайшая веха — 0.11 «ядро платформы»: сервисы в `AppContext`, App SDK,
    бинарный VFS (схема v2), i18n-неймспейсы. Ветка `release/0.11.0-beige`
-   создана от `v0.10.0`. Сервисы AppContext и App SDK уже внедрены (см. выше);
-   следующий шаг — бинарный VFS (схема v2).
+   создана от `v0.10.0`. Сервисы AppContext, App SDK и бинарный VFS уже
+   внедрены (см. выше); следующий шаг — i18n-неймспейсы.
 
 ## 9. Полезные команды
 

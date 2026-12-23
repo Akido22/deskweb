@@ -1,8 +1,8 @@
 import "fake-indexeddb/auto";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { openDB } from "idb";
 import {
   IndexedDbVfs,
-  MAX_FILE_BYTES,
   MemoryVfs,
   VFS_SNAPSHOT_VERSION,
   VfsOperationError,
@@ -278,7 +278,7 @@ describe.each(backends)("$name", ({ create }) => {
     expect(valueOf(await restored.readFile("C:\\DIR\\b.txt"))).toBe("world");
   });
 
-  it("uses snapshot version 1, rejects unknown versions and runs migrations", async () => {
+  it("uses snapshot version 2, rejects unknown versions and runs migrations", async () => {
     const vfs = await create();
     expect((await vfs.writeFile("C:\\a.txt", "hello")).ok).toBe(true);
     const snapshot = JSON.parse(valueOf(await vfs.exportJson())) as Record<
@@ -290,20 +290,66 @@ describe.each(backends)("$name", ({ create }) => {
     expect(deserializeVfs({ ...snapshot, version: 0 }).ok).toBe(false);
     expect(deserializeVfs({ ...snapshot, version: 99 }).ok).toBe(false);
 
-    const unregister = registerVfsMigration(1, (value) => ({
+    const unregister = registerVfsMigration(2, (value) => ({
       ...value,
-      version: 2,
+      version: 3,
     }));
     try {
-      const migrated = migrateVfsSnapshot(snapshot, 2);
+      const migrated = migrateVfsSnapshot(snapshot, 3);
       expect(migrated.ok).toBe(true);
       if (migrated.ok) {
-        expect(migrated.value["version"]).toBe(2);
+        expect(migrated.value["version"]).toBe(3);
       }
     } finally {
       unregister();
     }
-    expect(migrateVfsSnapshot(snapshot, 2).ok).toBe(false);
+    expect(migrateVfsSnapshot(snapshot, 3).ok).toBe(false);
+  });
+
+  it("migrates v1 snapshots and turns data-URL PNG files into bytes", () => {
+    const parsed = deserializeVfs({
+      version: 1,
+      root: {
+        type: "dir",
+        name: "c:",
+        mtime: 1,
+        children: [
+          {
+            type: "file",
+            name: "NOTE.TXT",
+            content: "hello",
+            size: 5,
+            mtime: 2,
+          },
+          {
+            type: "file",
+            name: "PIC.PNG",
+            content: "data:image/png;base64,iVBORw0KGgo=",
+            size: 26,
+            mtime: 3,
+          },
+        ],
+      },
+    });
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) {
+      return;
+    }
+    const note = parsed.value.children.get("note.txt");
+    expect(note?.type).toBe("file");
+    if (note?.type === "file") {
+      expect(new TextDecoder().decode(note.data)).toBe("hello");
+      expect(note.mime).toBe("text/plain;charset=utf-8");
+    }
+    const picture = parsed.value.children.get("pic.png");
+    expect(picture?.type).toBe("file");
+    if (picture?.type === "file") {
+      expect(Array.from(picture.data)).toEqual([
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+      ]);
+      expect(picture.mime).toBe("image/png");
+      expect(picture.size).toBe(8);
+    }
   });
 
   it("uses UTF-8 byte lengths for file sizes", async () => {
@@ -315,13 +361,39 @@ describe.each(backends)("$name", ({ create }) => {
     );
   });
 
-  it("rejects files larger than 1 MiB", async () => {
+  it("round-trips binary files as ArrayBuffer and Blob", async () => {
     const vfs = await create();
+    const bytes = new Uint8Array([0, 1, 2, 253, 254, 255]);
     expect(
-      errorOf(
-        await vfs.writeFile("C:\\big.txt", "x".repeat(MAX_FILE_BYTES + 1)),
-      ).code,
-    ).toBe("E_IO");
+      (
+        await vfs.writeBinary("C:\\DATA.BIN", bytes, {
+          mime: "application/x-test",
+        })
+      ).ok,
+    ).toBe(true);
+    expect(
+      Array.from(new Uint8Array(valueOf(await vfs.readBinary("C:\\DATA.BIN")))),
+    ).toEqual(Array.from(bytes));
+    const blob = valueOf(await vfs.readBlob("C:\\DATA.BIN"));
+    expect(blob.type).toBe("application/x-test");
+    expect(Array.from(new Uint8Array(await blob.arrayBuffer()))).toEqual(
+      Array.from(bytes),
+    );
+    expect(valueOf(await vfs.stat("C:\\DATA.BIN")).size).toBe(bytes.length);
+  });
+
+  it("no longer rejects files larger than the old 1 MiB limit", async () => {
+    const vfs = await create();
+    const large = new Uint8Array(1024 * 1024 + 123);
+    large[0] = 0x42;
+    large[large.length - 1] = 0x24;
+    expect((await vfs.writeBinary("C:\\BIG.BIN", large)).ok).toBe(true);
+    const roundTrip = new Uint8Array(
+      valueOf(await vfs.readBinary("C:\\BIG.BIN")),
+    );
+    expect(roundTrip.byteLength).toBe(large.byteLength);
+    expect(roundTrip[0]).toBe(0x42);
+    expect(roundTrip[large.length - 1]).toBe(0x24);
   });
 
   it("enforces the maximum directory depth", async () => {
@@ -352,5 +424,100 @@ describe("IndexedDbVfs persistence", () => {
     expect(valueOf(await second.readFile("C:\\DESKWEB\\DOCS\\note.txt"))).toBe(
       "note",
     );
+  });
+
+  it("keeps file bytes in the IndexedDB blob store", async () => {
+    const dbName = nextDbName();
+    const vfs = await IndexedDbVfs.create({ dbName });
+    createdVfs.push(vfs);
+    const bytes = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(
+      (await vfs.writeBinary("C:\\PIC.PNG", bytes, { mime: "image/png" })).ok,
+    ).toBe(true);
+    await (vfs as IndexedDbVfs).flush();
+
+    const db = await openDB(dbName, 2);
+    try {
+      const manifest: unknown = await db.get("fs", "root");
+      expect((manifest as { kind?: string } | undefined)?.kind).toBe(
+        "deskweb.vfs.idb",
+      );
+      const keys = await db.getAllKeys("blobs");
+      expect(keys.length).toBeGreaterThan(0);
+      const root = (manifest as { root: { children: unknown[] } }).root;
+      const picture = (root.children as Array<Record<string, unknown>>).find(
+        (child) => child["name"] === "PIC.PNG",
+      );
+      expect(typeof picture?.["blobId"]).toBe("string");
+      const stored: unknown = await db.get(
+        "blobs",
+        picture?.["blobId"] as string,
+      );
+      expect(Object.prototype.toString.call(stored)).toBe(
+        "[object ArrayBuffer]",
+      );
+      if (Object.prototype.toString.call(stored) === "[object ArrayBuffer]") {
+        expect(Array.from(new Uint8Array(stored as ArrayBuffer))).toEqual(
+          Array.from(bytes),
+        );
+      }
+    } finally {
+      db.close();
+    }
+  });
+
+  it("migrates a schema v1 database snapshot to the v2 manifest", async () => {
+    const dbName = nextDbName();
+    const legacy = await openDB(dbName, 1, {
+      upgrade(database) {
+        database.createObjectStore("fs");
+      },
+    });
+    await legacy.put(
+      "fs",
+      {
+        version: 1,
+        root: {
+          type: "dir",
+          name: "c:",
+          mtime: 1,
+          children: [
+            {
+              type: "file",
+              name: "KEEP.TXT",
+              content: "kept",
+              size: 4,
+              mtime: 2,
+            },
+            {
+              type: "file",
+              name: "PIC.PNG",
+              content: "data:image/png;base64,iVBORw0KGgo=",
+              size: 26,
+              mtime: 3,
+            },
+          ],
+        },
+      },
+      "root",
+    );
+    legacy.close();
+
+    const vfs = await IndexedDbVfs.create({ dbName });
+    createdVfs.push(vfs);
+    expect(valueOf(await vfs.readFile("C:\\KEEP.TXT"))).toBe("kept");
+    expect(
+      Array.from(new Uint8Array(valueOf(await vfs.readBinary("C:\\PIC.PNG")))),
+    ).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+    const db = await openDB(dbName, 2);
+    try {
+      const manifest: unknown = await db.get("fs", "root");
+      expect((manifest as { kind?: string } | undefined)?.kind).toBe(
+        "deskweb.vfs.idb",
+      );
+    } finally {
+      db.close();
+    }
   });
 });

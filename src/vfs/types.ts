@@ -41,11 +41,20 @@ export interface DirEntry {
 
 export interface Vfs {
   readFile(path: string): Promise<Result<string>>;
+  /** Read a file as bytes, regardless of its MIME type. */
+  readBinary(path: string): Promise<Result<ArrayBuffer>>;
+  /** Read a file as a Blob carrying the stored MIME type. */
+  readBlob(path: string): Promise<Result<Blob>>;
   exists(path: string): Promise<Result<boolean>>;
   stat(path: string): Promise<Result<Stat>>;
   ls(path: string): Promise<Result<DirEntry[]>>;
 
   writeFile(path: string, content: string): Promise<Result<void>>;
+  writeBinary(
+    path: string,
+    content: ArrayBuffer | Uint8Array | Blob,
+    options?: { mime?: string },
+  ): Promise<Result<void>>;
   mkdir(path: string): Promise<Result<void>>;
   rm(path: string, opts?: { recursive?: boolean }): Promise<Result<void>>;
   copy(src: string, dst: string): Promise<Result<void>>;
@@ -61,7 +70,9 @@ export interface Vfs {
 export interface VfsFileNode {
   type: "file";
   name: string;
-  content: string;
+  /** Binary content; text files store their UTF-8 bytes here too. */
+  data: Uint8Array;
+  mime: string;
   size: number;
   mtime: number;
 }
@@ -80,7 +91,7 @@ export type VfsNode = VfsFileNode | VfsDirNode;
  * Current serialized snapshot version. Bump it together with a migration
  * registered via `registerVfsMigration` so older snapshots keep loading.
  */
-export const VFS_SNAPSHOT_VERSION = 1;
+export const VFS_SNAPSHOT_VERSION = 2;
 
 /** Serialized representation used by exportJson/importJson and IndexedDB. */
 export interface SerializedVfs {
@@ -98,7 +109,9 @@ export interface SerializedDirNode {
 export interface SerializedFileNode {
   type: "file";
   name: string;
-  content: string;
+  /** Base64-encoded bytes. */
+  data: string;
+  mime: string;
   size: number;
   mtime: number;
 }
@@ -110,7 +123,6 @@ export const ROOT_PATH = "c:\\";
 export const RECYCLE_DIR_NAME = ".deskweb-recycle";
 export const RECYCLE_ROOT_PATH = `c:\\${RECYCLE_DIR_NAME}`;
 export const MAX_NAME_LENGTH = 64;
-export const MAX_FILE_BYTES = 1024 * 1024;
 export const MAX_DEPTH = 16;
 export const MAX_NODES = 1000;
 
@@ -175,7 +187,7 @@ export function validateName(name: string): VfsError | null {
   return null;
 }
 
-/** UTF-8 byte length, used for the 1 MiB file limit and file sizes. */
+/** UTF-8 byte length helper (file sizes themselves come from stored bytes). */
 export function byteLength(content: string): number {
   return encoder.encode(content).length;
 }

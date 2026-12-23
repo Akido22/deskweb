@@ -4,13 +4,9 @@ import { FILE_OPEN_EVENT } from "../kernel/bus";
 import { fileExtension, resolveFileApp } from "../settings/store";
 import { formatVfsError } from "../shell/format";
 import type { DirEntry } from "../vfs";
+import { encodeDataUrl, hasPngSignature } from "../vfs/binary";
 import { moveToRecycle } from "../vfs/recycle";
-import {
-  byteLength,
-  MAX_FILE_BYTES,
-  MAX_NAME_LENGTH,
-  validateName,
-} from "../vfs/types";
+import { MAX_NAME_LENGTH, validateName } from "../vfs/types";
 
 interface TreeFolder {
   path: string;
@@ -37,8 +33,6 @@ interface FileRefreshOptions {
 }
 
 const ROOT_PATH = "c:\\";
-const PNG_DATA_URL = /^data:image\/png;base64,[A-Za-z0-9+/=\s]+$/;
-
 function pathSegments(path: string): string[] {
   return path
     .replace(/^c:\\/i, "")
@@ -68,8 +62,6 @@ function isAbsolutePath(value: string): boolean {
   return /^[cC]:\\/.test(value);
 }
 
-const IMAGE_EXTENSION = /\.(png|jpe?g|gif|webp|bmp)$/i;
-
 /** Make a host file name safe for the VFS (allowed charset, max length). */
 export function sanitizeImportName(rawName: string): string {
   let name = rawName.replace(/[^A-Za-z0-9_.\- ]+/g, "_").trim();
@@ -88,20 +80,8 @@ export function sanitizeImportName(rawName: string): string {
   return name;
 }
 
-async function readHostFile(file: File): Promise<string> {
-  if (file.type.startsWith("image/") || IMAGE_EXTENSION.test(file.name)) {
-    return await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        resolve(typeof reader.result === "string" ? reader.result : "");
-      };
-      reader.onerror = () => {
-        reject(reader.error ?? new Error("Could not read file"));
-      };
-      reader.readAsDataURL(file);
-    });
-  }
-  return await file.text();
+async function readHostFileBytes(file: File): Promise<Uint8Array> {
+  return new Uint8Array(await file.arrayBuffer());
 }
 
 /** File Manager: folder tree, directory listing, file preview and mutations. */
@@ -326,6 +306,7 @@ export const fileManagerApp: AppDefinition = {
     let clipboard: FileClipboard | null = null;
     let previewGeneration = 0;
     let previewLabel: (() => string) | null = null;
+    let previewObjectUrl: string | null = null;
 
     let dragging: { entry: DirEntry; path: string } | null = null;
     let dropTarget: HTMLElement | null = null;
@@ -356,14 +337,27 @@ export const fileManagerApp: AppDefinition = {
       addressInput.value = currentPath.toUpperCase();
     };
 
+    const releasePreviewUrl = (): void => {
+      if (
+        previewObjectUrl !== null &&
+        typeof URL !== "undefined" &&
+        typeof URL.revokeObjectURL === "function"
+      ) {
+        URL.revokeObjectURL(previewObjectUrl);
+      }
+      previewObjectUrl = null;
+    };
+
     const clearPreview = (): void => {
       previewGeneration += 1;
       previewLabel = null;
+      releasePreviewUrl();
       preview.replaceChildren();
     };
 
     const showPreview = async (entry: DirEntry): Promise<void> => {
       const generation = (previewGeneration += 1);
+      releasePreviewUrl();
       if (entry.type === "dir") {
         previewLabel = () => t("fm.directory");
         preview.textContent = previewLabel();
@@ -372,7 +366,7 @@ export const fileManagerApp: AppDefinition = {
       if (entry.type === "file" && /\.png$/i.test(entry.name)) {
         previewLabel = () => t("fm.loadingImage");
         preview.textContent = previewLabel();
-        const contentResult = await ctx.vfs.readFile(resolveEntry(entry));
+        const contentResult = await ctx.vfs.readBlob(resolveEntry(entry));
         if (generation !== previewGeneration) {
           return;
         }
@@ -381,20 +375,37 @@ export const fileManagerApp: AppDefinition = {
           preview.textContent = previewLabel();
           return;
         }
-        if (!PNG_DATA_URL.test(contentResult.value)) {
+        const bytes = new Uint8Array(await contentResult.value.arrayBuffer());
+        if (!hasPngSignature(bytes)) {
           previewLabel = () => t("fm.invalidImage");
           preview.textContent = previewLabel();
           return;
         }
+        releasePreviewUrl();
+        const canUseObjectUrl =
+          typeof URL !== "undefined" &&
+          typeof URL.createObjectURL === "function";
+        const source = canUseObjectUrl
+          ? URL.createObjectURL(contentResult.value)
+          : encodeDataUrl(bytes, "image/png");
+        if (canUseObjectUrl) {
+          previewObjectUrl = source;
+        }
         const image = document.createElement("img");
         image.className = "fm-preview-image";
         image.alt = entry.name;
-        image.src = contentResult.value;
+        image.src = source;
+        image.addEventListener("load", () => {
+          if (previewObjectUrl === source) {
+            releasePreviewUrl();
+          }
+        });
         image.addEventListener("error", () => {
           if (generation !== previewGeneration) {
             return;
           }
           preview.replaceChildren();
+          releasePreviewUrl();
           previewLabel = () => t("fm.invalidImage");
           preview.textContent = previewLabel();
         });
@@ -761,15 +772,12 @@ export const fileManagerApp: AppDefinition = {
       let firstImported: string | undefined;
       for (const file of files) {
         try {
-          const content = await readHostFile(file);
-          if (byteLength(content) > MAX_FILE_BYTES) {
-            skipped += 1;
-            continue;
-          }
+          const content = await readHostFileBytes(file);
           const name = await availableImportName(sanitizeImportName(file.name));
-          const result = await ctx.vfs.writeFile(
+          const result = await ctx.vfs.writeBinary(
             childPath(currentPath, name),
             content,
+            { mime: file.type || undefined },
           );
           if (!result.ok) {
             skipped += 1;
@@ -1444,6 +1452,7 @@ export const fileManagerApp: AppDefinition = {
       dispose() {
         document.removeEventListener("mousedown", onDocumentMouseDown);
         document.removeEventListener("keydown", onDocumentKeyDown);
+        releasePreviewUrl();
       },
       onLanguageChange: () => {
         upButton.textContent = t("fm.up");

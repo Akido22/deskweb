@@ -6,7 +6,6 @@ export {
   normalizePath,
   normalizePathResult,
   MAX_DEPTH,
-  MAX_FILE_BYTES,
   MAX_NAME_LENGTH,
   MAX_NODES,
   RECYCLE_DIR_NAME,
@@ -34,6 +33,7 @@ export {
   MemoryVfs,
   deserializeVfs,
   migrateVfsSnapshot,
+  migrateVfsV1ToV2,
   registerVfsMigration,
   serializeVfs,
 } from "./memory";

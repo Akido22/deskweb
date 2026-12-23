@@ -493,7 +493,7 @@ describe("VFS backup and restore", () => {
       expect(blob).toBeInstanceOf(Blob);
       const json = await readBackupFile(blob as Blob);
       expect(json).toContain("KEEP.TXT");
-      expect(JSON.parse(json)).toMatchObject({ version: 1 });
+      expect(JSON.parse(json)).toMatchObject({ version: 2 });
     } finally {
       clickSpy.mockRestore();
       if (originalCreate) {

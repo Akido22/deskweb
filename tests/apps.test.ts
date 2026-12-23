@@ -705,7 +705,9 @@ describe("File Manager app", () => {
 
   it("opens a file with a chosen app and remembers the association", async () => {
     const { ctx } = createContext();
-    await ctx.vfs.writeFile("C:\\PIC.PNG", "data:image/png;base64,AAAA");
+    await ctx.vfs.writeBinary("C:\\PIC.PNG", TEST_PNG_BYTES, {
+      mime: "image/png",
+    });
     const received: unknown[] = [];
     const off = kernelBus.on(FILE_OPEN_EVENT, (payload) => {
       received.push(payload);
@@ -1020,8 +1022,13 @@ describe("File Manager app", () => {
 
   it("previews PNG files as images and reports invalid images", async () => {
     const { ctx, vfs } = createContext();
-    await vfs.writeFile("C:\\PIC.PNG", "data:image/png;base64,AAAA");
+    await vfs.writeBinary("C:\\PIC.PNG", TEST_PNG_BYTES, {
+      mime: "image/png",
+    });
     await vfs.writeFile("C:\\BROKEN.PNG", "not an image");
+    const createObjectURL = vi.fn(() => "blob:test-pic");
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal("URL", { createObjectURL, revokeObjectURL });
     const instance = createInstance(ctx, "fm");
     await tick();
 
@@ -1032,7 +1039,7 @@ describe("File Manager app", () => {
     const image = instance.root.querySelector<HTMLImageElement>(
       ".fm-preview img.fm-preview-image",
     );
-    expect(image?.getAttribute("src")).toBe("data:image/png;base64,AAAA");
+    expect(image?.getAttribute("src")).toBe("blob:test-pic");
     expect(
       instance.root.querySelector<HTMLElement>(".fm-preview")?.textContent,
     ).not.toContain("base64");
@@ -1322,6 +1329,10 @@ function paintStroke(
   paintPointer(canvas, "pointerup", toX, toY);
 }
 
+const TEST_PNG_BYTES = new Uint8Array([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+]);
+
 describe("Paint app", () => {
   it("provides a 320×200 canvas and a 16-color palette", () => {
     const { ctx } = createContext();
@@ -1339,7 +1350,7 @@ describe("Paint app", () => {
     expect(red?.classList.contains("paint-swatch-active")).toBe(true);
   });
 
-  it("saves the canvas as a PNG data URL in the VFS", async () => {
+  it("saves the canvas as a binary PNG in the VFS", async () => {
     const { ctx, vfs } = createContext();
     vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue(
       "data:image/png;base64,AAAA",
@@ -1357,28 +1368,35 @@ describe("Paint app", () => {
     pathInput.value = "C:\\DESKWEB\\DOCS\\DRAWING.PNG";
     saveButton.click();
     await tick();
-    expect(await vfs.readFile("C:\\DESKWEB\\DOCS\\DRAWING.PNG")).toEqual({
-      ok: true,
-      value: "data:image/png;base64,AAAA",
-    });
+    const saved = await vfs.readBinary("C:\\DESKWEB\\DOCS\\DRAWING.PNG");
+    expect(saved.ok).toBe(true);
+    if (saved.ok) {
+      expect(Array.from(new Uint8Array(saved.value))).toEqual([0, 0, 0]);
+    }
+    const blob = await vfs.readBlob("C:\\DESKWEB\\DOCS\\DRAWING.PNG");
+    expect(blob.ok && blob.value.type).toBe("image/png");
     expect(status?.textContent).toContain("Saved");
 
     pathInput.value = "C:\\DESKWEB\\DOCS\\NOEXT";
     saveButton.click();
     await tick();
-    expect(await vfs.readFile("C:\\DESKWEB\\DOCS\\NOEXT.PNG")).toEqual({
-      ok: true,
-      value: "data:image/png;base64,AAAA",
-    });
+    const withoutExtension = await vfs.readBinary(
+      "C:\\DESKWEB\\DOCS\\NOEXT.PNG",
+    );
+    expect(withoutExtension.ok).toBe(true);
+    if (withoutExtension.ok) {
+      expect(Array.from(new Uint8Array(withoutExtension.value))).toEqual([
+        0, 0, 0,
+      ]);
+    }
     expect(pathInput.value).toBe("C:\\DESKWEB\\DOCS\\NOEXT.PNG");
   });
 
   it("opens a saved PNG and loads it into the canvas", async () => {
     const { ctx, vfs } = createContext();
-    await vfs.writeFile(
-      "C:\\DESKWEB\\DOCS\\DRAWING.PNG",
-      "data:image/png;base64,AAAA",
-    );
+    await vfs.writeBinary("C:\\DESKWEB\\DOCS\\DRAWING.PNG", TEST_PNG_BYTES, {
+      mime: "image/png",
+    });
     const context = {
       imageSmoothingEnabled: true,
       fillStyle: "#000000",
@@ -1407,13 +1425,17 @@ describe("Paint app", () => {
       }
     }
     vi.stubGlobal("Image", FakeImage);
+    const createObjectURL = vi.fn(() => "blob:test-png");
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal("URL", { createObjectURL, revokeObjectURL });
 
     const instance = createInstance(ctx, "paint");
     instance.onArgs?.({ path: "C:\\DESKWEB\\DOCS\\DRAWING.PNG" });
     await tick();
 
     expect(imageInstances).toHaveLength(1);
-    expect(imageInstances[0]?.src).toBe("data:image/png;base64,AAAA");
+    expect(imageInstances[0]?.src).toBe("blob:test-png");
+    expect(revokeObjectURL).toHaveBeenCalledWith("blob:test-png");
     expect(context.drawImage).toHaveBeenCalledTimes(1);
     expect(context.clearRect).toHaveBeenCalledWith(0, 0, 320, 200);
     expect(
@@ -1424,7 +1446,7 @@ describe("Paint app", () => {
     ).toContain("Opened");
   });
 
-  it("rejects a VFS file that is not a PNG data URL", async () => {
+  it("rejects a VFS file that is not a PNG image", async () => {
     const { ctx, vfs } = createContext();
     await vfs.writeFile("C:\\DESKWEB\\DOCS\\BROKEN.PNG", "not an image");
     const instance = createInstance(ctx, "paint");
@@ -1656,10 +1678,11 @@ describe("Paint app", () => {
     dialogInput.value = "C:\\DESKWEB\\DOCS\\ONE.PNG";
     dialogOk.click();
     await tick();
-    expect(await vfs.readFile("C:\\DESKWEB\\DOCS\\ONE.PNG")).toEqual({
-      ok: true,
-      value: "data:image/png;base64,AAAA",
-    });
+    const one = await vfs.readBinary("C:\\DESKWEB\\DOCS\\ONE.PNG");
+    expect(one.ok).toBe(true);
+    if (one.ok) {
+      expect(Array.from(new Uint8Array(one.value))).toEqual([0, 0, 0]);
+    }
     expect(pathInput.value).toBe("C:\\DESKWEB\\DOCS\\ONE.PNG");
     expect(overlay.hidden).toBe(true);
 
@@ -1667,18 +1690,21 @@ describe("Paint app", () => {
     dialogInput.value = "C:\\DESKWEB\\DOCS\\TWO.PNG";
     dialogOk.click();
     await tick();
-    expect(await vfs.readFile("C:\\DESKWEB\\DOCS\\TWO.PNG")).toEqual({
-      ok: true,
-      value: "data:image/png;base64,AAAA",
-    });
-    expect(await vfs.readFile("C:\\DESKWEB\\DOCS\\ONE.PNG")).toEqual({
-      ok: true,
-      value: "data:image/png;base64,AAAA",
-    });
+    const two = await vfs.readBinary("C:\\DESKWEB\\DOCS\\TWO.PNG");
+    expect(two.ok).toBe(true);
+    if (two.ok) {
+      expect(Array.from(new Uint8Array(two.value))).toEqual([0, 0, 0]);
+    }
+    const oneAgain = await vfs.readBinary("C:\\DESKWEB\\DOCS\\ONE.PNG");
+    expect(oneAgain.ok).toBe(true);
+    if (oneAgain.ok) {
+      expect(Array.from(new Uint8Array(oneAgain.value))).toEqual([0, 0, 0]);
+    }
 
-    await vfs.writeFile(
+    await vfs.writeBinary(
       "C:\\DESKWEB\\DOCS\\TWO.PNG",
-      "data:image/png;base64,BBBB",
+      new Uint8Array([1, 1, 1, 1]),
+      { mime: "image/png" },
     );
     saveAs.click();
     dialogInput.value = "C:\\DESKWEB\\DOCS\\TWO.PNG";
@@ -1689,10 +1715,11 @@ describe("Paint app", () => {
     expect(dialogInput.hidden).toBe(true);
     dialogOk.click();
     await tick();
-    expect(await vfs.readFile("C:\\DESKWEB\\DOCS\\TWO.PNG")).toEqual({
-      ok: true,
-      value: "data:image/png;base64,AAAA",
-    });
+    const overwritten = await vfs.readBinary("C:\\DESKWEB\\DOCS\\TWO.PNG");
+    expect(overwritten.ok).toBe(true);
+    if (overwritten.ok) {
+      expect(Array.from(new Uint8Array(overwritten.value))).toEqual([0, 0, 0]);
+    }
     expect(overlay.hidden).toBe(true);
   });
 });

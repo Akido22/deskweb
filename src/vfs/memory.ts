@@ -1,8 +1,6 @@
 import {
-  byteLength,
   fail,
   MAX_DEPTH,
-  MAX_FILE_BYTES,
   MAX_NODES,
   normalizePathResult,
   ok,
@@ -21,6 +19,17 @@ import {
   type VfsFileNode,
   type VfsNode,
 } from "./types";
+import {
+  bytesToBlob,
+  decodeBase64,
+  decodeUtf8,
+  encodeBase64,
+  encodeUtf8,
+  inferMimeType,
+  isArrayBuffer,
+  isBlob,
+  TEXT_MIME,
+} from "./binary";
 
 interface ResolvedPath {
   path: string;
@@ -55,16 +64,27 @@ function pathFromSegments(segments: string[]): string {
 /** Create a regular file node. */
 export function createFileNode(
   name: string,
-  content: string,
+  data: Uint8Array,
+  mime: string,
   mtime: number,
 ): VfsFileNode {
   return {
     type: "file",
     name,
-    content,
-    size: byteLength(content),
+    data,
+    mime,
+    size: data.byteLength,
     mtime,
   };
+}
+
+/** Create a UTF-8 text file node. */
+function createTextFileNode(
+  name: string,
+  content: string,
+  mtime: number,
+): VfsFileNode {
+  return createFileNode(name, encodeUtf8(content), TEXT_MIME, mtime);
 }
 
 /** Create an empty directory node. */
@@ -92,14 +112,14 @@ export function createSeedTree(now = Date.now()): VfsDirNode {
   ]) {
     system.children.set(
       executable.toLowerCase(),
-      createFileNode(executable, "", now),
+      createTextFileNode(executable, "", now),
     );
   }
 
   const docs = createDirNode("DOCS", now);
   docs.children.set(
     "readme.txt",
-    createFileNode("README.TXT", "Welcome to DeskWeb 0.10.0 «Beige»", now),
+    createTextFileNode("README.TXT", "Welcome to DeskWeb 0.10.0 «Beige»", now),
   );
 
   deskweb.children.set("system", system);
@@ -107,7 +127,7 @@ export function createSeedTree(now = Date.now()): VfsDirNode {
   root.children.set("deskweb", deskweb);
   root.children.set(
     "autoexec.bat",
-    createFileNode("AUTOEXEC.BAT", "@echo off\n", now),
+    createTextFileNode("AUTOEXEC.BAT", "@echo off\n", now),
   );
 
   return root;
@@ -118,7 +138,8 @@ function serializeNode(node: VfsNode): SerializedNode {
     return {
       type: "file",
       name: node.name,
-      content: node.content,
+      data: encodeBase64(node.data),
+      mime: node.mime,
       size: node.size,
       mtime: node.mtime,
     };
@@ -184,14 +205,20 @@ function parseSerializedNode(
     if (isRoot) {
       return fail("E_IO", "Invalid VFS snapshot: root must be a directory");
     }
-    const content = value["content"];
-    if (typeof content !== "string") {
-      return fail("E_IO", "Invalid VFS snapshot: bad file content");
+    const data = value["data"];
+    if (typeof data !== "string") {
+      return fail("E_IO", "Invalid VFS snapshot: bad file data");
     }
-    if (byteLength(content) > MAX_FILE_BYTES) {
-      return fail("E_IO", "Invalid VFS snapshot: file is too large");
+    const bytes = decodeBase64(data);
+    if (!bytes) {
+      return fail("E_IO", "Invalid VFS snapshot: bad file data");
     }
-    return ok(createFileNode(name, content, mtime));
+    const rawMime = value["mime"];
+    const mime =
+      typeof rawMime === "string" && rawMime.trim() !== ""
+        ? rawMime
+        : inferMimeType(name);
+    return ok(createFileNode(name, bytes, mime, mtime));
   }
 
   if (type === "dir") {
@@ -302,6 +329,65 @@ export function migrateVfsSnapshot(
   }
   return ok(snapshot);
 }
+
+function migrateV1Node(node: unknown): Record<string, unknown> {
+  if (!isRecord(node)) {
+    throw new Error("Invalid VFS snapshot: node is not an object");
+  }
+  const type = node["type"];
+  if (type === "file") {
+    const content = node["content"];
+    if (typeof content !== "string") {
+      throw new Error("Invalid VFS snapshot: bad v1 file content");
+    }
+    const dataUrl = /^data:(image\/[a-z0-9.+-]+);base64,([\s\S]*)$/i.exec(
+      content.trim(),
+    );
+    const decoded = dataUrl ? decodeBase64(dataUrl[2] ?? "") : null;
+    let bytes = encodeUtf8(content);
+    let mime = TEXT_MIME;
+    if (dataUrl && decoded) {
+      bytes = decoded;
+      mime = dataUrl[1] ?? "image/png";
+    }
+    return {
+      type: "file",
+      name: node["name"],
+      data: encodeBase64(bytes),
+      mime,
+      size: bytes.byteLength,
+      mtime: node["mtime"],
+    };
+  }
+  if (type === "dir") {
+    const children = node["children"];
+    if (!Array.isArray(children)) {
+      throw new Error("Invalid VFS snapshot: bad v1 children");
+    }
+    return {
+      type: "dir",
+      name: node["name"],
+      mtime: node["mtime"],
+      children: children.map(migrateV1Node),
+    };
+  }
+  throw new Error("Invalid VFS snapshot: unknown v1 node type");
+}
+
+/**
+ * Schema v1 → v2: file content moves from a string to bytes. Paint images
+ * that were stored as base64 data URLs become real binary PNG files.
+ */
+export function migrateVfsV1ToV2(
+  snapshot: Record<string, unknown>,
+): Record<string, unknown> {
+  return {
+    version: VFS_SNAPSHOT_VERSION,
+    root: migrateV1Node(snapshot["root"]),
+  };
+}
+
+registerVfsMigration(1, migrateVfsV1ToV2);
 
 /** Validate and revive a serialized snapshot, migrating older schemas. */
 export function deserializeVfs(value: unknown): Result<VfsDirNode> {
@@ -522,7 +608,43 @@ export abstract class BaseVfs implements Vfs {
       if (nodeRes.value.type === "dir") {
         return fail("E_IS_A_DIR", "Is a directory", resolvedRes.value.path);
       }
-      return ok(nodeRes.value.content);
+      return ok(decodeUtf8(nodeRes.value.data));
+    });
+  }
+
+  readBinary(path: string): Promise<Result<ArrayBuffer>> {
+    return this.safe(() => {
+      const resolvedRes = this.resolveAbsolute(path);
+      if (!resolvedRes.ok) {
+        return resolvedRes;
+      }
+      const nodeRes = this.getNode(resolvedRes.value);
+      if (!nodeRes.ok) {
+        return nodeRes;
+      }
+      if (nodeRes.value.type === "dir") {
+        return fail("E_IS_A_DIR", "Is a directory", resolvedRes.value.path);
+      }
+      const copy = nodeRes.value.data.slice();
+      return ok(copy.buffer as ArrayBuffer);
+    });
+  }
+
+  readBlob(path: string): Promise<Result<Blob>> {
+    return this.safe(() => {
+      const resolvedRes = this.resolveAbsolute(path);
+      if (!resolvedRes.ok) {
+        return resolvedRes;
+      }
+      const nodeRes = this.getNode(resolvedRes.value);
+      if (!nodeRes.ok) {
+        return nodeRes;
+      }
+      if (nodeRes.value.type === "dir") {
+        return fail("E_IS_A_DIR", "Is a directory", resolvedRes.value.path);
+      }
+      const bytes = nodeRes.value.data.slice();
+      return ok(bytesToBlob(bytes, nodeRes.value.mime));
     });
   }
 
@@ -620,55 +742,90 @@ export abstract class BaseVfs implements Vfs {
   }
 
   writeFile(path: string, content: string): Promise<Result<void>> {
-    return this.safe(() => {
-      const resolvedRes = this.resolveAbsolute(path);
-      if (!resolvedRes.ok) {
-        return resolvedRes;
+    return this.safe(() =>
+      this.writeData(path, encodeUtf8(content), TEXT_MIME),
+    );
+  }
+
+  writeBinary(
+    path: string,
+    content: ArrayBuffer | Uint8Array | Blob,
+    options?: { mime?: string },
+  ): Promise<Result<void>> {
+    return this.safe(async () => {
+      let bytes: Uint8Array;
+      let mime = options?.mime?.trim();
+      if (isBlob(content)) {
+        bytes = new Uint8Array(await content.arrayBuffer());
+        if (!mime) {
+          mime = content.type;
+        }
+      } else if (isArrayBuffer(content)) {
+        bytes = new Uint8Array(content.slice(0));
+      } else if (ArrayBuffer.isView(content)) {
+        const view = new Uint8Array(
+          content.buffer,
+          content.byteOffset,
+          content.byteLength,
+        );
+        bytes = view.slice();
+      } else {
+        return fail("E_IO", "Unsupported binary content", path);
       }
-      const resolved = resolvedRes.value;
-      if (resolved.segments.length === 0) {
+      return this.writeData(path, bytes, mime || inferMimeType(path));
+    });
+  }
+
+  private writeData(
+    path: string,
+    data: Uint8Array,
+    mime: string,
+  ): Result<void> {
+    const resolvedRes = this.resolveAbsolute(path);
+    if (!resolvedRes.ok) {
+      return resolvedRes;
+    }
+    const resolved = resolvedRes.value;
+    if (resolved.segments.length === 0) {
+      return fail("E_IS_A_DIR", "Is a directory", resolved.path);
+    }
+    const size = data.byteLength;
+
+    const parentRes = this.getParent(resolved);
+    if (!parentRes.ok) {
+      return parentRes;
+    }
+    const parentInfo = parentRes.value;
+    const existing = parentInfo.parent.children.get(parentInfo.key);
+    const now = Date.now();
+
+    if (existing) {
+      if (existing.type === "dir") {
         return fail("E_IS_A_DIR", "Is a directory", resolved.path);
       }
-      const size = byteLength(content);
-      if (size > MAX_FILE_BYTES) {
-        return fail("E_IO", "File is too large", resolved.path);
-      }
-
-      const parentRes = this.getParent(resolved);
-      if (!parentRes.ok) {
-        return parentRes;
-      }
-      const parentInfo = parentRes.value;
-      const existing = parentInfo.parent.children.get(parentInfo.key);
-      const now = Date.now();
-
-      if (existing) {
-        if (existing.type === "dir") {
-          return fail("E_IS_A_DIR", "Is a directory", resolved.path);
-        }
-        existing.content = content;
-        existing.size = size;
-        existing.mtime = now;
-        parentInfo.parent.mtime = now;
-        this.markChanged();
-        return ok(undefined);
-      }
-
-      if (resolved.segments.length > MAX_DEPTH) {
-        return fail("E_IO", "Maximum depth exceeded", resolved.path);
-      }
-      if (!this.nodeBudgetAllows()) {
-        return fail("E_IO", "Maximum number of nodes exceeded", resolved.path);
-      }
-
-      parentInfo.parent.children.set(
-        parentInfo.key,
-        createFileNode(parentInfo.displayName, content, now),
-      );
+      existing.data = data;
+      existing.mime = mime;
+      existing.size = size;
+      existing.mtime = now;
       parentInfo.parent.mtime = now;
       this.markChanged();
       return ok(undefined);
-    });
+    }
+
+    if (resolved.segments.length > MAX_DEPTH) {
+      return fail("E_IO", "Maximum depth exceeded", resolved.path);
+    }
+    if (!this.nodeBudgetAllows()) {
+      return fail("E_IO", "Maximum number of nodes exceeded", resolved.path);
+    }
+
+    parentInfo.parent.children.set(
+      parentInfo.key,
+      createFileNode(parentInfo.displayName, data, mime, now),
+    );
+    parentInfo.parent.mtime = now;
+    this.markChanged();
+    return ok(undefined);
   }
 
   mkdir(path: string): Promise<Result<void>> {
@@ -784,7 +941,12 @@ export abstract class BaseVfs implements Vfs {
       const now = Date.now();
       plan.parent.children.set(
         plan.key,
-        createFileNode(plan.displayName, srcNodeRes.value.content, now),
+        createFileNode(
+          plan.displayName,
+          srcNodeRes.value.data.slice(),
+          srcNodeRes.value.mime,
+          now,
+        ),
       );
       plan.parent.mtime = now;
       this.markChanged();
@@ -834,7 +996,12 @@ export abstract class BaseVfs implements Vfs {
       const now = Date.now();
       plan.parent.children.set(
         plan.key,
-        createFileNode(plan.displayName, srcNodeRes.value.content, now),
+        createFileNode(
+          plan.displayName,
+          srcNodeRes.value.data.slice(),
+          srcNodeRes.value.mime,
+          now,
+        ),
       );
       plan.parent.mtime = now;
       if (!this.removeFromParent(srcRes.value)) {

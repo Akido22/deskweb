@@ -1537,7 +1537,7 @@ try {
       );
       return (
         image instanceof HTMLImageElement &&
-        image.getAttribute("src")?.startsWith("data:image/png;base64,") === true
+        image.getAttribute("src")?.startsWith("blob:") === true
       );
     },
     undefined,
@@ -1547,7 +1547,7 @@ try {
     .locator(".fm-preview img.fm-preview-image")
     .getAttribute("src");
   check(
-    previewImageSource?.startsWith("data:image/png;base64,") === true,
+    previewImageSource?.startsWith("blob:") === true,
     "File Manager previews PNG files as images",
   );
 

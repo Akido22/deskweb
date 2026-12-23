@@ -1,6 +1,12 @@
 import type { AppDefinition } from "../kernel/apps";
 import { formatVfsError } from "../shell/format";
 import { t } from "../i18n";
+import {
+  bytesToBlob,
+  decodeDataUrl,
+  encodeDataUrl,
+  hasPngSignature,
+} from "../vfs/binary";
 
 const EGA_COLORS = [
   "#000000",
@@ -24,7 +30,6 @@ const EGA_COLORS = [
 const CANVAS_WIDTH = 320;
 const CANVAS_HEIGHT = 200;
 const DEFAULT_PNG_PATH = "C:\\DESKWEB\\DOCS\\PAINT.PNG";
-const PNG_DATA_URL = /^data:image\/png;base64,[A-Za-z0-9+/=\s]+$/;
 const PNG_EXTENSION = /\.png$/i;
 const HISTORY_LIMIT = 40;
 const ZOOM_LEVELS = [100, 200, 400] as const;
@@ -56,10 +61,6 @@ function filePathFromArgs(args: unknown): string | null {
     return typeof path === "string" ? path : null;
   }
   return null;
-}
-
-function isPngDataUrl(value: string): boolean {
-  return PNG_DATA_URL.test(value.trim());
 }
 
 function withPngExtension(path: string): string {
@@ -916,19 +917,31 @@ export const paintApp: AppDefinition = {
     const encodePng = (): string | null => {
       try {
         const dataUrl = canvas.toDataURL("image/png");
-        return isPngDataUrl(dataUrl) ? dataUrl : null;
+        return decodeDataUrl(dataUrl) ? dataUrl : null;
       } catch {
         return null;
       }
     };
 
-    const writePng = async (writePath: string): Promise<boolean> => {
+    const encodePngBytes = (): Uint8Array | null => {
       const dataUrl = encodePng();
       if (!dataUrl) {
+        return null;
+      }
+      return decodeDataUrl(dataUrl)?.bytes ?? null;
+    };
+
+    const writePng = async (writePath: string): Promise<boolean> => {
+      const bytes = encodePngBytes();
+      if (!bytes) {
         setStatus(() => t("paint.encodeFailed"));
         return false;
       }
-      const writeResult = await ctx.vfs.writeFile(writePath, dataUrl);
+      const writeResult = await ctx.vfs.writeBinary(
+        writePath,
+        bytesToBlob(bytes, "image/png"),
+        { mime: "image/png" },
+      );
       if (!writeResult.ok) {
         setStatus(() => formatVfsError(writeResult.error));
         return false;
@@ -951,7 +964,7 @@ export const paintApp: AppDefinition = {
       await writePng(writePath);
     };
 
-    const loadPng = (dataUrl: string): Promise<void> =>
+    const loadPng = (source: string): Promise<void> =>
       new Promise((resolve, reject) => {
         const context = getContext();
         if (!context) {
@@ -975,7 +988,7 @@ export const paintApp: AppDefinition = {
         image.onerror = () => {
           reject(new Error(t("paint.couldNotDecode")));
         };
-        image.src = dataUrl;
+        image.src = source;
       });
 
     const openPath = async (rawPath?: string): Promise<void> => {
@@ -987,12 +1000,13 @@ export const paintApp: AppDefinition = {
         setStatus(() => formatVfsError(pathResult.error));
         return;
       }
-      const contentResult = await ctx.vfs.readFile(pathResult.value);
-      if (!contentResult.ok) {
-        setStatus(() => formatVfsError(contentResult.error));
+      const blobResult = await ctx.vfs.readBlob(pathResult.value);
+      if (!blobResult.ok) {
+        setStatus(() => formatVfsError(blobResult.error));
         return;
       }
-      if (!isPngDataUrl(contentResult.value)) {
+      const bytes = new Uint8Array(await blobResult.value.arrayBuffer());
+      if (!hasPngSignature(bytes)) {
         setStatus(() =>
           t("paint.invalidImage", {
             path: pathResult.value.toUpperCase(),
@@ -1000,8 +1014,13 @@ export const paintApp: AppDefinition = {
         );
         return;
       }
+      const canUseObjectUrl =
+        typeof URL !== "undefined" && typeof URL.createObjectURL === "function";
+      const source = canUseObjectUrl
+        ? URL.createObjectURL(blobResult.value)
+        : encodeDataUrl(bytes, "image/png");
       try {
-        await loadPng(contentResult.value);
+        await loadPng(source);
         pushHistory();
         setStatus(() =>
           t("paint.opened", { path: pathResult.value.toUpperCase() }),
@@ -1010,6 +1029,10 @@ export const paintApp: AppDefinition = {
         setStatus(() =>
           error instanceof Error ? error.message : t("paint.couldNotOpen"),
         );
+      } finally {
+        if (canUseObjectUrl) {
+          URL.revokeObjectURL(source);
+        }
       }
     };
 
@@ -1102,8 +1125,8 @@ export const paintApp: AppDefinition = {
       }
       const target = withPngExtension(pathResult.value);
       const writePath = target.toUpperCase();
-      const existing = await ctx.vfs.readFile(writePath);
-      if (existing.ok) {
+      const existing = await ctx.vfs.exists(writePath);
+      if (existing.ok && existing.value) {
         openOverwriteDialog(writePath);
         return;
       }

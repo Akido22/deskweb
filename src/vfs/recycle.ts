@@ -131,11 +131,11 @@ async function copyTree(
     return stat;
   }
   if (stat.value.type === "file") {
-    const content = await vfs.readFile(source);
+    const content = await vfs.readBlob(source);
     if (!content.ok) {
       return content;
     }
-    return vfs.writeFile(destination, content.value);
+    return vfs.writeBinary(destination, content.value);
   }
   const made = await vfs.mkdir(destination);
   if (!made.ok) {
