@@ -14,6 +14,8 @@ const LINE_HEIGHT = 18;
 const LAST_LINE_GUARD = "\u200b";
 /** Above this many lines soft-wrap measuring falls back to logical rows. */
 const MAX_MEASURED_LINES = 2000;
+/** Per-tab undo history is capped so long sessions stay bounded. */
+const MAX_UNDO = 100;
 
 function filePathFromArgs(args: unknown): string | null {
   if (typeof args === "string") {
@@ -59,7 +61,23 @@ function persistRecentFiles(storage: AppStorage, paths: string[]): void {
   storage.set(RECENT_STORAGE_KEY, paths);
 }
 
-/** Notepad: open and save UTF-8 text files through the VFS. */
+function baseName(filePath: string): string {
+  const parts = filePath.split(/[\\/]/).filter((part) => part !== "");
+  return parts[parts.length - 1] ?? filePath;
+}
+
+interface NotepadTab {
+  id: string;
+  path: string;
+  value: string;
+  savedValue: string;
+  undo: string[];
+  redo: string[];
+  /** True once the tab has been loaded from or saved to a real file. */
+  loaded: boolean;
+}
+
+/** Notepad: tabs, open and save UTF-8 text files through the VFS. */
 export const notepadApp: AppDefinition = {
   id: "notepad",
   get title() {
@@ -110,6 +128,16 @@ export const notepadApp: AppDefinition = {
     saveAsButton.className = "app-button notepad-save-as";
     saveAsButton.textContent = t("notepad.saveAs");
 
+    const undoButton = document.createElement("button");
+    undoButton.type = "button";
+    undoButton.className = "app-button notepad-undo";
+    undoButton.textContent = t("notepad.undo");
+
+    const redoButton = document.createElement("button");
+    redoButton.type = "button";
+    redoButton.className = "app-button notepad-redo";
+    redoButton.textContent = t("notepad.redo");
+
     toolbar.append(
       pathLabel,
       pathInput,
@@ -117,7 +145,14 @@ export const notepadApp: AppDefinition = {
       openButton,
       saveButton,
       saveAsButton,
+      undoButton,
+      redoButton,
     );
+
+    const tabBar = document.createElement("div");
+    tabBar.className = "notepad-tabs";
+    tabBar.setAttribute("role", "tablist");
+    tabBar.setAttribute("aria-label", t("notepad.tabsAria"));
 
     const options = document.createElement("div");
     options.className = "notepad-options";
@@ -201,7 +236,7 @@ export const notepadApp: AppDefinition = {
 
     const searchCloseButton = document.createElement("button");
     searchCloseButton.type = "button";
-    searchCloseButton.className = "app-button notepad-search-close";
+    searchCloseButton.className = "app-button notepad-close";
     searchCloseButton.textContent = t("notepad.close");
 
     searchPanel.append(
@@ -217,7 +252,7 @@ export const notepadApp: AppDefinition = {
     const editorArea = document.createElement("div");
     editorArea.className = "notepad-editor-area";
 
-    const gutter = document.createElement("div");
+    const gutter = document.createElement("pre");
     gutter.className = "notepad-lines";
     gutter.setAttribute("aria-hidden", "true");
 
@@ -247,9 +282,30 @@ export const notepadApp: AppDefinition = {
 
     status.append(statusText, dirtyBadge);
 
-    root.append(toolbar, options, searchPanel, editorArea, status);
+    root.append(toolbar, tabBar, options, searchPanel, editorArea, status);
 
-    let dirty = false;
+    let tabCounter = 0;
+    const createTab = (
+      path: string,
+      value: string,
+      loaded: boolean,
+    ): NotepadTab => {
+      tabCounter += 1;
+      return {
+        id: `tab-${tabCounter}`,
+        path,
+        value,
+        savedValue: value,
+        undo: [],
+        redo: [],
+        loaded,
+      };
+    };
+
+    // The initial tab mirrors the historic Notepad start state: the path field
+    // shows README.TXT but nothing has been read from it yet.
+    const tabs: NotepadTab[] = [createTab(INITIAL_PATH, "", false)];
+    let activeTabId = tabs[0].id;
     let recentFiles = loadRecentFiles(ctx.storage);
     let renderStatus: () => string = () => t("notepad.ready");
 
@@ -258,38 +314,36 @@ export const notepadApp: AppDefinition = {
       statusText.textContent = render();
     };
 
-    const setDirty = (value: boolean): void => {
-      dirty = value;
-      root.dataset.dirty = value ? "true" : "false";
-      dirtyBadge.hidden = !value;
+    const getActiveTab = (): NotepadTab =>
+      tabs.find((tab) => tab.id === activeTabId) ?? tabs[0];
+
+    const isTabDirty = (tab: NotepadTab): boolean =>
+      tab.value !== tab.savedValue;
+
+    let renderTabs: () => void = () => undefined;
+    let updateTitle: () => void = () => undefined;
+
+    const tabName = (tab: NotepadTab): string => baseName(tab.path);
+
+    updateTitle = (): void => {
+      const tab = getActiveTab();
+      ctx.window.setTitle(
+        tab.loaded
+          ? `${tabName(tab)} - ${t("app.notepad.title")}`
+          : t("app.notepad.title"),
+      );
     };
 
-    const renderRecent = (): void => {
-      recentSelect.replaceChildren();
-      const placeholder = document.createElement("option");
-      placeholder.value = "";
-      placeholder.textContent = t("notepad.recentPlaceholder");
-      recentSelect.append(placeholder);
-      for (const recentPath of recentFiles) {
-        const option = document.createElement("option");
-        option.value = recentPath;
-        option.textContent = recentPath.toUpperCase();
-        recentSelect.append(option);
-      }
-      recentSelect.value = "";
+    /** Reflect the active tab's dirty state in the chrome and tab strip. */
+    const updateDirtyUi = (): void => {
+      const dirty = isTabDirty(getActiveTab());
+      root.dataset.dirty = dirty ? "true" : "false";
+      dirtyBadge.hidden = !dirty;
+      renderTabs();
     };
 
-    const addRecent = (filePath: string): void => {
-      if (filePath === "") {
-        return;
-      }
-      const lower = filePath.toLowerCase();
-      recentFiles = [
-        filePath,
-        ...recentFiles.filter((entry) => entry.toLowerCase() !== lower),
-      ].slice(0, RECENT_LIMIT);
-      persistRecentFiles(ctx.storage, recentFiles);
-      renderRecent();
+    const syncActiveTabFromEditor = (): void => {
+      getActiveTab().value = editor.value;
     };
 
     const updateLineNumbers = (): void => {
@@ -335,125 +389,190 @@ export const notepadApp: AppDefinition = {
       searchPanel.hidden = true;
     };
 
-    const resetDocument = (): void => {
-      editor.value = "";
-      setDirty(false);
-      pathInput.value = NEW_DOCUMENT_PATH;
+    renderTabs = (): void => {
+      tabBar.replaceChildren();
+      for (const tab of tabs) {
+        const active = tab.id === activeTabId;
+        const item = document.createElement("div");
+        item.className = "notepad-tab";
+        item.dataset.tabId = tab.id;
+        item.setAttribute("role", "tab");
+        item.setAttribute("aria-selected", active ? "true" : "false");
+        item.tabIndex = active ? 0 : -1;
+        if (active) {
+          item.classList.add("is-active");
+        }
+        if (isTabDirty(tab)) {
+          item.classList.add("is-dirty");
+        }
+
+        const label = document.createElement("span");
+        label.className = "notepad-tab-label";
+        label.textContent = tabName(tab);
+
+        const dirtyDot = document.createElement("span");
+        dirtyDot.className = "notepad-tab-dirty";
+        dirtyDot.textContent = "●";
+        dirtyDot.setAttribute("aria-hidden", "true");
+        dirtyDot.hidden = !isTabDirty(tab);
+
+        const closeButton = document.createElement("button");
+        closeButton.type = "button";
+        closeButton.className = "notepad-tab-close";
+        closeButton.textContent = "×";
+        closeButton.setAttribute(
+          "aria-label",
+          t("notepad.closeTabAria", { name: tabName(tab) }),
+        );
+
+        item.append(label, dirtyDot, closeButton);
+        item.addEventListener("click", (event) => {
+          if (event.target === closeButton) {
+            return;
+          }
+          activateTab(tab.id);
+        });
+        closeButton.addEventListener("click", (event) => {
+          event.stopPropagation();
+          requestCloseTab(tab.id);
+        });
+        item.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            activateTab(tab.id);
+            return;
+          }
+          if (
+            event.key === "ArrowLeft" ||
+            event.key === "ArrowRight" ||
+            event.key === "Home" ||
+            event.key === "End"
+          ) {
+            event.preventDefault();
+            const index = tabs.indexOf(tab);
+            let nextIndex: number;
+            if (event.key === "ArrowLeft") {
+              nextIndex = (index - 1 + tabs.length) % tabs.length;
+            } else if (event.key === "ArrowRight") {
+              nextIndex = (index + 1) % tabs.length;
+            } else if (event.key === "Home") {
+              nextIndex = 0;
+            } else {
+              nextIndex = tabs.length - 1;
+            }
+            const next = tabs[nextIndex];
+            activateTab(next.id);
+            tabBar
+              .querySelector<HTMLElement>(
+                `.notepad-tab[data-tab-id="${next.id}"]`,
+              )
+              ?.focus();
+          }
+        });
+        tabBar.append(item);
+      }
+    };
+
+    const renderRecent = (): void => {
+      recentSelect.replaceChildren();
+      const placeholder = document.createElement("option");
+      placeholder.value = "";
+      placeholder.textContent = t("notepad.recentPlaceholder");
+      recentSelect.append(placeholder);
+      for (const recentPath of recentFiles) {
+        const option = document.createElement("option");
+        option.value = recentPath;
+        option.textContent = recentPath.toUpperCase();
+        recentSelect.append(option);
+      }
+      recentSelect.value = "";
+    };
+
+    const addRecent = (filePath: string): void => {
+      if (filePath === "") {
+        return;
+      }
+      const lower = filePath.toLowerCase();
+      recentFiles = [
+        filePath,
+        ...recentFiles.filter((entry) => entry.toLowerCase() !== lower),
+      ].slice(0, RECENT_LIMIT);
+      persistRecentFiles(ctx.storage, recentFiles);
+      renderRecent();
+    };
+
+    const activateTab = (tabId: string): void => {
+      if (tabId === activeTabId) {
+        return;
+      }
+      const next = tabs.find((tab) => tab.id === tabId);
+      if (!next) {
+        return;
+      }
+      syncActiveTabFromEditor();
+      activeTabId = next.id;
+      editor.value = next.value;
+      pathInput.value = next.path;
       closeSearch();
       updateLineNumbers();
-      setStatus(() => t("notepad.newDocument"));
-      editor.focus();
+      setStatus(() => t("notepad.opened", { path: next.path.toUpperCase() }));
+      updateTitle();
+      updateDirtyUi();
     };
 
-    const openPath = async (rawPath: string): Promise<void> => {
-      pathInput.value = rawPath;
-      const pathResult = ctx.vfs.normalize(rawPath, "c:\\");
-      if (!pathResult.ok) {
-        setStatus(() => formatVfsError(pathResult.error));
+    const requestCloseTab = (tabId: string): void => {
+      const tab = tabs.find((entry) => entry.id === tabId);
+      if (!tab) {
         return;
       }
-      const contentResult = await ctx.vfs.readFile(pathResult.value);
-      if (!contentResult.ok) {
-        setStatus(() => formatVfsError(contentResult.error));
-        return;
-      }
-      editor.value = contentResult.value;
-      setDirty(false);
-      updateLineNumbers();
-      addRecent(pathResult.value);
-      setStatus(() =>
-        t("notepad.opened", { path: pathResult.value.toUpperCase() }),
-      );
-    };
+      const performClose = (): void => {
+        if (tabs.length === 1) {
+          const fresh = createTab(NEW_DOCUMENT_PATH, "", true);
+          tabs.splice(0, tabs.length, fresh);
+          activeTabId = fresh.id;
+          editor.value = "";
+          pathInput.value = fresh.path;
+          closeSearch();
+          updateLineNumbers();
+          setStatus(() => t("notepad.newDocument"));
+          updateTitle();
+          updateDirtyUi();
+          editor.focus();
+          return;
+        }
+        const index = tabs.indexOf(tab);
+        const wasActive = tab.id === activeTabId;
+        tabs.splice(index, 1);
+        if (wasActive) {
+          const next = tabs[Math.min(index, tabs.length - 1)];
+          activeTabId = next.id;
+          editor.value = next.value;
+          pathInput.value = next.path;
+          closeSearch();
+          updateLineNumbers();
+        }
+        setStatus(() => t("notepad.tabClosed", { name: tabName(tab) }));
+        updateTitle();
+        updateDirtyUi();
+        editor.focus();
+      };
 
-    const confirmDiscard = async (): Promise<boolean> => {
-      if (!dirty) {
-        return true;
-      }
-      return ctx.dialogs.confirm({
-        title: t("notepad.unsavedTitle"),
-        message: t("notepad.discardMessage"),
-        okLabel: t("notepad.discard"),
-        cancelLabel: t("common.cancel"),
-        anchor: root,
-        classPrefix: "notepad",
-      });
-    };
-
-    const requestOpen = (rawPath: string): void => {
-      if (!dirty) {
-        void openPath(rawPath);
+      if (!isTabDirty(tab)) {
+        performClose();
         return;
       }
       void (async () => {
-        if (!(await confirmDiscard())) {
-          return;
+        const confirmed = await ctx.dialogs.confirm({
+          title: t("notepad.unsavedTitle"),
+          message: t("notepad.closeTabMessage", { name: tabName(tab) }),
+          okLabel: t("notepad.discard"),
+          cancelLabel: t("common.cancel"),
+          anchor: root,
+          classPrefix: "notepad",
+        });
+        if (confirmed) {
+          performClose();
         }
-        await openPath(rawPath);
-      })();
-    };
-
-    const openFile = async (): Promise<void> => {
-      const chosen = await ctx.dialogs.openFile({
-        title: t("notepad.open"),
-        startPath: pathInput.value,
-        pathAria: t("notepad.filePathAria"),
-        anchor: root,
-        classPrefix: "notepad",
-      });
-      if (chosen !== null) {
-        requestOpen(chosen);
-      }
-    };
-
-    const saveFile = async (): Promise<void> => {
-      const pathResult = ctx.vfs.normalize(pathInput.value, "c:\\");
-      if (!pathResult.ok) {
-        setStatus(() => formatVfsError(pathResult.error));
-        return;
-      }
-      const writeResult = await ctx.vfs.writeFile(
-        pathResult.value,
-        editor.value,
-      );
-      if (!writeResult.ok) {
-        setStatus(() => formatVfsError(writeResult.error));
-        return;
-      }
-      setDirty(false);
-      addRecent(pathResult.value);
-      setStatus(() =>
-        t("notepad.saved", { path: pathResult.value.toUpperCase() }),
-      );
-    };
-
-    const promptSaveAs = async (): Promise<void> => {
-      const chosen = await ctx.dialogs.saveFile({
-        title: t("notepad.saveAs"),
-        message: t("notepad.saveAsMessage"),
-        startPath: pathInput.value,
-        pathAria: t("notepad.filePathAria"),
-        anchor: root,
-        classPrefix: "notepad",
-      });
-      if (chosen === null) {
-        return;
-      }
-      pathInput.value = chosen;
-      await saveFile();
-      editor.focus();
-    };
-
-    const requestNew = (): void => {
-      if (!dirty) {
-        resetDocument();
-        return;
-      }
-      void (async () => {
-        if (!(await confirmDiscard())) {
-          return;
-        }
-        resetDocument();
       })();
     };
 
@@ -524,6 +643,66 @@ export const notepadApp: AppDefinition = {
       setStatus(() => t("notepad.found", { query }));
     };
 
+    /**
+     * Record the pre-edit value for the active tab and make the manual edit
+     * undoable. Programmatic replacements do not fire `input` events.
+     */
+    const pushHistory = (tab: NotepadTab, previous: string): void => {
+      if (tab.undo[tab.undo.length - 1] !== previous) {
+        tab.undo.push(previous);
+      }
+      if (tab.undo.length > MAX_UNDO) {
+        tab.undo.shift();
+      }
+      tab.redo.length = 0;
+    };
+
+    const recordEdit = (previous: string): void => {
+      const tab = getActiveTab();
+      if (previous === editor.value) {
+        return;
+      }
+      pushHistory(tab, previous);
+      tab.value = editor.value;
+    };
+
+    const applyHistoryValue = (tab: NotepadTab, value: string): void => {
+      tab.value = value;
+      editor.value = value;
+      const end = value.length;
+      editor.setSelectionRange(end, end);
+      updateLineNumbers();
+      updateDirtyUi();
+    };
+
+    const undo = (): void => {
+      const tab = getActiveTab();
+      syncActiveTabFromEditor();
+      const previous = tab.undo.pop();
+      if (previous === undefined) {
+        setStatus(() => t("notepad.nothingToUndo"));
+        return;
+      }
+      tab.redo.push(tab.value);
+      applyHistoryValue(tab, previous);
+      setStatus(() => t("notepad.undone"));
+      editor.focus();
+    };
+
+    const redo = (): void => {
+      const tab = getActiveTab();
+      syncActiveTabFromEditor();
+      const next = tab.redo.pop();
+      if (next === undefined) {
+        setStatus(() => t("notepad.nothingToRedo"));
+        return;
+      }
+      tab.undo.push(tab.value);
+      applyHistoryValue(tab, next);
+      setStatus(() => t("notepad.redone"));
+      editor.focus();
+    };
+
     const replaceOne = (): void => {
       const query = findInput.value;
       if (query === "") {
@@ -547,8 +726,9 @@ export const notepadApp: AppDefinition = {
         setStatus(() => t("notepad.noChange"));
         return;
       }
-      setDirty(true);
+      recordEdit(before);
       updateLineNumbers();
+      updateDirtyUi();
       setStatus(() => t("notepad.replacedOne"));
     };
 
@@ -567,15 +747,158 @@ export const notepadApp: AppDefinition = {
       const count = parts.length - 1;
       const nextValue = parts.join(replaceInput.value);
       if (nextValue !== editor.value) {
+        const before = editor.value;
         editor.value = nextValue;
-        setDirty(true);
+        recordEdit(before);
         updateLineNumbers();
+        updateDirtyUi();
       }
       setStatus(() =>
         count === 1
           ? t("notepad.replacedOne")
           : t("notepad.replacedMany", { count }),
       );
+    };
+
+    const openPath = async (rawPath: string): Promise<void> => {
+      const pathResult = ctx.vfs.normalize(rawPath, "c:\\");
+      if (!pathResult.ok) {
+        setStatus(() => formatVfsError(pathResult.error));
+        return;
+      }
+      const contentResult = await ctx.vfs.readFile(pathResult.value);
+      if (!contentResult.ok) {
+        setStatus(() => formatVfsError(contentResult.error));
+        return;
+      }
+      const existing = tabs.find(
+        (tab) =>
+          tab.loaded &&
+          tab.path.toLowerCase() === pathResult.value.toLowerCase(),
+      );
+      if (existing) {
+        activateTab(existing.id);
+        addRecent(pathResult.value);
+        setStatus(() =>
+          t("notepad.opened", { path: pathResult.value.toUpperCase() }),
+        );
+        editor.focus();
+        return;
+      }
+      syncActiveTabFromEditor();
+      // Keep the user's spelling/casing for display and save targets; the VFS
+      // itself normalizes case while reading and writing.
+      // A window that still shows only the pristine start tab reuses it, so
+      // launching with a file does not leave an empty "README.TXT" tab behind.
+      const pristine =
+        tabs.length === 1 &&
+        !tabs[0].loaded &&
+        tabs[0].value === "" &&
+        tabs[0].savedValue === ""
+          ? tabs[0]
+          : null;
+      let tab: NotepadTab;
+      if (pristine) {
+        pristine.path = rawPath;
+        pristine.value = contentResult.value;
+        pristine.savedValue = contentResult.value;
+        pristine.undo = [];
+        pristine.redo = [];
+        pristine.loaded = true;
+        tab = pristine;
+      } else {
+        tab = createTab(rawPath, contentResult.value, true);
+        tabs.push(tab);
+      }
+      activeTabId = tab.id;
+      editor.value = tab.value;
+      pathInput.value = tab.path;
+      closeSearch();
+      updateLineNumbers();
+      addRecent(pathResult.value);
+      setStatus(() =>
+        t("notepad.opened", { path: pathResult.value.toUpperCase() }),
+      );
+      updateTitle();
+      updateDirtyUi();
+      editor.focus();
+    };
+
+    const requestOpen = (rawPath: string): void => {
+      void openPath(rawPath);
+    };
+
+    const openFile = async (): Promise<void> => {
+      const chosen = await ctx.dialogs.openFile({
+        title: t("notepad.open"),
+        startPath: pathInput.value,
+        pathAria: t("notepad.filePathAria"),
+        anchor: root,
+        classPrefix: "notepad",
+      });
+      if (chosen !== null) {
+        requestOpen(chosen);
+      }
+    };
+
+    const saveFile = async (): Promise<void> => {
+      syncActiveTabFromEditor();
+      const pathResult = ctx.vfs.normalize(pathInput.value, "c:\\");
+      if (!pathResult.ok) {
+        setStatus(() => formatVfsError(pathResult.error));
+        return;
+      }
+      const tab = getActiveTab();
+      const writeResult = await ctx.vfs.writeFile(
+        pathResult.value,
+        editor.value,
+      );
+      if (!writeResult.ok) {
+        setStatus(() => formatVfsError(writeResult.error));
+        return;
+      }
+      tab.path = pathInput.value;
+      tab.loaded = true;
+      tab.savedValue = tab.value;
+      addRecent(pathResult.value);
+      setStatus(() =>
+        t("notepad.saved", { path: pathResult.value.toUpperCase() }),
+      );
+      updateTitle();
+      updateDirtyUi();
+    };
+
+    const promptSaveAs = async (): Promise<void> => {
+      const chosen = await ctx.dialogs.saveFile({
+        title: t("notepad.saveAs"),
+        message: t("notepad.saveAsMessage"),
+        startPath: pathInput.value,
+        pathAria: t("notepad.filePathAria"),
+        anchor: root,
+        classPrefix: "notepad",
+      });
+      if (chosen === null) {
+        return;
+      }
+      syncActiveTabFromEditor();
+      pathInput.value = chosen;
+      await saveFile();
+      editor.focus();
+    };
+
+    const requestNew = (): void => {
+      syncActiveTabFromEditor();
+      const tab = createTab(NEW_DOCUMENT_PATH, "", true);
+      tabs.push(tab);
+      activeTabId = tab.id;
+      editor.value = "";
+      pathInput.value = tab.path;
+      closeSearch();
+      updateLineNumbers();
+      setStatus(() => t("notepad.newDocument"));
+      updateTitle();
+      updateDirtyUi();
+      editor.focus();
     };
 
     const setWrap = (enabled: boolean): void => {
@@ -585,8 +908,10 @@ export const notepadApp: AppDefinition = {
     };
 
     renderRecent();
-    setDirty(false);
     updateLineNumbers();
+    renderTabs();
+    updateTitle();
+    updateDirtyUi();
 
     newButton.addEventListener("click", () => {
       requestNew();
@@ -599,6 +924,12 @@ export const notepadApp: AppDefinition = {
     });
     saveAsButton.addEventListener("click", () => {
       void promptSaveAs();
+    });
+    undoButton.addEventListener("click", () => {
+      undo();
+    });
+    redoButton.addEventListener("click", () => {
+      redo();
     });
     recentSelect.addEventListener("change", () => {
       const selected = recentSelect.value;
@@ -662,9 +993,16 @@ export const notepadApp: AppDefinition = {
       }
     });
     editor.addEventListener("input", () => {
-      setDirty(true);
+      const tab = getActiveTab();
+      const previous = tab.value;
+      const next = editor.value;
+      if (next !== previous) {
+        pushHistory(tab, previous);
+        tab.value = next;
+      }
       updateLineNumbers();
       setStatus(() => t("notepad.modified"));
+      updateDirtyUi();
     });
     editor.addEventListener("scroll", () => {
       gutter.scrollTop = editor.scrollTop;
@@ -693,6 +1031,21 @@ export const notepadApp: AppDefinition = {
           } else {
             void saveFile();
           }
+          return;
+        }
+        if (key === "z" && event.shiftKey) {
+          event.preventDefault();
+          redo();
+          return;
+        }
+        if (key === "z") {
+          event.preventDefault();
+          undo();
+          return;
+        }
+        if (key === "y") {
+          event.preventDefault();
+          redo();
           return;
         }
         if (key === "f") {
@@ -761,6 +1114,9 @@ export const notepadApp: AppDefinition = {
         openButton.textContent = t("notepad.open");
         saveButton.textContent = t("notepad.save");
         saveAsButton.textContent = t("notepad.saveAs");
+        undoButton.textContent = t("notepad.undo");
+        redoButton.textContent = t("notepad.redo");
+        tabBar.setAttribute("aria-label", t("notepad.tabsAria"));
         findToggle.textContent = t("notepad.find");
         replaceToggle.textContent = t("notepad.replace");
         wrapCheckbox.setAttribute("aria-label", t("notepad.wrapAria"));
@@ -783,6 +1139,9 @@ export const notepadApp: AppDefinition = {
         searchCloseButton.textContent = t("notepad.close");
         editor.setAttribute("aria-label", t("notepad.documentAria"));
         dirtyBadge.textContent = t("notepad.modified");
+        renderRecent();
+        renderTabs();
+        updateTitle();
         statusText.textContent = renderStatus();
       },
       onArgs: (args) => {

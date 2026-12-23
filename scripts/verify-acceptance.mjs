@@ -1095,7 +1095,9 @@ try {
   await page.waitForFunction(
     () =>
       [...document.querySelectorAll(".wm-window .wm-title")].some(
-        (element) => element.textContent === "Notepad",
+        (element) =>
+          element.textContent === "Notepad" ||
+          (element.textContent ?? "").endsWith(" - Notepad"),
       ),
     undefined,
     { timeout: 5_000 },
@@ -1106,7 +1108,9 @@ try {
   });
   pass("File Manager opens a txt file in Notepad");
 
-  const workflowNotepad = windowByTitle("Notepad");
+  const workflowNotepad = page
+    .locator(".wm-window")
+    .filter({ has: page.locator(".notepad-editor") });
   const workflowEditor = workflowNotepad.locator(".notepad-editor");
   const workflowGutter = workflowNotepad.locator(".notepad-lines");
   await workflowGutter.waitFor();
@@ -1183,17 +1187,16 @@ try {
   await workflowEditor.click();
   await page.keyboard.press("Control+n");
   check(
-    await workflowNotepad.locator(".notepad-dialog-overlay").isVisible(),
-    "Ctrl+N asks before discarding a modified document",
-  );
-  await workflowNotepad.locator(".notepad-dialog-cancel").click();
-  check(
-    await workflowNotepad.locator(".notepad-dialog-overlay").isHidden(),
-    "Notepad New confirmation can be cancelled",
+    (await workflowNotepad.locator(".notepad-tab").count()) === 2,
+    "Ctrl+N opens a new Notepad tab",
   );
   check(
-    (await workflowEditor.inputValue()) === "gamma beta gamma",
-    "Cancelling New keeps the document",
+    (await workflowEditor.inputValue()) === "",
+    "The new Notepad tab starts empty",
+  );
+  check(
+    (await workflowNotepad.locator(".notepad-tab.is-dirty").count()) === 1,
+    "The modified document keeps its dirty tab marker",
   );
 
   await workflowNotepad.locator(".notepad-save-as").click();

@@ -205,7 +205,45 @@ describe("Notepad app", () => {
     ).toBe("C:\\opened.txt");
   });
 
-  it("confirms before New discards a modified document", async () => {
+  it("opens New documents in tabs and keeps per-tab dirty state", async () => {
+    const { ctx } = createContext();
+    const instance = createInstance(ctx, "notepad");
+    const editor =
+      instance.root.querySelector<HTMLTextAreaElement>(".notepad-editor");
+    const pathInput =
+      instance.root.querySelector<HTMLInputElement>(".notepad-path");
+    const newButton =
+      instance.root.querySelector<HTMLButtonElement>(".notepad-new");
+    if (!editor || !pathInput || !newButton) {
+      throw new Error("Notepad New controls missing");
+    }
+    editor.value = "unsaved one";
+    editor.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(instance.root.dataset.dirty).toBe("true");
+
+    newButton.click();
+    expect(editor.value).toBe("");
+    expect(pathInput.value).toBe("C:\\UNTITLED.TXT");
+    expect(instance.root.querySelectorAll(".notepad-tab")).toHaveLength(2);
+    expect(instance.root.dataset.dirty).toBe("false");
+
+    editor.value = "second tab text";
+    editor.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(instance.root.dataset.dirty).toBe("true");
+
+    const firstTab = instance.root.querySelector<HTMLElement>(
+      '.notepad-tab[data-tab-id="tab-1"]',
+    );
+    firstTab?.click();
+    expect(editor.value).toBe("unsaved one");
+    expect(pathInput.value).toBe("C:\\DESKWEB\\DOCS\\README.TXT");
+    expect(instance.root.dataset.dirty).toBe("true");
+    expect(
+      instance.root.querySelectorAll(".notepad-tab.is-dirty"),
+    ).toHaveLength(2);
+  });
+
+  it("keeps undo and redo history per tab", async () => {
     const { ctx } = createContext();
     const instance = createInstance(ctx, "notepad");
     const editor =
@@ -213,49 +251,52 @@ describe("Notepad app", () => {
     const newButton =
       instance.root.querySelector<HTMLButtonElement>(".notepad-new");
     if (!editor || !newButton) {
-      throw new Error("Notepad New controls missing");
+      throw new Error("Notepad controls missing");
     }
-    editor.value = "unsaved";
-    editor.dispatchEvent(new Event("input", { bubbles: true }));
-    expect(instance.root.dataset.dirty).toBe("true");
+    const type = (value: string): void => {
+      editor.value = value;
+      editor.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    const press = (key: string, extra = {}): void => {
+      editor.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key,
+          ctrlKey: true,
+          bubbles: true,
+          cancelable: true,
+          ...extra,
+        }),
+      );
+    };
 
+    type("alpha");
+    type("alpha beta");
     newButton.click();
-    const overlay = instance.root.querySelector<HTMLElement>(
-      ".notepad-dialog-overlay",
-    );
-    const cancel = instance.root.querySelector<HTMLButtonElement>(
-      ".notepad-dialog-cancel",
-    );
-    const confirm =
-      instance.root.querySelector<HTMLButtonElement>(".notepad-dialog-ok");
-    if (!overlay || !cancel || !confirm) {
-      throw new Error("Notepad New confirmation missing");
-    }
-    expect(overlay.hidden).toBe(false);
-    expect(
-      instance.root.querySelector(".notepad-dialog-message")?.textContent,
-    ).toContain("Discard");
-    cancel.click();
-    expect(instance.root.querySelector(".notepad-dialog-overlay")).toBeNull();
-    expect(editor.value).toBe("unsaved");
-
-    newButton.click();
-    await tick();
-    instance.root
-      .querySelector<HTMLButtonElement>(".notepad-dialog-ok")
-      ?.click();
-    await tick();
+    type("other");
+    press("z");
     expect(editor.value).toBe("");
-    expect(
-      instance.root.querySelector<HTMLInputElement>(".notepad-path")?.value,
-    ).toBe("C:\\UNTITLED.TXT");
-    expect(instance.root.dataset.dirty).toBe("false");
-    expect(
-      instance.root.querySelector<HTMLElement>(".notepad-status")?.textContent,
-    ).toContain("New document");
+    press("y");
+    expect(editor.value).toBe("other");
+
+    instance.root
+      .querySelector<HTMLElement>('.notepad-tab[data-tab-id="tab-1"]')
+      ?.click();
+    expect(editor.value).toBe("alpha beta");
+    press("z");
+    expect(editor.value).toBe("alpha");
+    press("z");
+    expect(editor.value).toBe("");
+    press("y");
+    expect(editor.value).toBe("alpha");
+
+    // Switching away and back keeps the second tab's own redo stack.
+    instance.root
+      .querySelector<HTMLElement>('.notepad-tab[data-tab-id="tab-2"]')
+      ?.click();
+    expect(editor.value).toBe("other");
   });
 
-  it("asks before opening another file over a modified document", async () => {
+  it("opens another file in a tab without discarding the modified one", async () => {
     const { ctx, vfs } = createContext();
     await vfs.writeFile("C:\\first.txt", "first document");
     await vfs.writeFile("C:\\second.txt", "second document");
@@ -285,29 +326,97 @@ describe("Notepad app", () => {
     pathInput.value = "C:\\second.txt";
     openButton.click();
     await clickDialog(".notepad-dialog-ok");
+    expect(instance.root.querySelector(".notepad-dialog-overlay")).toBeNull();
+    expect(editor.value).toBe("second document");
+    expect(instance.root.querySelectorAll(".notepad-tab")).toHaveLength(2);
+    expect(instance.root.dataset.dirty).toBe("false");
+
+    instance.root
+      .querySelector<HTMLElement>('.notepad-tab[data-tab-id="tab-1"]')
+      ?.click();
+    expect(editor.value).toBe("unsaved edit");
+    expect(instance.root.dataset.dirty).toBe("true");
+  });
+
+  it("confirms before closing a dirty tab and keeps clean tabs instant", async () => {
+    const { ctx } = createContext();
+    const instance = createInstance(ctx, "notepad");
+    const editor =
+      instance.root.querySelector<HTMLTextAreaElement>(".notepad-editor");
+    const newButton =
+      instance.root.querySelector<HTMLButtonElement>(".notepad-new");
+    if (!editor || !newButton) {
+      throw new Error("Notepad controls missing");
+    }
+    editor.value = "keep me";
+    editor.dispatchEvent(new Event("input", { bubbles: true }));
+    newButton.click();
+    // Close the clean second tab immediately.
+    instance.root
+      .querySelector<HTMLButtonElement>(
+        '.notepad-tab[data-tab-id="tab-2"] .notepad-tab-close',
+      )
+      ?.click();
+    expect(instance.root.querySelectorAll(".notepad-tab")).toHaveLength(1);
+    expect(editor.value).toBe("keep me");
+
+    // Closing the dirty last tab asks first.
+    instance.root
+      .querySelector<HTMLButtonElement>(
+        '.notepad-tab[data-tab-id="tab-1"] .notepad-tab-close',
+      )
+      ?.click();
+    await tick();
     const overlay = instance.root.querySelector<HTMLElement>(
       ".notepad-dialog-overlay",
     );
-    if (!overlay) {
-      throw new Error("Discard confirmation missing");
-    }
-    expect(overlay.hidden).toBe(false);
-    expect(editor.value).toBe("unsaved edit");
-
+    expect(overlay?.hidden).toBe(false);
+    expect(
+      instance.root.querySelector(".notepad-dialog-message")?.textContent,
+    ).toContain("README.TXT");
     instance.root
       .querySelector<HTMLButtonElement>(".notepad-dialog-cancel")
       ?.click();
     await tick();
-    expect(instance.root.querySelector(".notepad-dialog-overlay")).toBeNull();
-    expect(editor.value).toBe("unsaved edit");
-    expect(pathInput.value).toBe("C:\\second.txt");
+    expect(editor.value).toBe("keep me");
+    expect(instance.root.querySelectorAll(".notepad-tab")).toHaveLength(1);
 
-    openButton.click();
-    await clickDialog(".notepad-dialog-ok");
-    await clickDialog(".notepad-dialog-ok");
-    expect(instance.root.querySelector(".notepad-dialog-overlay")).toBeNull();
-    expect(editor.value).toBe("second document");
+    instance.root
+      .querySelector<HTMLButtonElement>(
+        '.notepad-tab[data-tab-id="tab-1"] .notepad-tab-close',
+      )
+      ?.click();
+    await tick();
+    instance.root
+      .querySelector<HTMLButtonElement>(".notepad-dialog-ok")
+      ?.click();
+    await tick();
+    expect(editor.value).toBe("");
     expect(instance.root.dataset.dirty).toBe("false");
+    expect(instance.root.querySelectorAll(".notepad-tab")).toHaveLength(1);
+  });
+
+  it("reflects the active tab in the window title", async () => {
+    const { ctx, vfs } = createContext();
+    const titles: string[] = [];
+    ctx.window = {
+      ...ctx.window,
+      setTitle: (title: string) => {
+        titles.push(title);
+      },
+    };
+    await vfs.writeFile("C:\\NOTES.TXT", "hello");
+    const instance = createInstance(ctx, "notepad");
+    expect(titles[titles.length - 1]).toBe("Notepad");
+    instance.onArgs?.("C:\\NOTES.TXT");
+    await tick();
+    expect(titles[titles.length - 1]).toBe("NOTES.TXT - Notepad");
+    instance.root.querySelector<HTMLButtonElement>(".notepad-new")?.click();
+    expect(titles[titles.length - 1]).toBe("UNTITLED.TXT - Notepad");
+    instance.root
+      .querySelector<HTMLElement>('.notepad-tab[data-tab-id="tab-1"]')
+      ?.click();
+    expect(titles[titles.length - 1]).toBe("NOTES.TXT - Notepad");
   });
 
   it("saves a document to a new path through the Save As dialog", async () => {
