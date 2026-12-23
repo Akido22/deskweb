@@ -34,6 +34,12 @@ backend and no account; files and settings stay in the browser.
   restore that reopens windows with their file/path arguments.
 - **Global search**: one window searches VFS files, shell commands and
   applications; choosing a command inserts it into Terminal.
+- **App SDK 1.0**: a frozen public entry (`src/sdk`) for external applications
+  — `defineApp`, `registerExternalApp`, `window.DeskWeb.registerApp`,
+  `AppContext` services (storage, settings, dialogs, bus), host-page
+  registration, file associations/file handlers and a versioned contract
+  (`SDK_VERSION = "1.0.0"`). See [docs/APP_SDK.md](docs/APP_SDK.md) and the
+  runnable [examples/hello-sdk-app.ts](examples/hello-sdk-app.ts).
 - **Files between apps**: a shared file clipboard (File Manager and shell
   `clip`/`paste`) and drag-and-drop from File Manager into Notepad or Paint.
 - **Host dialogs**: Notepad, Paint and File Manager use the same VFS-aware
@@ -52,9 +58,17 @@ backend and no account; files and settings stay in the browser.
   Open With and persistent file associations.
 - **Persistence and PWA**: window layout, shell history, settings and files
   survive reloads; the app can be installed and used offline.
+- **Storage resilience**: a synchronous pending snapshot protects the last VFS
+  change on an immediate reload/tab close; quota errors, unavailable
+  IndexedDB, damaged data and a failed service-worker registration show a
+  clear dismissible notice (EN/RU) and do not block startup. See
+  [docs/RELIABILITY.md](docs/RELIABILITY.md).
 - **English and Russian UI** with live language switching, beige/classic-gray
-  themes, accent color, DOS/GUI startup mode, keyboard shortcuts and
-  accessibility fixes.
+  themes, accent color, DOS/GUI startup mode and keyboard shortcuts.
+- **Accessible by design**: keyboard-only E2E and axe-core audits cover the
+  shell, desktop, Start menu, Notepad, Paint, Settings and host dialogs;
+  windows, taskbar groups, tabs, layers and dialogs expose ARIA roles/labels.
+  See [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md).
 
 ## Quick start
 
@@ -87,37 +101,48 @@ worker resolve under the project sub-path; local builds keep the root base.
 
 ```powershell
 pnpm check              # lint, format, typecheck and unit tests
+pnpm build              # typecheck + production build
 pnpm verify:acceptance  # browser acceptance checks
-pnpm verify:offline     # production build + offline/PWA checks
+pnpm verify:a11y        # keyboard-only E2E + axe-core audit
+pnpm verify:perf        # bundle size and timing budgets (builds dist)
+pnpm verify:offline     # service worker + offline/PWA checks (needs dist)
 pnpm screenshots        # regenerate README screenshots
 ```
 
 The browser checks use an installed Chromium, Chrome or Edge. Set `CHROME_PATH`
 to point at a specific executable; otherwise DeskWeb looks for system browsers
-and Playwright's Chromium. CI runs the browser and offline checks on Linux.
+and Playwright's Chromium. Firefox and the CI matrix are covered by
+[docs/CROSS_BROWSER.md](docs/CROSS_BROWSER.md). CI runs the browser checks on
+Linux in Chromium and Firefox.
 
 ## Project layout
 
 ```text
 src/
   boot/          BIOS POST, logo, boot flow
-  kernel/        app registry, events, logging
+  kernel/        app registry/context, event bus, host services, dialogs
   shell/         parser, commands, terminal I/O, completion
   wm/            windows, taskbar, Start menu, snapping, toasts
   vfs/           memory and IndexedDB virtual file systems
   apps/          Notepad, Paint, Calculator, File Manager and system apps
+  sdk/           public App SDK v1 (define/register, window.DeskWeb)
   settings/      themes, startup mode, backups, vocabulary
-  persistence/   settings, layout and history persistence
+  profiles/      local profiles, key/database namespaces
+  persistence/   pagehide flush coordination for VFS and window layout
   pwa/           install and update prompts
-  i18n.ts        English/Russian strings
+  i18n/          English/Russian translation namespaces
 tests/           Vitest unit tests
 scripts/         browser verification and screenshot tooling
-docs/            README screenshots
+docs/            screenshots and architecture/quality reports
 ```
 
-More implementation details and handoff notes are in
-[AI_HANDOFF.md](AI_HANDOFF.md); historical changes are in
-[CHANGELOG.md](CHANGELOG.md).
+Documentation: [architecture](docs/ARCHITECTURE.md),
+[App SDK v1](docs/APP_SDK.md), [accessibility](docs/ACCESSIBILITY.md),
+[performance](docs/PERFORMANCE.md), [reliability](docs/RELIABILITY.md),
+[cross-browser matrix](docs/CROSS_BROWSER.md),
+[contributing](CONTRIBUTING.md), [roadmap](docs/ROADMAP.md).
+Handoff notes and current state live in [AI_HANDOFF.md](AI_HANDOFF.md);
+historical changes are in [CHANGELOG.md](CHANGELOG.md).
 
 ## Browser support
 
@@ -128,4 +153,4 @@ Browser UI shortcuts are listed in Settings.
 
 ## Status
 
-Current version: **0.13.0 «Beige»** — applications release.
+Current version: **0.13.0 «Beige»** — 1.0 stabilization in progress.

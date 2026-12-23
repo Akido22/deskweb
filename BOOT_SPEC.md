@@ -1,6 +1,37 @@
 # BOOT_SPEC.md — Спецификация загрузчика
-# Проект: DeskWeb 0.8.0 «Beige»
+# Проект: DeskWeb 1.0.0 «Beige»
 # Слой: src/boot/
+
+> **Статус на 1.0.0.** Документ описывает слой загрузки и актуализирован под
+> 1.0. Исходные детали 0.8 сохранены как история дизайна; приоритет у
+> раздела «Актуализация 1.0» ниже и фактического кода `src/boot/`.
+
+## Актуализация 1.0
+
+- Версия в BIOS/POST-строках и на boot-экране — `1.0.0 «Beige»`
+  (`DeskWeb BIOS v1.0.0 «Beige»`, `DeskWeb 1.0.0 «Beige»`); `ver`, About и
+  title страницы показывают ту же версию.
+- POST-строки формируются в `src/boot/post.ts`: кроме версии BIOS
+  показываются `hardwareConcurrency`/`deviceMemory` (или `unavailable`),
+  реальный статус VFS (IndexedDB/memory) и shell.
+- `detect`: создаётся `IndexedDbVfs` с БД активного профиля
+  (`profileVfsDbName()`); при недоступности IndexedDB boot не падает, а
+  переходит на `MemoryVfs` и сообщает хосту `onNotice("vfs-memory")`.
+  Предупреждения VFS (`corrupted`, `persist-error`) также прокидываются в
+  `onNotice`; хост показывает `SystemNoticeBanner` (см. `docs/RELIABILITY.md`).
+- `BootOptions.onNotice` — необязательный колбэк (значения `vfs-memory`,
+  `vfs-corrupted`, `vfs-persist-error`). `onReady` получает `BootContext` с
+  `vfs`, `vfsBackend`, `shell`, `apps`, `mode`.
+- Пропуск заставки — любая клавиша; после `Press ENTER to continue...` —
+  `Enter`; работает `autoContinueMs`. После `handoff` координация
+  persistence/PWA и автозапуск GUI (`startMode: "gui"`) находятся в
+  `src/main.ts`, а не в boot.
+- Ошибка инициализации VFS/shell по-прежнему останавливает boot экраном
+  `Boot halted` с `F5` для повтора; fallback на memory — штатный путь, а не
+  ошибка.
+- Тесты: `tests/boot.test.ts` (включая `onNotice` для fallback и повреждённых
+  данных), browser-сценарии проверяют boot/skip/фокус. `pnpm verify:perf`
+  измеряет boot → shell.
 
 ## 1. Назначение
 Boot-слой имитирует загрузку ПК эпохи DOS: экран POST, ASCII-логотип,
@@ -9,7 +40,7 @@ shell и WM — он только оркестрирует их инициали
 явные вызовы `init()` и передаёт управление.
 
 Boot-слой — единственное место, где показывается бренд
-`DeskWeb 0.8.0 «Beige»` в полноэкранном виде.
+`DeskWeb 1.0.0 «Beige»` в полноэкранном виде.
 
 ## 2. Последовательность загрузки (стадии)
 Boot проходит 6 стадий строго по порядку. Каждая стадия —
@@ -42,7 +73,7 @@ Boot проходит 6 стадий строго по порядку. Кажд�
 `#000000`, моноширинный шрифт.
 
 
-DeskWeb BIOS v0.8.0 «Beige»
+DeskWeb BIOS v1.0.0 «Beige»
 Copyright (c) 2026 DeskWeb Project
 
 Main Processor : Web CPU @ 60 Hz
@@ -80,7 +111,7 @@ Detecting Display : 80x25 text mode OK
 
 
 Под логотипом — строка версии, отцентрированная:
-DeskWeb 0.8.0 «Beige» — (c) 2026 DeskWeb Project
+DeskWeb 1.0.0 «Beige» — (c) 2026 DeskWeb Project
 
 
 
@@ -117,13 +148,13 @@ Press ENTER to continue...
 - Строка мигает: 500 мс видна, 500 мс невидима (мигание через
   `setInterval`, останавливается при любом вводе).
 - Ожидание: `Enter` → `handoff`. Любая другая клавиша — игнорируется
-  (можно добавить подсказку `(ENTER only)` в 0.8.0 не нужно).
+  (можно добавить подсказку `(ENTER only)` в 1.0.0 не требуется).
 - Через 30 секунд без ввода — автоматический `handoff` (чтобы
   киоск-режим не завис).
 - `handoff` вызывает `shell.start({ mode: "fullscreen" })` и
   убирает boot-экран из DOM (или скрывает его).
 - Обратно в boot из shell можно попасть только через
-  `location.reload()` — в 0.8.0 не требуется.
+  `location.reload()` — в 1.0.0 не требуется.
 
 ## 7. Обработка ошибок (`Boot halted`)
 Если любая стадия вернула `{ ok: false, error }`:
@@ -234,7 +265,7 @@ image-rendering: pixelated — чтобы шрифт не сглаживался
 
 Никаких transition/animation кроме blink.
 
-11. Что НЕ входит в 0.8.0
+11. Что не входит и в 1.0
 Выбор загрузочного устройства (меню BIOS).
 
 Safe mode / выбор режима (DOS / Win) — GUI запускается только
@@ -270,7 +301,7 @@ onReady НЕ вызывается.
 autoContinueMs срабатывает: при autoContinueMs: 50 и без
 ввода onReady вызывается через ~50 мс.
 
-Строки POST содержат DeskWeb BIOS v0.8.0 «Beige».
+Строки POST содержат DeskWeb BIOS v1.0.0 «Beige».
 
 
 ---

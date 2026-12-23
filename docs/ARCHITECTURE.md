@@ -1,0 +1,151 @@
+# Архитектура DeskWeb 1.0
+
+DeskWeb — локальное веб-приложение без бэкенда и без сетевых запросов в
+рантайме (кроме загрузки статики и service worker). Всё состояние живёт в
+браузере: VFS — в IndexedDB, настройки/история/раскладка — в `localStorage`.
+Публичный вход приложений — App SDK (`src/sdk/`, см. `docs/APP_SDK.md`).
+
+## Слои и модули
+
+| Слой | Каталог | Ответственность |
+| --- | --- | --- |
+| Boot | `src/boot/` | BIOS/POST, логотип, инициализация VFS/shell/apps, `Press ENTER`, передача в shell |
+| Kernel | `src/kernel/` | `AppRegistry`, `AppContext`, типы `AppDefinition`/`AppInstance`, event bus, host-сервисы (`services.ts`), файловый буфер и drag |
+| VFS | `src/vfs/` | Пути, лимиты, `BaseVfs`, `MemoryVfs`, `IndexedDbVfs`, recycle, миграции снапшотов, бинарные хелперы |
+| Shell | `src/shell/` | Парсер (`;`, `&&`, `|`, `>`), команды, история, env/aliases, дополнение, `TerminalIO` |
+| WM | `src/wm/` | Окна, фокус/z-order, drag/resize/snap, taskbar, Start menu, desktops, layout, toasts, switcher |
+| Apps | `src/apps/` | 12 встроенных приложений; `index.ts` — `registerBuiltinApps` |
+| SDK | `src/sdk/` | Публичный контракт v1: `defineApp`, external registry, `window.DeskWeb`, `SDK_VERSION` |
+| Settings | `src/settings/` | Схема настроек v3 и миграции, темы, время, file associations, backup/restore, reset, события |
+| Profiles | `src/profiles/` | Реестр профилей, активный профиль, namespaces ключей и имена БД |
+| Persistence | `src/persistence/` | Координация `pagehide`/`visibilitychange`: pending-снапшот VFS, flush, layout |
+| i18n | `src/i18n/` | Неймспейсы EN/RU, `t()`, live-переключение языка |
+| PWA | `src/pwa/` | Install prompt, баннеры update/offline, `SystemNoticeBanner` |
+| Styles | `src/styles/`, `src/apps/apps.css`, `src/wm/styles.css` | Палитра, базовые стили, диалоги, a11y, PWA, приложения, WM |
+
+## Поток запуска
+
+1. `index.html` создаёт `window.DeskWeb = { apps: [], registerApp }` до
+   загрузки модуля — хост-страница может зарегистрировать внешние приложения.
+2. `src/main.ts` применяет сохранённые тему/обои/акцент, поднимает
+   PWA-баннеры и `SystemNoticeBanner`, публикует `window.DeskWeb.version`
+   (`SDK_VERSION`) через `ensureDeskWebGlobal`.
+3. `registerSW({ registerType: "prompt" })` асинхронно регистрирует service
+   worker; ошибка регистрации не блокирует запуск и показывает уведомление.
+4. `runBoot()` проходит стадии power-on → BIOS POST → logo → detect → ready →
+   handoff. На `detect` создаётся VFS (`IndexedDbVfs`, при недоступности —
+   `MemoryVfs`), затем `Shell`. О предупреждениях VFS (fallback, повреждённые
+   данные, ошибка записи) boot сообщает через `onNotice`.
+5. `onReady` в `main.ts`:
+   - `registerBuiltinApps(context.apps)` и `installExternalApps(context.apps)`
+     (встроенные id имеют приоритет);
+   - `registerKnownAppIds(...)` — id установленных приложений становятся
+     допустимыми для file associations;
+   - `createWindowManager({ vfs, shell, apps })` и `wm.mount(root)`;
+   - `initPersistence({ vfs, wm, window })` — подписка на `pagehide`,
+     `beforeunload`, `visibilitychange`;
+   - показ shell; `win` вызывает `showWindowManager()`, который переносит
+     фокус из скрытого shell в активное окно/Start.
+6. События `kernelBus`: `APP_OPEN_EVENT` → `wm.open(appId, args)`;
+   `FILE_OPEN_EVENT` → `wm.open(resolveFileApp(path), { path })`;
+   `POWER_OFF_EVENT` → power-off экран. `RELOAD_REQUEST_EVENT`,
+   `WM_RESET_LAYOUT_EVENT`, `PROFILE_SWITCH_EVENT` обрабатываются в `main.ts`.
+
+## Открытие приложения и AppContext
+
+`wm.open(appId, args)` находит `AppDefinition` в `AppRegistry`, вычисляет
+geometry, создаёт `WindowView`, собирает `AppContext` (`vfs`, `shell`,
+`apps`, `window`, `system`, плюс `createAppServices` → `storage`, `settings`,
+`dialogs`, `bus`), вызывает `def.create(ctx)`, монтирует `instance.root` в
+`.wm-content`, регистрирует кнопку taskbar и вызывает
+`instance.onArgs`/`onFocus`. `focus()` дополнительно переносит DOM-фокус в
+окно, если приложение не сфокусировало свой контрол и фокус не находится в
+модальном диалоге. `AppDefinition.singleton` при повторном запуске
+фокусирует существующее окно и передаёт новые args.
+
+Внешние приложения проходят тот же путь: `window.DeskWeb.registerApp` кладёт
+определение в очередь, `installExternalApps` валидирует его через `defineApp`
+и регистрирует после встроенных. Дополнительных импортов внутренних модулей
+приложению не требуется.
+
+## VFS и персистентность
+
+- Модель: дерево `VfsDirNode`/`VfsFileNode`; файлы хранят байты
+  (`Uint8Array`) и MIME. `BaseVfs` реализует операции, лимиты (имя 64,
+  глубина 16, 1000 узлов), recycle и сериализацию.
+- `MemoryVfs` — копия дерева в памяти; `IndexedDbVfs` — основной бэкенд.
+- IndexedDB БД `deskweb` (для не-Default профиля —
+  `deskweb-profile-<id>`) версии 2: store `fs` с manifest (`kind:
+  "deskweb.vfs.idb"`, `version: 2`, `root`) под ключом `root` и store
+  `blobs` с `ArrayBuffer` по `blobId`. При записи manifest и blobs пишутся
+  одной readwrite-транзакцией; неиспользуемые blobs удаляются.
+- Запись debounce 200 мс. `flush()` немедленно пишет дерево и возвращает
+  ошибку при сбое; ошибка также передаётся в `onWarning` (`persist-error`).
+  Перед unload (`pagehide`/`beforeunload`/`visibilitychange`) вызывается
+  `flushSync()`: актуальный снапшот (JSON, версия 2) сохраняется синхронно в
+  `localStorage` под ключом `deskweb.vfs.pending.<dbName>`. При следующем
+  запуске `IndexedDbVfs.create()` предпочитает pending-снапшот, пишет его в
+  IndexedDB и удаляет ключ. Ошибка/повреждение данных → seed-дерево,
+  предупреждение `corrupted`, немедленная перезапись в IndexedDB.
+- Миграции: `VFS_SNAPSHOT_VERSION = 2`; `registerVfsMigration(from, fn)`.
+  v1 (`content`, строки/data URL) → v2 (`data` base64, `mime`). Повторное
+  открытие уже мигрированной БД не запускает миграцию заново.
+- Корзина: `C:\.deskweb-recycle`; удаление файлов через File Manager/`del`
+  переносит их туда; сброс VFS очищает корзину.
+
+## Настройки, профили и раскладка
+
+- `deskweb.settings.v3` — настройки (тема, обои, акцент, язык, `startMode`,
+  `restoreSession`, раскладка, file associations, pinned apps и др.);
+  миграции из v2/v1 выполняются при загрузке. Событие
+  `SETTINGS_CHANGED_EVENT` обновляет WM, баннеры и приложения через
+  `onLanguageChange`.
+- `deskweb.profiles.v1` — реестр профилей; `deskweb.profile.active.v1` —
+  активный id. Default использует прежние ключи/БД `deskweb`, остальные —
+  префикс `deskweb.profile.<id>.` и БД `deskweb-profile-<id>`. Переключение
+  профиля сохраняет layout, делает `flush()`, снимает persistence и
+  перезагружает страницу.
+- `deskweb.wm.layout` — раскладка WM v2 (`desktopId`, `args`, `desktops`,
+  `activeDesktopId`), запись с debounce; `deskweb.shell.history`,
+  `deskweb.shell.state`, `deskweb.notepad.recent` — синхронные ключи.
+- Backup: `exportJson()` (VFS snapshot v2) → скачивание
+  `deskweb-backup.json`; restore — `importJson` + `flush()` с возвратом
+  ошибки в Settings. Reset VFS импортирует seed из свежего `MemoryVfs`.
+
+## Событийная модель и i18n
+
+`kernelBus` — простой `EventBus` (`on/off/emit`), используется для
+open-app/open-file/power-off; настройки и профили используют DOM
+`CustomEvent` (`SETTINGS_CHANGED_EVENT`, `RELOAD_REQUEST_EVENT`,
+`WM_RESET_LAYOUT_EVENT`, `PROFILE_SWITCH_EVENT`) для межслойной связи.
+Язык: `t(key, params)`; неймспейсы EN/RU лежат в `src/i18n/namespaces/`,
+fallback — английские строки.
+
+## PWA и офлайн
+
+`vite-plugin-pwa` (`registerType: "prompt"`, `injectRegister: false`)
+генерирует `sw.js` и precache всего production-бандла (JS/CSS/HTML иконки).
+`main.ts` показывает баннер новой версии и обновляет приложение только по
+кнопке Reload. Офлайн-повторная загрузка проверяется `pnpm verify:offline`;
+там же проверяется, что сбой регистрации SW показывает уведомление, но не
+блокирует boot. Подробности хранения и сбоев — `docs/RELIABILITY.md`.
+
+## Качество
+
+- Unit-тесты — Vitest + jsdom + fake-indexeddb (`tests/*.test.ts`).
+- `verify:acceptance` — сквозной сценарий в браузере (UI, VFS, профили,
+  приложения, SDK, backup, dist-путь).
+- `verify:a11y` — keyboard-only E2E + axe-core по ключевым экранам
+  (`docs/ACCESSIBILITY.md`).
+- `verify:perf` — бюджеты размера бандла и таймингов (`docs/PERFORMANCE.md`).
+- `verify:offline` — service worker, офлайн-reload, обновление, сбой
+  регистрации.
+- Кроссбраузерная матрица Chromium/Firefox — `docs/CROSS_BROWSER.md`.
+
+## Границы публичного контракта
+
+`src/sdk/index.ts` — единственный публичный вход приложений. Внутренние
+модули (`src/wm`, `src/kernel/services`, `src/vfs` и т.д.) могут меняться без
+изменения SDK; типы, которые приложение получает через `AppContext`,
+зафиксированы в `docs/APP_SDK.md`. Изменение публичного контракта требует
+обновления `SDK_VERSION`, контрактных тестов и `CHANGELOG.md`.

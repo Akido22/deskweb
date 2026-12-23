@@ -36,8 +36,13 @@
   обрабатывают ошибку flush. Тесты: `tests/vfs.test.ts`,
   `tests/boot.test.ts`, `tests/reliability.test.ts`, SW-failure в
   `verify:offline`. Отчёт — `docs/RELIABILITY.md`.
-- Следующие шаги: документация, кроссбраузерность, релиз
-  (см. `docs/ROADMAP.md`, раздел 1.0).
+- **Шаг 5 (документация) — сделано.** `docs/ARCHITECTURE.md` (модули, потоки
+  данных, ключи/форматы), `CONTRIBUTING.md`, README (SDK/a11y/reliability/perf,
+  структура), `HARNESS_PROMPT.md` переписан под 1.0, в `*_SPEC.md` добавлены
+  блоки «Актуализация 1.0» и исправлены версии/устаревшие утверждения.
+  `docs/APP_SDK.md` v1 — шаг 1. CHANGELOG и бамп версии — в шаге 7.
+- Следующие шаги: кроссбраузерность, релиз (см. `docs/ROADMAP.md`,
+  раздел 1.0).
 
 ## 1. Суть проекта
 

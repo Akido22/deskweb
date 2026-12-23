@@ -1,6 +1,43 @@
 # VFS_SPEC.md — Спецификация виртуальной файловой системы
-# Проект: DeskWeb 0.8.0 «Beige»
+# Проект: DeskWeb 1.0.0 «Beige»
 # Слой: src/vfs/
+
+> **Статус на 1.0.0.** Ниже — актуальные отличия от исходной модели 0.8;
+> при расхождении приоритет у этого блока и `src/vfs/`.
+
+## Актуализация 1.0
+
+- **Файлы — байты, не строки.** `VfsFileNode` хранит `data: Uint8Array`,
+  `mime`, `size`, `mtime`; текст читается/пишется через
+  `readFile`/`writeFile` (UTF-8), бинарные данные — через
+  `readBinary`/`readBlob`/`writeBinary`; MIME определяется по расширению и
+  magic-байтам (`src/vfs/binary.ts`). Ограничение 1 МБ для файла снято —
+  размер файла не ограничен.
+- **Снапшот v2** (`VFS_SNAPSHOT_VERSION = 2`): JSON с base64-данными;
+  версия v1 (`content: string`/data URL) мигрирует через
+  `migrateVfsV1ToV2`. `registerVfsMigration(from, fn)` расширяет цепочку;
+  миграция идемпотентна при повторном открытии.
+- **Бэкенды.** `MemoryVfs` — дерево в памяти; `IndexedDbVfs` — БД `deskweb`
+  (у профиля — `deskweb-profile-<id>`) версии 2: store `fs` с manifest
+  (`kind: "deskweb.vfs.idb"`, `version: 2`, `root`) и store `blobs` с
+  `ArrayBuffer` по `blobId`. Запись — debounce 200 мс; `flush()` пишет
+  немедленно и возвращает ошибку; `flushSync()` кладёт pending-снапшот в
+  `localStorage` (`deskweb.vfs.pending.<dbName>`), который следующий
+  `create()` восстанавливает и удаляет. Ошибки и повреждённые данные
+  сообщаются через `onWarning` (`corrupted`/`persist-error`) и не роняют
+  приложение. Подробности — `docs/RELIABILITY.md`.
+- **Лимиты 1.0:** имя 64 символа, глубина 16, 1000 узлов; симлинков, прав и
+  атрибутов нет. При переполнении/выходе за лимиты — `E_IO`/соответствующие
+  коды.
+- **Корзина:** удаление файлов из File Manager и `del` переносит их в
+  `C:\.deskweb-recycle`; `restoreFromRecycle` возвращает файл; сброс VFS
+  удаляет корзину.
+- **Импорт/экспорт:** `exportJson`/`importJson` — снапшот v2; File Manager
+  импортирует файлы с хоста в VFS; Settings делает backup/restore JSON.
+- Seed-дерево: `C:\DESKWEB\SYSTEM\{NOTEPAD,CALC,FM,PAINT,TERMINAL}.EXE`,
+  `C:\DESKWEB\DOCS\README.TXT` (версия 1.0.0), `C:\AUTOEXEC.BAT`.
+- Тесты — `tests/vfs.test.ts` (включая персистентность, миграцию, pending-
+  снапшот, квоту и повреждённые данные), `tests/reliability.test.ts`.
 
 ## 1. Назначение
 Виртуальная файловая система (VFS) — единый интерфейс для работы
@@ -172,15 +209,15 @@ C:\
       PAINT.EXE        (пустой)
       TERMINAL.EXE     (пустой)
     DOCS\
-      README.TXT       (текст: "Welcome to DeskWeb 0.8 «Beige»")
+      README.TXT       (текст: "Welcome to DeskWeb 1.0.0 «Beige»")
     AUTOEXEC.BAT       (текст: "@echo off\n")
 	
 	
 	Содержимое .EXE не используется как исполняемое — это метки
 для File Manager и автодополнения.
 
-8. Ограничения 0.8.0
-Максимальный размер файла: 1 МБ (иначе E_IO).
+8. Ограничения (исходные 0.8; актуальные — в блоке «Актуализация 1.0»)
+В 0.8 максимальный размер файла был 1 МБ; в 1.0 это ограничение снято.
 
 Максимальная глубина вложенности: 16.
 
@@ -188,7 +225,8 @@ C:\
 
 Симлинки, права, атрибуты — НЕ поддерживаются.
 
-Бинарные файлы — НЕ поддерживаются, только строки UTF-8.
+Бинарные файлы в 0.8 не поддерживались; в 1.0 поддерживаются (байты,
+ArrayBuffer, Blob).
 
 9. Тесты (tests/vfs.test.ts)
 Обязательные кейсы:
