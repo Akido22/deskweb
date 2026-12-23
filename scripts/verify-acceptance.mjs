@@ -2834,6 +2834,9 @@ try {
     );
     pass("external SDK app opens a binary file from File Manager");
 
+    // VFS writes are debounced (200 ms). Let the persistence timer fire before
+    // reloading so this check does not depend on machine speed.
+    await sleep(300);
     await sdkPage.reload({ waitUntil: "load" });
     await sdkPage.waitForFunction(
       () =>
