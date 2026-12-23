@@ -176,3 +176,48 @@ export function detectImageKind(bytes: Uint8Array): ImageKind | null {
   }
   return null;
 }
+
+export type AudioKind = "mp3" | "wav" | "ogg";
+
+/** Best-effort audio format detection from magic bytes. */
+export function detectAudioKind(bytes: Uint8Array): AudioKind | null {
+  if (
+    bytes.length >= 12 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x41 &&
+    bytes[10] === 0x56 &&
+    bytes[11] === 0x45
+  ) {
+    return "wav";
+  }
+  if (
+    bytes.length >= 4 &&
+    bytes[0] === 0x4f &&
+    bytes[1] === 0x67 &&
+    bytes[2] === 0x67 &&
+    bytes[3] === 0x53
+  ) {
+    return "ogg";
+  }
+  if (
+    bytes.length >= 3 &&
+    bytes[0] === 0x49 &&
+    bytes[1] === 0x44 &&
+    bytes[2] === 0x33
+  ) {
+    return "mp3";
+  }
+  // Bare MPEG audio frames start with eleven set bits.
+  if (
+    bytes.length >= 2 &&
+    bytes[0] === 0xff &&
+    ((bytes[1] ?? 0) & 0xe0) === 0xe0
+  ) {
+    return "mp3";
+  }
+  return null;
+}

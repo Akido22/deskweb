@@ -16,6 +16,7 @@ import { aboutNamespace } from "./namespaces/about";
 import { calcNamespace } from "./namespaces/calc";
 import { clockNamespace } from "./namespaces/clock";
 import { fmNamespace } from "./namespaces/fm";
+import { mediaNamespace } from "./namespaces/media";
 import { notepadNamespace } from "./namespaces/notepad";
 import { paintNamespace } from "./namespaces/paint";
 import { recycleNamespace } from "./namespaces/recycle";
@@ -37,6 +38,7 @@ export const TRANSLATION_NAMESPACES: readonly TranslationNamespace[] = [
   calcNamespace,
   clockNamespace,
   fmNamespace,
+  mediaNamespace,
   notepadNamespace,
   paintNamespace,
   recycleNamespace,

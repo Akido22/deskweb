@@ -100,7 +100,7 @@ afterEach(() => {
 });
 
 describe("application registration", () => {
-  it("registers all eleven singleton applications", () => {
+  it("registers all twelve singleton applications", () => {
     const apps = new AppRegistryImpl();
     registerApps(apps);
     expect(
@@ -113,6 +113,7 @@ describe("application registration", () => {
       "calc",
       "clock",
       "fm",
+      "media",
       "notepad",
       "paint",
       "recycle",
@@ -2370,5 +2371,182 @@ describe("Live language refresh", () => {
     expect(
       instance.root.querySelector(".notepad-lines")?.textContent ?? "",
     ).toContain("1");
+  });
+});
+
+describe("Media Viewer app", () => {
+  function useObjectUrls(): void {
+    let counter = 0;
+    vi.stubGlobal("URL", {
+      createObjectURL: vi.fn(() => {
+        counter += 1;
+        return `blob:media-${counter}`;
+      }),
+      revokeObjectURL: vi.fn(),
+    });
+  }
+
+  function makeWav(): Uint8Array {
+    const bytes = new Uint8Array(44);
+    const write = (offset: number, text: string): void => {
+      for (let index = 0; index < text.length; index += 1) {
+        bytes[offset + index] = text.charCodeAt(index);
+      }
+    };
+    const view = new DataView(bytes.buffer);
+    write(0, "RIFF");
+    view.setUint32(4, 36, true);
+    write(8, "WAVE");
+    write(12, "fmt ");
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, 8000, true);
+    view.setUint32(28, 16000, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    write(36, "data");
+    view.setUint32(40, 0, true);
+    return bytes;
+  }
+
+  it("opens an image and supports zoom, fit, rotate and folder navigation", async () => {
+    const { ctx, vfs } = createContext();
+    await vfs.mkdir("C:\\PICS");
+    await vfs.writeBinary("C:\\PICS\\A.PNG", TEST_PNG_BYTES, {
+      mime: "image/png",
+    });
+    await vfs.writeBinary("C:\\PICS\\B.JPG", TEST_JPEG_BYTES, {
+      mime: "image/jpeg",
+    });
+    await vfs.writeFile("C:\\PICS\\C.TXT", "not media");
+    useObjectUrls();
+    const instance = createInstance(ctx, "media");
+    instance.onArgs?.({ path: "C:\\PICS\\A.PNG" });
+    await tick();
+    const image = instance.root.querySelector<HTMLImageElement>(".media-image");
+    const imageControls = instance.root.querySelector<HTMLElement>(
+      ".media-image-controls",
+    );
+    const audioControls = instance.root.querySelector<HTMLElement>(
+      ".media-audio-controls",
+    );
+    const zoomLevel =
+      instance.root.querySelector<HTMLElement>(".media-zoom-level");
+    if (!image || !imageControls || !audioControls || !zoomLevel) {
+      throw new Error("Media image controls missing");
+    }
+    expect(image.hidden).toBe(false);
+    expect(image.getAttribute("src")).toBe("blob:media-1");
+    expect(instance.root.querySelector(".media-name")?.textContent).toBe(
+      "A.PNG",
+    );
+    expect(imageControls.hidden).toBe(false);
+    expect(audioControls.hidden).toBe(true);
+    expect(zoomLevel.textContent).toBe("Fit");
+    expect(image.style.transform).toBe("rotate(0deg) scale(1)");
+
+    instance.root.querySelector<HTMLButtonElement>(".media-zoom-in")?.click();
+    expect(image.style.transform).toContain("scale(1.25)");
+    expect(zoomLevel.textContent).toBe("125%");
+    instance.root.querySelector<HTMLButtonElement>(".media-rotate")?.click();
+    expect(image.style.transform).toContain("rotate(90deg)");
+    instance.root.querySelector<HTMLButtonElement>(".media-fit")?.click();
+    expect(image.style.transform).toBe("rotate(90deg) scale(1)");
+    expect(zoomLevel.textContent).toBe("Fit");
+
+    const next = instance.root.querySelector<HTMLButtonElement>(".media-next");
+    expect(next?.disabled).toBe(false);
+    next?.click();
+    await tick();
+    expect(instance.root.querySelector(".media-name")?.textContent).toBe(
+      "B.JPG",
+    );
+    expect(
+      instance.root
+        .querySelector<HTMLImageElement>(".media-image")
+        ?.getAttribute("src"),
+    ).toBe("blob:media-2");
+    instance.root.querySelector<HTMLButtonElement>(".media-prev")?.click();
+    await tick();
+    expect(instance.root.querySelector(".media-name")?.textContent).toBe(
+      "A.PNG",
+    );
+  });
+
+  it("plays audio via a Blob URL with seek and volume controls", async () => {
+    const { ctx, vfs } = createContext();
+    await vfs.mkdir("C:\\SOUNDS");
+    await vfs.writeBinary("C:\\SOUNDS\\TONE.WAV", makeWav(), {
+      mime: "audio/wav",
+    });
+    const play = vi.fn(() => Promise.resolve());
+    const pause = vi.fn();
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(play);
+    vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(pause);
+    useObjectUrls();
+    const instance = createInstance(ctx, "media");
+    instance.onArgs?.({ path: "C:\\SOUNDS\\TONE.WAV" });
+    await tick();
+    const audio = instance.root.querySelector<HTMLAudioElement>(".media-audio");
+    const audioControls = instance.root.querySelector<HTMLElement>(
+      ".media-audio-controls",
+    );
+    const imageControls = instance.root.querySelector<HTMLElement>(
+      ".media-image-controls",
+    );
+    const playButton =
+      instance.root.querySelector<HTMLButtonElement>(".media-play");
+    if (!audio || !audioControls || !imageControls || !playButton) {
+      throw new Error("Media audio controls missing");
+    }
+    expect(audio.hidden).toBe(false);
+    expect(audio.getAttribute("src")).toBe("blob:media-1");
+    expect(audioControls.hidden).toBe(false);
+    expect(imageControls.hidden).toBe(true);
+
+    playButton.click();
+    expect(play).toHaveBeenCalledTimes(1);
+    audio.dispatchEvent(new Event("play"));
+    expect(playButton.textContent).toBe("Pause");
+    expect(playButton.getAttribute("aria-pressed")).toBe("true");
+    audio.dispatchEvent(new Event("pause"));
+    expect(playButton.textContent).toBe("Play");
+
+    Object.defineProperty(audio, "duration", {
+      value: 120,
+      configurable: true,
+    });
+    audio.dispatchEvent(new Event("loadedmetadata"));
+    const seek = instance.root.querySelector<HTMLInputElement>(".media-seek");
+    expect(seek?.disabled).toBe(false);
+    expect(seek?.max).toBe("120");
+    expect(instance.root.querySelector(".media-time")?.textContent).toBe(
+      "0:00 / 2:00",
+    );
+    const volume =
+      instance.root.querySelector<HTMLInputElement>(".media-volume");
+    if (!volume) {
+      throw new Error("Media volume control missing");
+    }
+    volume.value = "0.5";
+    volume.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(audio.volume).toBeCloseTo(0.5);
+  });
+
+  it("shows a clear error for unsupported and mismatched files", async () => {
+    const { ctx, vfs } = createContext();
+    await vfs.writeFile("C:\\NOTE.TXT", "plain text");
+    await vfs.writeFile("C:\\FAKE.PNG", "not an image");
+    useObjectUrls();
+    const instance = createInstance(ctx, "media");
+    instance.onArgs?.("C:\\NOTE.TXT");
+    await tick();
+    const error = instance.root.querySelector<HTMLElement>(".media-error");
+    expect(error?.hidden).toBe(false);
+    expect(error?.textContent).toContain("Unsupported file");
+    instance.onArgs?.("C:\\FAKE.PNG");
+    await tick();
+    expect(error?.textContent).toContain("does not match");
   });
 });

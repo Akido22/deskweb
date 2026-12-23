@@ -212,6 +212,11 @@ describe("settings store", () => {
       png: "paint",
       jpg: "paint",
       jpeg: "paint",
+      webp: "media",
+      gif: "media",
+      mp3: "media",
+      wav: "media",
+      ogg: "media",
       exe: "fm",
     });
     expect(resolveFileApp("C:\\PIC.PNG", normalized)).toBe("paint");

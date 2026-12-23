@@ -52,6 +52,7 @@ export const PINNABLE_APP_IDS: readonly string[] = [
   "calc",
   "fm",
   "paint",
+  "media",
   "settings",
   "taskmgr",
   "clock",
@@ -87,6 +88,11 @@ export const DEFAULT_FILE_ASSOCIATIONS: Readonly<Record<string, string>> = {
   png: "paint",
   jpg: "paint",
   jpeg: "paint",
+  webp: "media",
+  gif: "media",
+  mp3: "media",
+  wav: "media",
+  ogg: "media",
 };
 
 /** Dispatched on `window` after any setting changed and was applied. */

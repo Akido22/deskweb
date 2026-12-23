@@ -3,6 +3,7 @@ import { aboutApp } from "./about";
 import { calcApp } from "./calc";
 import { clockApp } from "./clock";
 import { fileManagerApp } from "./filemanager";
+import { mediaApp } from "./media";
 import { notepadApp } from "./notepad";
 import { paintApp } from "./paint";
 import { recycleApp } from "./recycle";
@@ -19,6 +20,7 @@ export function registerBuiltinApps(apps: AppRegistry): void {
   apps.register(calcApp);
   apps.register(fileManagerApp);
   apps.register(paintApp);
+  apps.register(mediaApp);
   apps.register(settingsApp);
   apps.register(taskManagerApp);
   apps.register(clockApp);
