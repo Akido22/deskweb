@@ -313,6 +313,8 @@ export const notepadApp: AppDefinition = {
     let dirty = false;
     let dialogKind: "discard" | "save-as" | null = null;
     let dialogBusy = false;
+    /** File to load after the user confirms discarding unsaved changes. */
+    let pendingOpenPath: string | null = null;
     let recentFiles = loadRecentFiles();
     let renderStatus: () => string = () => t("notepad.ready");
 
@@ -429,8 +431,17 @@ export const notepadApp: AppDefinition = {
       );
     };
 
-    const openFile = async (): Promise<void> => {
-      await openPath(pathInput.value);
+    const requestOpen = (rawPath: string): void => {
+      if (dirty) {
+        pendingOpenPath = rawPath;
+        openDialog("discard");
+        return;
+      }
+      void openPath(rawPath);
+    };
+
+    const openFile = (): void => {
+      requestOpen(pathInput.value);
     };
 
     const saveFile = async (): Promise<void> => {
@@ -491,6 +502,7 @@ export const notepadApp: AppDefinition = {
       if (dialogKind === null || dialogBusy) {
         return;
       }
+      pendingOpenPath = null;
       closeDialog();
       editor.focus();
     };
@@ -537,7 +549,13 @@ export const notepadApp: AppDefinition = {
         return;
       }
       if (dialogKind === "discard") {
+        const path = pendingOpenPath;
+        pendingOpenPath = null;
         closeDialog();
+        if (path !== null) {
+          void openPath(path);
+          return;
+        }
         resetDocument();
         return;
       }
@@ -545,6 +563,7 @@ export const notepadApp: AppDefinition = {
     };
 
     const requestNew = (): void => {
+      pendingOpenPath = null;
       if (dirty) {
         openDialog("discard");
         return;
@@ -700,9 +719,8 @@ export const notepadApp: AppDefinition = {
       if (selected === "") {
         return;
       }
-      void openPath(selected).finally(() => {
-        recentSelect.value = "";
-      });
+      requestOpen(selected);
+      recentSelect.value = "";
     });
     findToggle.addEventListener("click", () => {
       openSearch("find");
@@ -925,7 +943,7 @@ export const notepadApp: AppDefinition = {
       onArgs: (args) => {
         const path = filePathFromArgs(args);
         if (path) {
-          void openPath(path);
+          requestOpen(path);
         }
       },
     };

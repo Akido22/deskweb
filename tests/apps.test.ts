@@ -230,6 +230,62 @@ describe("Notepad app", () => {
     ).toContain("New document");
   });
 
+  it("asks before opening another file over a modified document", async () => {
+    const { ctx, vfs } = createContext();
+    await vfs.writeFile("C:\\first.txt", "first document");
+    await vfs.writeFile("C:\\second.txt", "second document");
+    const instance = createInstance(ctx, "notepad");
+    const editor =
+      instance.root.querySelector<HTMLTextAreaElement>(".notepad-editor");
+    const pathInput =
+      instance.root.querySelector<HTMLInputElement>(".notepad-path");
+    const openButton =
+      instance.root.querySelector<HTMLButtonElement>(".notepad-open");
+    const overlay = instance.root.querySelector<HTMLElement>(
+      ".notepad-dialog-overlay",
+    );
+    const cancel = instance.root.querySelector<HTMLButtonElement>(
+      ".notepad-dialog-cancel",
+    );
+    const confirm =
+      instance.root.querySelector<HTMLButtonElement>(".notepad-dialog-ok");
+    if (
+      !editor ||
+      !pathInput ||
+      !openButton ||
+      !overlay ||
+      !cancel ||
+      !confirm
+    ) {
+      throw new Error("Notepad Open controls missing");
+    }
+
+    pathInput.value = "C:\\first.txt";
+    openButton.click();
+    await tick();
+    expect(editor.value).toBe("first document");
+
+    editor.value = "unsaved edit";
+    editor.dispatchEvent(new Event("input", { bubbles: true }));
+    pathInput.value = "C:\\second.txt";
+    openButton.click();
+    expect(overlay.hidden).toBe(false);
+    await tick();
+    expect(editor.value).toBe("unsaved edit");
+
+    cancel.click();
+    expect(overlay.hidden).toBe(true);
+    expect(editor.value).toBe("unsaved edit");
+    expect(pathInput.value).toBe("C:\\second.txt");
+
+    openButton.click();
+    confirm.click();
+    await tick();
+    expect(overlay.hidden).toBe(true);
+    expect(editor.value).toBe("second document");
+    expect(instance.root.dataset.dirty).toBe("false");
+  });
+
   it("saves a document to a new path through the Save As dialog", async () => {
     const { ctx, vfs } = createContext();
     const instance = createInstance(ctx, "notepad");
