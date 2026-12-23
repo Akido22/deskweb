@@ -174,6 +174,11 @@ service worker; offline-режим после первой загрузки по
   кнопками add/duplicate/delete/up/down/rename и ползунком opacity.
   PNG открывается одним слоем, сохранение — композит. Clear и ластик по-старому
   заливают активный слой белым.
+- 0.13, шаг 5: Paint сохраняет/экспортирует PNG и JPEG (`.paint-format`,
+  `.paint-quality` 10–100%, JPEG-качество идёт в `toDataURL("image/jpeg", q)`,
+  прозрачность сплющивается на белый), открывает JPEG по сигнатуре
+  (`detectImageKind`/`hasJpegSignature` в `src/vfs/binary.ts`). Ассоциации
+  `jpg`/`jpeg` → `paint`; File Manager показывает превью PNG/JPEG/GIF/WebP.
 
 ## 4. Архитектурная карта
 

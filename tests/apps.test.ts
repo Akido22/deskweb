@@ -1407,6 +1407,9 @@ describe("File Manager app", () => {
     await vfs.writeBinary("C:\\PIC.PNG", TEST_PNG_BYTES, {
       mime: "image/png",
     });
+    await vfs.writeBinary("C:\\PIC.JPG", TEST_JPEG_BYTES, {
+      mime: "image/jpeg",
+    });
     await vfs.writeFile("C:\\BROKEN.PNG", "not an image");
     const createObjectURL = vi.fn(() => "blob:test-pic");
     const revokeObjectURL = vi.fn();
@@ -1425,6 +1428,16 @@ describe("File Manager app", () => {
     expect(
       instance.root.querySelector<HTMLElement>(".fm-preview")?.textContent,
     ).not.toContain("base64");
+
+    instance.root
+      .querySelector<HTMLButtonElement>('.fm-entry[data-name="PIC.JPG"]')
+      ?.click();
+    await tick();
+    expect(
+      instance.root
+        .querySelector<HTMLImageElement>(".fm-preview img.fm-preview-image")
+        ?.getAttribute("src"),
+    ).toBe("blob:test-pic");
 
     instance.root
       .querySelector<HTMLButtonElement>('.fm-entry[data-name="BROKEN.PNG"]')
@@ -1714,6 +1727,7 @@ function paintStroke(
 const TEST_PNG_BYTES = new Uint8Array([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
 ]);
+const TEST_JPEG_BYTES = new Uint8Array([0xff, 0xd8, 0xff, 0xe0]);
 
 describe("Paint app", () => {
   it("provides a 320×200 canvas and a 16-color palette", () => {
@@ -1853,6 +1867,96 @@ describe("Paint app", () => {
     instance.root.querySelector<HTMLButtonElement>(".paint-dialog-ok")?.click();
     await tick();
     expect(status?.textContent).toContain("Invalid image");
+  });
+
+  it("saves JPEG files with the selected quality and a .jpg path", async () => {
+    const { ctx, vfs } = createContext();
+    const toDataURL = vi
+      .spyOn(HTMLCanvasElement.prototype, "toDataURL")
+      .mockImplementation(
+        (type?: string) => `data:${type ?? "image/png"};base64,/9j/4A==`,
+      );
+    const instance = createInstance(ctx, "paint");
+    const pathInput =
+      instance.root.querySelector<HTMLInputElement>(".paint-path");
+    const format =
+      instance.root.querySelector<HTMLSelectElement>(".paint-format");
+    const quality =
+      instance.root.querySelector<HTMLInputElement>(".paint-quality");
+    const saveButton =
+      instance.root.querySelector<HTMLButtonElement>(".paint-save");
+    if (!pathInput || !format || !quality || !saveButton) {
+      throw new Error("Paint export controls missing");
+    }
+    format.value = "jpeg";
+    format.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(pathInput.value).toBe("C:\\DESKWEB\\DOCS\\PAINT.JPG");
+    quality.value = "60";
+    quality.dispatchEvent(new Event("input", { bubbles: true }));
+    saveButton.click();
+    await tick();
+
+    const saved = await vfs.readBinary("C:\\DESKWEB\\DOCS\\PAINT.JPG");
+    expect(saved.ok).toBe(true);
+    if (saved.ok) {
+      expect(Array.from(new Uint8Array(saved.value))).toEqual([
+        0xff, 0xd8, 0xff, 0xe0,
+      ]);
+    }
+    const blob = await vfs.readBlob("C:\\DESKWEB\\DOCS\\PAINT.JPG");
+    expect(blob.ok && blob.value.type).toBe("image/jpeg");
+    expect(toDataURL).toHaveBeenCalledWith("image/jpeg", 0.6);
+
+    pathInput.value = "C:\\PIC";
+    saveButton.click();
+    await tick();
+    const appended = await vfs.readBinary("C:\\PIC.JPG");
+    expect(appended.ok).toBe(true);
+    expect(pathInput.value).toBe("C:\\PIC.JPG");
+  });
+
+  it("opens a JPEG file into a single layer", async () => {
+    const { ctx, vfs } = createContext();
+    await vfs.writeBinary("C:\\PHOTO.JPG", TEST_JPEG_BYTES, {
+      mime: "image/jpeg",
+    });
+    const context = {
+      imageSmoothingEnabled: true,
+      fillStyle: "#000000",
+      fillRect: vi.fn(),
+      clearRect: vi.fn(),
+      drawImage: vi.fn(),
+      getImageData: vi.fn(() => ({
+        data: new Uint8ClampedArray(320 * 200 * 4),
+        width: 320,
+        height: 200,
+      })),
+    } as unknown as CanvasRenderingContext2D;
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
+      context,
+    );
+    class FakeImage {
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      set src(_value: string) {
+        this.onload?.();
+      }
+    }
+    vi.stubGlobal("Image", FakeImage);
+    vi.stubGlobal("URL", {
+      createObjectURL: vi.fn(() => "blob:test-jpg"),
+      revokeObjectURL: vi.fn(),
+    });
+    const instance = createInstance(ctx, "paint");
+    instance.onArgs?.({ path: "C:\\PHOTO.JPG" });
+    await tick();
+    expect(
+      instance.root.querySelector<HTMLElement>(".paint-status")?.textContent,
+    ).toContain("Opened");
+    expect(instance.root.querySelectorAll(".paint-layer")).toHaveLength(1);
+    expect(
+      instance.root.querySelector<HTMLSelectElement>(".paint-format")?.value,
+    ).toBe("jpeg");
   });
 
   it("undoes and redoes brush strokes with buttons and shortcuts", () => {

@@ -4,7 +4,7 @@ import { FILE_OPEN_EVENT } from "../kernel/bus";
 import { fileExtension, resolveFileApp } from "../settings/store";
 import { formatVfsError } from "../shell/format";
 import type { DirEntry } from "../vfs";
-import { encodeDataUrl, hasPngSignature } from "../vfs/binary";
+import { detectImageKind, encodeDataUrl, type ImageKind } from "../vfs/binary";
 import { moveToRecycle } from "../vfs/recycle";
 import { MAX_NAME_LENGTH, validateName } from "../vfs/types";
 import {
@@ -15,6 +15,14 @@ import {
   type FileClipboardEntry,
 } from "../kernel/file-clipboard";
 import { setFileDragData } from "../kernel/file-drag";
+
+const PREVIEW_IMAGE_PATTERN = /\.(png|jpe?g|gif|webp)$/i;
+const IMAGE_PREVIEW_MIME: Readonly<Record<ImageKind, string>> = {
+  png: "image/png",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+};
 
 interface TreeFolder {
   path: string;
@@ -387,7 +395,7 @@ export const fileManagerApp: AppDefinition = {
         preview.textContent = previewLabel();
         return;
       }
-      if (entry.type === "file" && /\.png$/i.test(entry.name)) {
+      if (entry.type === "file" && PREVIEW_IMAGE_PATTERN.test(entry.name)) {
         previewLabel = () => t("fm.loadingImage");
         preview.textContent = previewLabel();
         const contentResult = await ctx.vfs.readBlob(resolveEntry(entry));
@@ -400,7 +408,8 @@ export const fileManagerApp: AppDefinition = {
           return;
         }
         const bytes = new Uint8Array(await contentResult.value.arrayBuffer());
-        if (!hasPngSignature(bytes)) {
+        const kind = detectImageKind(bytes);
+        if (!kind) {
           previewLabel = () => t("fm.invalidImage");
           preview.textContent = previewLabel();
           return;
@@ -411,7 +420,7 @@ export const fileManagerApp: AppDefinition = {
           typeof URL.createObjectURL === "function";
         const source = canUseObjectUrl
           ? URL.createObjectURL(contentResult.value)
-          : encodeDataUrl(bytes, "image/png");
+          : encodeDataUrl(bytes, IMAGE_PREVIEW_MIME[kind]);
         if (canUseObjectUrl) {
           previewObjectUrl = source;
         }

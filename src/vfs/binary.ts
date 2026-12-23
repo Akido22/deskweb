@@ -129,3 +129,50 @@ export function hasPngSignature(bytes: Uint8Array): boolean {
     signature.every((value, index) => bytes[index] === value)
   );
 }
+
+/** True when the bytes start with the JPEG SOI + marker prefix (FF D8 FF). */
+export function hasJpegSignature(bytes: Uint8Array): boolean {
+  return (
+    bytes.length >= 3 &&
+    bytes[0] === 0xff &&
+    bytes[1] === 0xd8 &&
+    bytes[2] === 0xff
+  );
+}
+
+export type ImageKind = "png" | "jpeg" | "gif" | "webp";
+
+/** Best-effort image format detection from magic bytes, not the file name. */
+export function detectImageKind(bytes: Uint8Array): ImageKind | null {
+  if (hasPngSignature(bytes)) {
+    return "png";
+  }
+  if (hasJpegSignature(bytes)) {
+    return "jpeg";
+  }
+  if (
+    bytes.length >= 6 &&
+    bytes[0] === 0x47 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x38 &&
+    (bytes[4] === 0x37 || bytes[4] === 0x39) &&
+    bytes[5] === 0x61
+  ) {
+    return "gif";
+  }
+  if (
+    bytes.length >= 12 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return "webp";
+  }
+  return null;
+}

@@ -211,9 +211,12 @@ describe("settings store", () => {
       markdown: "notepad",
       png: "paint",
       jpg: "paint",
+      jpeg: "paint",
       exe: "fm",
     });
     expect(resolveFileApp("C:\\PIC.PNG", normalized)).toBe("paint");
+    expect(resolveFileApp("C:\\PIC.JPG", normalized)).toBe("paint");
+    expect(resolveFileApp("C:\\PIC.JPEG", normalized)).toBe("paint");
     expect(resolveFileApp("C:\\NOEXT", normalized)).toBe("notepad");
   });
 

@@ -4,9 +4,9 @@ import { t } from "../i18n";
 import { hasFileDrag, readFileDragPath } from "../kernel/file-drag";
 import {
   bytesToBlob,
+  detectImageKind,
   decodeDataUrl,
   encodeDataUrl,
-  hasPngSignature,
 } from "../vfs/binary";
 
 const EGA_COLORS = [
@@ -31,7 +31,16 @@ const EGA_COLORS = [
 const CANVAS_WIDTH = 320;
 const CANVAS_HEIGHT = 200;
 const DEFAULT_PNG_PATH = "C:\\DESKWEB\\DOCS\\PAINT.PNG";
-const PNG_EXTENSION = /\.png$/i;
+const IMAGE_EXTENSION = /\.(png|jpe?g)$/i;
+type PaintFormat = "png" | "jpeg";
+const FORMAT_BY_EXTENSION: ReadonlyArray<[RegExp, PaintFormat]> = [
+  [/\.png$/i, "png"],
+  [/\.jpe?g$/i, "jpeg"],
+];
+const FORMAT_MIME: Readonly<Record<PaintFormat, string>> = {
+  png: "image/png",
+  jpeg: "image/jpeg",
+};
 const HISTORY_LIMIT = 40;
 const ZOOM_LEVELS = [100, 200, 400] as const;
 
@@ -80,8 +89,20 @@ function filePathFromArgs(args: unknown): string | null {
   return null;
 }
 
-function withPngExtension(path: string): string {
-  return PNG_EXTENSION.test(path) ? path : `${path}.PNG`;
+function formatFromPath(path: string): PaintFormat | null {
+  for (const [pattern, format] of FORMAT_BY_EXTENSION) {
+    if (pattern.test(path)) {
+      return format;
+    }
+  }
+  return null;
+}
+
+function withImageExtension(path: string, format: PaintFormat): string {
+  if (IMAGE_EXTENSION.test(path)) {
+    return path;
+  }
+  return `${path}.${format === "jpeg" ? "JPG" : "PNG"}`;
 }
 
 function fileNameFromPath(path: string): string {
@@ -307,7 +328,49 @@ export const paintApp: AppDefinition = {
     gridButton.setAttribute("aria-pressed", "false");
     gridButton.title = t("paint.gridTitle");
 
-    viewRow.append(zoomLabel, zoomSelect, gridButton);
+    const formatLabel = document.createElement("span");
+    formatLabel.className = "paint-label";
+    formatLabel.textContent = t("paint.format");
+
+    const formatSelect = document.createElement("select");
+    formatSelect.className = "paint-format";
+    formatSelect.setAttribute("aria-label", t("paint.formatAria"));
+    const formatPngOption = document.createElement("option");
+    formatPngOption.value = "png";
+    formatPngOption.textContent = t("paint.formatPng");
+    const formatJpegOption = document.createElement("option");
+    formatJpegOption.value = "jpeg";
+    formatJpegOption.textContent = t("paint.formatJpeg");
+    formatSelect.append(formatPngOption, formatJpegOption);
+    formatSelect.value = "png";
+
+    const qualityLabel = document.createElement("span");
+    qualityLabel.className = "paint-label";
+    qualityLabel.textContent = t("paint.quality");
+
+    const qualityInput = document.createElement("input");
+    qualityInput.type = "range";
+    qualityInput.className = "paint-quality";
+    qualityInput.min = "10";
+    qualityInput.max = "100";
+    qualityInput.step = "5";
+    qualityInput.value = "90";
+    qualityInput.setAttribute("aria-label", t("paint.qualityAria"));
+
+    const qualityValue = document.createElement("span");
+    qualityValue.className = "paint-quality-value";
+    qualityValue.textContent = "90%";
+
+    viewRow.append(
+      zoomLabel,
+      zoomSelect,
+      gridButton,
+      formatLabel,
+      formatSelect,
+      qualityLabel,
+      qualityInput,
+      qualityValue,
+    );
 
     toolbar.append(actions, historyRow, toolsRow, colors, viewRow);
 
@@ -442,6 +505,8 @@ export const paintApp: AppDefinition = {
     let activeLayerId = "";
     let layerCounter = 0;
     let layerNameCounter = 0;
+    let currentFormat: PaintFormat = "png";
+    let jpegQuality = 90;
 
     const setStatus = (render: () => string): void => {
       renderStatus = render;
@@ -1169,6 +1234,28 @@ export const paintApp: AppDefinition = {
       setGridVisible(!showGrid);
       setStatus(() => (showGrid ? t("paint.gridOn") : t("paint.gridOff")));
     });
+    formatSelect.addEventListener("change", () => {
+      const format: PaintFormat =
+        formatSelect.value === "jpeg" ? "jpeg" : "png";
+      currentFormat = format;
+      const raw = pathInput.value.trim();
+      if (IMAGE_EXTENSION.test(raw)) {
+        pathInput.value = raw.replace(
+          /\.(png|jpe?g)$/i,
+          format === "jpeg" ? ".JPG" : ".PNG",
+        );
+      }
+      setStatus(() =>
+        t("paint.status.format", { format: format.toUpperCase() }),
+      );
+    });
+    qualityInput.addEventListener("input", () => {
+      jpegQuality = Math.max(
+        10,
+        Math.min(100, Number.parseInt(qualityInput.value, 10) || 90),
+      );
+      qualityValue.textContent = `${jpegQuality}%`;
+    });
 
     applyZoom();
     setGridVisible(false);
@@ -1327,34 +1414,64 @@ export const paintApp: AppDefinition = {
       );
     });
 
-    const encodePng = (): string | null => {
+    const syncFormatUi = (format: PaintFormat): void => {
+      currentFormat = format;
+      formatSelect.value = format;
+    };
+
+    /** JPEG has no alpha channel, so transparent pixels become white. */
+    const flattenForJpeg = (): HTMLCanvasElement | null => {
       try {
-        const dataUrl = canvas.toDataURL("image/png");
+        const flat = document.createElement("canvas");
+        flat.width = CANVAS_WIDTH;
+        flat.height = CANVAS_HEIGHT;
+        const context = flat.getContext("2d");
+        if (!context) {
+          return null;
+        }
+        context.fillStyle = "#ffffff";
+        context.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+        context.drawImage(canvas, 0, 0);
+        return flat;
+      } catch {
+        return null;
+      }
+    };
+
+    const encodeImage = (format: PaintFormat): string | null => {
+      try {
+        let dataUrl: string;
+        if (format === "jpeg") {
+          const quality = Math.max(0.1, Math.min(1, jpegQuality / 100));
+          const flat = flattenForJpeg();
+          dataUrl = flat
+            ? flat.toDataURL("image/jpeg", quality)
+            : canvas.toDataURL("image/jpeg", quality);
+        } else {
+          dataUrl = canvas.toDataURL("image/png");
+        }
         return decodeDataUrl(dataUrl) ? dataUrl : null;
       } catch {
         return null;
       }
     };
 
-    const encodePngBytes = (): Uint8Array | null => {
-      const dataUrl = encodePng();
-      if (!dataUrl) {
-        return null;
-      }
-      return decodeDataUrl(dataUrl)?.bytes ?? null;
-    };
-
-    const writePng = async (writePath: string): Promise<boolean> => {
+    const writeImage = async (
+      writePath: string,
+      format: PaintFormat,
+    ): Promise<boolean> => {
       renderCanvas();
-      const bytes = encodePngBytes();
+      const dataUrl = encodeImage(format);
+      const bytes = dataUrl ? decodeDataUrl(dataUrl)?.bytes : null;
       if (!bytes) {
         setStatus(() => t("paint.encodeFailed"));
         return false;
       }
+      const mime = FORMAT_MIME[format];
       const writeResult = await ctx.vfs.writeBinary(
         writePath,
-        bytesToBlob(bytes, "image/png"),
-        { mime: "image/png" },
+        bytesToBlob(bytes, mime),
+        { mime },
       );
       if (!writeResult.ok) {
         setStatus(() => formatVfsError(writeResult.error));
@@ -1365,17 +1482,20 @@ export const paintApp: AppDefinition = {
     };
 
     const saveFile = async (): Promise<void> => {
-      const pathResult = ctx.vfs.normalize(pathInput.value, "c:\\");
+      const rawPath = pathInput.value.trim();
+      const pathResult = ctx.vfs.normalize(rawPath, "c:\\");
       if (!pathResult.ok) {
         setStatus(() => formatVfsError(pathResult.error));
         return;
       }
-      const target = withPngExtension(pathResult.value);
+      const format = formatFromPath(rawPath) ?? currentFormat;
+      const target = withImageExtension(rawPath, format);
       const writePath = target.toUpperCase();
-      if (target !== pathResult.value) {
+      if (target !== rawPath) {
         pathInput.value = writePath;
       }
-      await writePng(writePath);
+      syncFormatUi(format);
+      await writeImage(writePath, format);
     };
 
     const loadPixels = (source: string): Promise<Uint8ClampedArray> =>
@@ -1431,7 +1551,8 @@ export const paintApp: AppDefinition = {
         return;
       }
       const bytes = new Uint8Array(await blobResult.value.arrayBuffer());
-      if (!hasPngSignature(bytes)) {
+      const kind = detectImageKind(bytes);
+      if (kind !== "png" && kind !== "jpeg") {
         setStatus(() =>
           t("paint.invalidImage", {
             path: pathResult.value.toUpperCase(),
@@ -1443,7 +1564,7 @@ export const paintApp: AppDefinition = {
         typeof URL !== "undefined" && typeof URL.createObjectURL === "function";
       const source = canUseObjectUrl
         ? URL.createObjectURL(blobResult.value)
-        : encodeDataUrl(bytes, "image/png");
+        : encodeDataUrl(bytes, FORMAT_MIME[kind]);
       try {
         const pixels = await loadPixels(source);
         layerNameCounter = 0;
@@ -1454,6 +1575,7 @@ export const paintApp: AppDefinition = {
         renderLayers();
         syncLayerControls();
         renderCanvas();
+        syncFormatUi(kind);
         setStatus(() =>
           t("paint.opened", { path: pathResult.value.toUpperCase() }),
         );
@@ -1470,14 +1592,17 @@ export const paintApp: AppDefinition = {
 
     const downloadFile = (): void => {
       renderCanvas();
-      const dataUrl = encodePng();
+      const rawPath = pathInput.value.trim();
+      const format = formatFromPath(rawPath) ?? currentFormat;
+      const dataUrl = encodeImage(format);
       if (!dataUrl) {
         setStatus(() => t("paint.encodeFailed"));
         return;
       }
-      const pathResult = ctx.vfs.normalize(pathInput.value, "c:\\");
-      const fileName = fileNameFromPath(
-        pathResult.ok ? pathResult.value : DEFAULT_PNG_PATH,
+      const pathResult = ctx.vfs.normalize(rawPath, "c:\\");
+      const fileName = withImageExtension(
+        fileNameFromPath(pathResult.ok ? pathResult.value : DEFAULT_PNG_PATH),
+        format,
       );
       const anchor = document.createElement("a");
       anchor.href = dataUrl;
@@ -1516,7 +1641,8 @@ export const paintApp: AppDefinition = {
       if (chosen === null) {
         return;
       }
-      const writePath = withPngExtension(chosen).toUpperCase();
+      const format = formatFromPath(chosen) ?? currentFormat;
+      const writePath = withImageExtension(chosen, format).toUpperCase();
       const existing = await ctx.vfs.exists(writePath);
       if (existing.ok && existing.value) {
         const overwrite = await ctx.dialogs.confirm({
@@ -1531,9 +1657,13 @@ export const paintApp: AppDefinition = {
           return;
         }
       }
-      const saved = await writePng(writePath);
+      const saved = await writeImage(
+        writePath,
+        formatFromPath(writePath) ?? format,
+      );
       if (saved) {
         pathInput.value = writePath;
+        syncFormatUi(formatFromPath(writePath) ?? format);
       }
     };
 
@@ -1665,6 +1795,12 @@ export const paintApp: AppDefinition = {
         zoomSelect.setAttribute("aria-label", t("paint.zoomAria"));
         gridButton.textContent = t("paint.grid");
         gridButton.title = t("paint.gridTitle");
+        formatLabel.textContent = t("paint.format");
+        formatSelect.setAttribute("aria-label", t("paint.formatAria"));
+        formatPngOption.textContent = t("paint.formatPng");
+        formatJpegOption.textContent = t("paint.formatJpeg");
+        qualityLabel.textContent = t("paint.quality");
+        qualityInput.setAttribute("aria-label", t("paint.qualityAria"));
         canvas.setAttribute("aria-label", t("paint.canvasAria"));
         layerPanel.setAttribute("aria-label", t("paint.layersAria"));
         layersTitle.textContent = t("paint.layers");

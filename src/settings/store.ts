@@ -85,6 +85,8 @@ export const DEFAULT_FILE_ASSOCIATIONS: Readonly<Record<string, string>> = {
   md: "notepad",
   markdown: "notepad",
   png: "paint",
+  jpg: "paint",
+  jpeg: "paint",
 };
 
 /** Dispatched on `window` after any setting changed and was applied. */
