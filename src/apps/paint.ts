@@ -47,6 +47,22 @@ const PAINT_TOOLS: Array<{ id: PaintTool; labelKey: string }> = [
   { id: "eraser", labelKey: "paint.tool.eraser" },
 ];
 
+type Rgba = [number, number, number, number];
+
+interface PaintLayer {
+  id: string;
+  name: string;
+  visible: boolean;
+  opacity: number;
+  /** Straight-alpha RGBA pixels, CANVAS_WIDTH × CANVAS_HEIGHT. */
+  data: Uint8ClampedArray;
+}
+
+interface PaintSnapshot {
+  layers: PaintLayer[];
+  activeLayerId: string;
+}
+
 function filePathFromArgs(args: unknown): string | null {
   if (typeof args === "string") {
     return args;
@@ -73,7 +89,7 @@ function fileNameFromPath(path: string): string {
   return name.length > 0 ? name : "PAINT.PNG";
 }
 
-function parseHexRgba(value: string): [number, number, number, number] {
+function parseHexRgba(value: string): Rgba {
   const match = /^#([0-9a-f]{6})$/i.exec(value.trim());
   if (!match) {
     return [0, 0, 0, 255];
@@ -87,15 +103,34 @@ function parseHexRgba(value: string): [number, number, number, number] {
   ];
 }
 
-/** Paint: 320×200 canvas with the 16-color EGA palette and PNG VFS support. */
+function makeImageData(data: Uint8ClampedArray): ImageData {
+  if (typeof ImageData !== "undefined") {
+    try {
+      // A fresh length-based copy is backed by a plain ArrayBuffer, which the
+      // ImageData constructor accepts without casts.
+      const copy = new Uint8ClampedArray(data.length);
+      copy.set(data);
+      return new ImageData(copy, CANVAS_WIDTH, CANVAS_HEIGHT);
+    } catch {
+      // Fall through to the plain object compatible with putImageData.
+    }
+  }
+  return {
+    data,
+    width: CANVAS_WIDTH,
+    height: CANVAS_HEIGHT,
+  } as ImageData;
+}
+
+/** Paint: 320×200 layered canvas with the EGA palette and PNG VFS support. */
 export const paintApp: AppDefinition = {
   id: "paint",
   get title() {
     return t("app.paint.title");
   },
   icon: "🎨",
-  defaultSize: { w: 560, h: 400 },
-  minSize: { w: 380, h: 300 },
+  defaultSize: { w: 620, h: 420 },
+  minSize: { w: 420, h: 320 },
   resizable: true,
   singleton: true,
   create(ctx) {
@@ -228,6 +263,7 @@ export const paintApp: AppDefinition = {
 
     const currentSwatch = document.createElement("span");
     currentSwatch.className = "paint-current-color";
+
     currentSwatch.dataset["color"] = "#000000";
     currentSwatch.style.backgroundColor = "#000000";
     currentSwatch.title = "#000000";
@@ -275,6 +311,9 @@ export const paintApp: AppDefinition = {
 
     toolbar.append(actions, historyRow, toolsRow, colors, viewRow);
 
+    const workspace = document.createElement("div");
+    workspace.className = "paint-workspace";
+
     const canvasWrap = document.createElement("div");
     canvasWrap.className = "paint-canvas-wrap";
 
@@ -298,11 +337,91 @@ export const paintApp: AppDefinition = {
     stage.append(canvas, gridCanvas);
     canvasWrap.append(stage);
 
+    const layerPanel = document.createElement("aside");
+    layerPanel.className = "paint-layers";
+    layerPanel.setAttribute("aria-label", t("paint.layersAria"));
+
+    const layersTitle = document.createElement("div");
+    layersTitle.className = "paint-layers-title";
+    layersTitle.textContent = t("paint.layers");
+
+    const layerList = document.createElement("ul");
+    layerList.className = "paint-layer-list";
+    layerList.setAttribute("role", "listbox");
+    layerList.setAttribute("aria-label", t("paint.layerListAria"));
+
+    const addLayerButton = document.createElement("button");
+    addLayerButton.type = "button";
+    addLayerButton.className = "app-button paint-layer-add";
+    addLayerButton.textContent = t("paint.layerAdd");
+
+    const duplicateLayerButton = document.createElement("button");
+    duplicateLayerButton.type = "button";
+    duplicateLayerButton.className = "app-button paint-layer-duplicate";
+    duplicateLayerButton.textContent = t("paint.layerDuplicate");
+
+    const deleteLayerButton = document.createElement("button");
+    deleteLayerButton.type = "button";
+    deleteLayerButton.className = "app-button paint-layer-delete";
+    deleteLayerButton.textContent = t("paint.layerDelete");
+
+    const upLayerButton = document.createElement("button");
+    upLayerButton.type = "button";
+    upLayerButton.className = "app-button paint-layer-up";
+    upLayerButton.textContent = t("paint.layerUp");
+
+    const downLayerButton = document.createElement("button");
+    downLayerButton.type = "button";
+    downLayerButton.className = "app-button paint-layer-down";
+    downLayerButton.textContent = t("paint.layerDown");
+
+    const renameLayerButton = document.createElement("button");
+    renameLayerButton.type = "button";
+    renameLayerButton.className = "app-button paint-layer-rename";
+    renameLayerButton.textContent = t("paint.layerRename");
+
+    const layerButtons = document.createElement("div");
+    layerButtons.className = "paint-layer-buttons";
+    layerButtons.append(
+      addLayerButton,
+      duplicateLayerButton,
+      deleteLayerButton,
+      upLayerButton,
+      downLayerButton,
+      renameLayerButton,
+    );
+
+    const opacityRow = document.createElement("label");
+    opacityRow.className = "paint-layer-opacity-row";
+
+    const opacityLabel = document.createElement("span");
+    opacityLabel.className = "paint-label";
+    opacityLabel.textContent = t("paint.layerOpacity");
+
+    const opacitySlider = document.createElement("input");
+    opacitySlider.type = "range";
+    opacitySlider.className = "paint-layer-opacity";
+    opacitySlider.min = "0";
+    opacitySlider.max = "100";
+    opacitySlider.step = "5";
+    opacitySlider.value = "100";
+    opacitySlider.setAttribute("aria-label", t("paint.layerOpacityAria"));
+
+    const opacityValue = document.createElement("span");
+    opacityValue.className = "paint-layer-opacity-value";
+    opacityValue.textContent = "100%";
+
+    opacityRow.append(opacityLabel, opacitySlider, opacityValue);
+
+    layerPanel.append(layersTitle, layerList, layerButtons, opacityRow);
+
+    workspace.append(canvasWrap, layerPanel);
+
     const status = document.createElement("div");
     status.className = "paint-status";
     status.textContent = t("paint.ready");
 
-    root.append(toolbar, canvasWrap, status);
+    root.append(toolbar, workspace, status);
 
     let currentColor = "#000000";
     let currentTool: PaintTool = "pencil";
@@ -313,11 +432,16 @@ export const paintApp: AppDefinition = {
     let lastY = 0;
     let shapeStartX = 0;
     let shapeStartY = 0;
-    let shapeSnapshot: ImageData | null = null;
+    let shapeSnapshot: Uint8ClampedArray | null = null;
     let cachedContext: CanvasRenderingContext2D | null | undefined;
-    let history: ImageData[] = [];
+    let history: PaintSnapshot[] = [];
     let historyIndex = -1;
     let renderStatus: () => string = () => t("paint.ready");
+
+    let layers: PaintLayer[] = [];
+    let activeLayerId = "";
+    let layerCounter = 0;
+    let layerNameCounter = 0;
 
     const setStatus = (render: () => string): void => {
       renderStatus = render;
@@ -339,26 +463,110 @@ export const paintApp: AppDefinition = {
       return cachedContext;
     };
 
+    const makeLayerData = (): Uint8ClampedArray =>
+      new Uint8ClampedArray(CANVAS_WIDTH * CANVAS_HEIGHT * 4);
+
+    const nextLayerName = (): string => {
+      layerNameCounter += 1;
+      return t("paint.layerName", { n: layerNameCounter });
+    };
+
+    const createLayer = (
+      name: string,
+      data: Uint8ClampedArray = makeLayerData(),
+    ): PaintLayer => {
+      layerCounter += 1;
+      return {
+        id: `layer-${layerCounter}`,
+        name,
+        visible: true,
+        opacity: 1,
+        data,
+      };
+    };
+
+    const cloneLayer = (layer: PaintLayer): PaintLayer => ({
+      ...layer,
+      data: new Uint8ClampedArray(layer.data),
+    });
+
+    const getActiveLayer = (): PaintLayer =>
+      layers.find((layer) => layer.id === activeLayerId) ?? layers[0];
+
+    const compositePixels = (): Uint8ClampedArray => {
+      const output = makeLayerData();
+      for (const layer of layers) {
+        if (!layer.visible || layer.opacity <= 0) {
+          continue;
+        }
+        const source = layer.data;
+        for (let offset = 0; offset < output.length; offset += 4) {
+          const sourceAlpha = source[offset + 3] ?? 0;
+          if (sourceAlpha === 0) {
+            continue;
+          }
+          const sa = (sourceAlpha / 255) * layer.opacity;
+          const da = (output[offset + 3] ?? 0) / 255;
+          const outAlpha = sa + da * (1 - sa);
+          if (outAlpha <= 0) {
+            continue;
+          }
+          const keep = da * (1 - sa);
+          output[offset] = Math.round(
+            ((source[offset] ?? 0) * sa + (output[offset] ?? 0) * keep) /
+              outAlpha,
+          );
+          output[offset + 1] = Math.round(
+            ((source[offset + 1] ?? 0) * sa +
+              (output[offset + 1] ?? 0) * keep) /
+              outAlpha,
+          );
+          output[offset + 2] = Math.round(
+            ((source[offset + 2] ?? 0) * sa +
+              (output[offset + 2] ?? 0) * keep) /
+              outAlpha,
+          );
+          output[offset + 3] = Math.round(outAlpha * 255);
+        }
+      }
+      return output;
+    };
+
+    const renderCanvas = (): void => {
+      const context = getContext();
+      if (!context || typeof context.putImageData !== "function") {
+        return;
+      }
+      try {
+        context.putImageData(makeImageData(compositePixels()), 0, 0);
+      } catch {
+        // A headless canvas mock may not implement pixel writes.
+      }
+    };
+
     const plot = (
-      context: CanvasRenderingContext2D,
+      data: Uint8ClampedArray,
       x: number,
       y: number,
-      color: string,
+      color: Rgba,
     ): void => {
       if (x < 0 || y < 0 || x >= CANVAS_WIDTH || y >= CANVAS_HEIGHT) {
         return;
       }
-      context.fillStyle = color;
-      context.fillRect(x, y, 1, 1);
+      const offset = (y * CANVAS_WIDTH + x) * 4;
+      data[offset] = color[0];
+      data[offset + 1] = color[1];
+      data[offset + 2] = color[2];
+      data[offset + 3] = color[3];
     };
 
     const drawLine = (
-      context: CanvasRenderingContext2D,
+      data: Uint8ClampedArray,
       fromX: number,
       fromY: number,
       toX: number,
       toY: number,
-      color: string,
+      color: Rgba,
     ): void => {
       let x = Math.floor(fromX);
       let y = Math.floor(fromY);
@@ -371,7 +579,7 @@ export const paintApp: AppDefinition = {
       let error = dx - dy;
 
       while (true) {
-        plot(context, x, y, color);
+        plot(data, x, y, color);
         if (x === endX && y === endY) {
           break;
         }
@@ -388,30 +596,30 @@ export const paintApp: AppDefinition = {
     };
 
     const drawRectangle = (
-      context: CanvasRenderingContext2D,
+      data: Uint8ClampedArray,
       fromX: number,
       fromY: number,
       toX: number,
       toY: number,
-      color: string,
+      color: Rgba,
     ): void => {
       const left = Math.min(Math.floor(fromX), Math.floor(toX));
       const right = Math.max(Math.floor(fromX), Math.floor(toX));
       const top = Math.min(Math.floor(fromY), Math.floor(toY));
       const bottom = Math.max(Math.floor(fromY), Math.floor(toY));
-      drawLine(context, left, top, right, top, color);
-      drawLine(context, right, top, right, bottom, color);
-      drawLine(context, right, bottom, left, bottom, color);
-      drawLine(context, left, bottom, left, top, color);
+      drawLine(data, left, top, right, top, color);
+      drawLine(data, right, top, right, bottom, color);
+      drawLine(data, right, bottom, left, bottom, color);
+      drawLine(data, left, bottom, left, top, color);
     };
 
     const drawEllipse = (
-      context: CanvasRenderingContext2D,
+      data: Uint8ClampedArray,
       fromX: number,
       fromY: number,
       toX: number,
       toY: number,
-      color: string,
+      color: Rgba,
     ): void => {
       const left = Math.min(Math.floor(fromX), Math.floor(toX));
       const right = Math.max(Math.floor(fromX), Math.floor(toX));
@@ -422,12 +630,12 @@ export const paintApp: AppDefinition = {
       const radiusX = (right - left) / 2;
       const radiusY = (bottom - top) / 2;
       if (radiusX < 0.5 && radiusY < 0.5) {
-        plot(context, Math.round(centerX), Math.round(centerY), color);
+        plot(data, Math.round(centerX), Math.round(centerY), color);
         return;
       }
       if (radiusX < 0.5) {
         drawLine(
-          context,
+          data,
           Math.round(centerX),
           top,
           Math.round(centerX),
@@ -438,7 +646,7 @@ export const paintApp: AppDefinition = {
       }
       if (radiusY < 0.5) {
         drawLine(
-          context,
+          data,
           left,
           Math.round(centerY),
           right,
@@ -451,7 +659,7 @@ export const paintApp: AppDefinition = {
       for (let step = 0; step <= steps; step += 1) {
         const angle = (step / steps) * Math.PI * 2;
         plot(
-          context,
+          data,
           Math.round(centerX + radiusX * Math.cos(angle)),
           Math.round(centerY + radiusY * Math.sin(angle)),
           color,
@@ -459,8 +667,27 @@ export const paintApp: AppDefinition = {
       }
     };
 
+    const drawShape = (
+      data: Uint8ClampedArray,
+      tool: PaintTool,
+      fromX: number,
+      fromY: number,
+      toX: number,
+      toY: number,
+      color: string,
+    ): void => {
+      const rgba = parseHexRgba(color);
+      if (tool === "line") {
+        drawLine(data, fromX, fromY, toX, toY, rgba);
+      } else if (tool === "rectangle") {
+        drawRectangle(data, fromX, fromY, toX, toY, rgba);
+      } else if (tool === "ellipse") {
+        drawEllipse(data, fromX, fromY, toX, toY, rgba);
+      }
+    };
+
     const floodFill = (
-      context: CanvasRenderingContext2D,
+      data: Uint8ClampedArray,
       startX: number,
       startY: number,
       color: string,
@@ -470,22 +697,12 @@ export const paintApp: AppDefinition = {
       if (x < 0 || y < 0 || x >= CANVAS_WIDTH || y >= CANVAS_HEIGHT) {
         return false;
       }
-      if (typeof context.getImageData !== "function") {
-        return false;
-      }
-      let image: ImageData;
-      try {
-        image = context.getImageData(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-      } catch {
-        return false;
-      }
-      const data = image.data;
       const [targetR, targetG, targetB, targetA] = parseHexRgba(color);
       const startIndex = (y * CANVAS_WIDTH + x) * 4;
-      const startR = data[startIndex];
-      const startG = data[startIndex + 1];
-      const startB = data[startIndex + 2];
-      const startA = data[startIndex + 3];
+      const startR = data[startIndex] ?? 0;
+      const startG = data[startIndex + 1] ?? 0;
+      const startB = data[startIndex + 2] ?? 0;
+      const startA = data[startIndex + 3] ?? 0;
       if (
         startR === targetR &&
         startG === targetG &&
@@ -532,9 +749,6 @@ export const paintApp: AppDefinition = {
           stack.push(position + CANVAS_WIDTH);
         }
       }
-      if (filled) {
-        context.putImageData(image, 0, 0);
-      }
       return filled;
     };
 
@@ -548,39 +762,120 @@ export const paintApp: AppDefinition = {
       };
     };
 
-    const captureSnapshot = (): ImageData | null => {
-      const context = getContext();
-      if (!context || typeof context.getImageData !== "function") {
-        return null;
-      }
-      try {
-        return context.getImageData(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-      } catch {
-        return null;
-      }
-    };
+    const captureSnapshot = (): PaintSnapshot => ({
+      layers: layers.map(cloneLayer),
+      activeLayerId,
+    });
 
     const syncHistoryButtons = (): void => {
       undoButton.disabled = historyIndex <= 0;
       redoButton.disabled = historyIndex >= history.length - 1;
     };
 
-    const resetHistory = (): void => {
-      history = [];
-      historyIndex = -1;
-      const snapshot = captureSnapshot();
-      if (snapshot) {
-        history.push(snapshot);
-        historyIndex = 0;
+    const syncLayerControls = (): void => {
+      const active = getActiveLayer();
+      const index = layers.indexOf(active);
+      deleteLayerButton.disabled = layers.length <= 1;
+      upLayerButton.disabled = index >= layers.length - 1;
+      downLayerButton.disabled = index <= 0;
+      const percent = Math.round(active.opacity * 100);
+      opacitySlider.value = String(percent);
+      opacitySlider.setAttribute("aria-valuetext", `${percent}%`);
+      opacityValue.textContent = `${percent}%`;
+    };
+
+    const renderLayers = (): void => {
+      layerList.replaceChildren();
+      for (const layer of [...layers].reverse()) {
+        const active = layer.id === activeLayerId;
+        const item = document.createElement("li");
+        item.className = "paint-layer";
+        item.dataset.layerId = layer.id;
+        item.setAttribute("role", "option");
+        item.setAttribute("aria-selected", active ? "true" : "false");
+        item.tabIndex = active ? 0 : -1;
+        if (active) {
+          item.classList.add("is-active");
+        }
+        if (!layer.visible) {
+          item.classList.add("is-hidden");
+        }
+
+        const visibilityButton = document.createElement("button");
+        visibilityButton.type = "button";
+        visibilityButton.className = "paint-layer-visible";
+        visibilityButton.textContent = layer.visible ? "👁" : "–";
+        visibilityButton.setAttribute(
+          "aria-pressed",
+          layer.visible ? "true" : "false",
+        );
+        visibilityButton.setAttribute(
+          "aria-label",
+          t(layer.visible ? "paint.layerHide" : "paint.layerShow", {
+            name: layer.name,
+          }),
+        );
+        visibilityButton.addEventListener("click", (event) => {
+          event.stopPropagation();
+          setLayerVisibility(layer.id, !layer.visible);
+        });
+
+        const name = document.createElement("span");
+        name.className = "paint-layer-name";
+        name.textContent = layer.name;
+        name.title = layer.name;
+
+        const opacityBadge = document.createElement("span");
+        opacityBadge.className = "paint-layer-opacity-badge";
+        opacityBadge.textContent = `${Math.round(layer.opacity * 100)}%`;
+
+        item.append(visibilityButton, name, opacityBadge);
+        item.addEventListener("click", () => {
+          selectLayer(layer.id);
+        });
+        item.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            selectLayer(layer.id);
+            return;
+          }
+          const displayed = [...layers].reverse();
+          const position = displayed.indexOf(layer);
+          if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+            event.preventDefault();
+            const step = event.key === "ArrowUp" ? -1 : 1;
+            const next = displayed[position + step];
+            if (next) {
+              selectLayer(next.id);
+              layerList
+                .querySelector<HTMLElement>(
+                  `.paint-layer[data-layer-id="${next.id}"]`,
+                )
+                ?.focus();
+            }
+          }
+        });
+        layerList.append(item);
       }
-      syncHistoryButtons();
+    };
+
+    const selectLayer = (layerId: string): void => {
+      if (layerId === activeLayerId) {
+        return;
+      }
+      if (!layers.some((layer) => layer.id === layerId)) {
+        return;
+      }
+      activeLayerId = layerId;
+      renderLayers();
+      syncLayerControls();
+      setStatus(() =>
+        t("paint.status.layerActive", { name: getActiveLayer().name }),
+      );
     };
 
     const pushHistory = (): void => {
       const snapshot = captureSnapshot();
-      if (!snapshot) {
-        return;
-      }
       if (historyIndex < history.length - 1) {
         history = history.slice(0, historyIndex + 1);
       }
@@ -592,13 +887,30 @@ export const paintApp: AppDefinition = {
       syncHistoryButtons();
     };
 
+    const resetHistory = (): void => {
+      history = [captureSnapshot()];
+      historyIndex = 0;
+      syncHistoryButtons();
+    };
+
+    const applySnapshot = (snapshot: PaintSnapshot): void => {
+      layers = snapshot.layers.map(cloneLayer);
+      activeLayerId = layers.some(
+        (layer) => layer.id === snapshot.activeLayerId,
+      )
+        ? snapshot.activeLayerId
+        : (layers[0]?.id ?? "");
+      renderLayers();
+      syncLayerControls();
+      renderCanvas();
+    };
+
     const restoreHistory = (index: number): void => {
       const snapshot = history[index];
-      const context = getContext();
-      if (!snapshot || !context || typeof context.putImageData !== "function") {
+      if (!snapshot) {
         return;
       }
-      context.putImageData(snapshot, 0, 0);
+      applySnapshot(snapshot);
       historyIndex = index;
       syncHistoryButtons();
     };
@@ -622,30 +934,12 @@ export const paintApp: AppDefinition = {
     const activeStrokeColor = (): string =>
       currentTool === "eraser" ? "#ffffff" : currentColor;
 
-    const drawShape = (
-      context: CanvasRenderingContext2D,
-      tool: PaintTool,
-      fromX: number,
-      fromY: number,
-      toX: number,
-      toY: number,
-      color: string,
-    ): void => {
-      if (tool === "line") {
-        drawLine(context, fromX, fromY, toX, toY, color);
-      } else if (tool === "rectangle") {
-        drawRectangle(context, fromX, fromY, toX, toY, color);
-      } else if (tool === "ellipse") {
-        drawEllipse(context, fromX, fromY, toX, toY, color);
-      }
-    };
-
     canvas.addEventListener("pointerdown", (event) => {
       if (event.button !== 0) {
         return;
       }
-      const context = getContext();
-      if (!context) {
+      const layer = getActiveLayer();
+      if (!layer) {
         return;
       }
       event.preventDefault();
@@ -653,8 +947,9 @@ export const paintApp: AppDefinition = {
       const pixelX = Math.floor(point.x);
       const pixelY = Math.floor(point.y);
       if (currentTool === "fill") {
-        const filled = floodFill(context, pixelX, pixelY, currentColor);
+        const filled = floodFill(layer.data, pixelX, pixelY, currentColor);
         if (filled) {
+          renderCanvas();
           pushHistory();
           setStatus(() => t("paint.status.filled"));
         }
@@ -664,13 +959,14 @@ export const paintApp: AppDefinition = {
       lastX = point.x;
       lastY = point.y;
       if (currentTool === "pencil" || currentTool === "eraser") {
-        plot(context, pixelX, pixelY, activeStrokeColor());
+        plot(layer.data, pixelX, pixelY, parseHexRgba(activeStrokeColor()));
+        renderCanvas();
       } else {
         shapeStartX = point.x;
         shapeStartY = point.y;
-        shapeSnapshot = captureSnapshot();
+        shapeSnapshot = new Uint8ClampedArray(layer.data);
         drawShape(
-          context,
+          layer.data,
           currentTool,
           shapeStartX,
           shapeStartY,
@@ -678,6 +974,7 @@ export const paintApp: AppDefinition = {
           point.y,
           activeStrokeColor(),
         );
+        renderCanvas();
       }
       if (typeof canvas.setPointerCapture === "function") {
         try {
@@ -692,22 +989,30 @@ export const paintApp: AppDefinition = {
       if (!drawing) {
         return;
       }
-      const context = getContext();
-      if (!context) {
+      const layer = getActiveLayer();
+      if (!layer) {
         return;
       }
       const point = pointerPoint(event);
       if (currentTool === "pencil" || currentTool === "eraser") {
-        drawLine(context, lastX, lastY, point.x, point.y, activeStrokeColor());
+        drawLine(
+          layer.data,
+          lastX,
+          lastY,
+          point.x,
+          point.y,
+          parseHexRgba(activeStrokeColor()),
+        );
         lastX = point.x;
         lastY = point.y;
+        renderCanvas();
         return;
       }
-      if (shapeSnapshot && typeof context.putImageData === "function") {
-        context.putImageData(shapeSnapshot, 0, 0);
+      if (shapeSnapshot) {
+        layer.data.set(shapeSnapshot);
       }
       drawShape(
-        context,
+        layer.data,
         currentTool,
         shapeStartX,
         shapeStartY,
@@ -715,22 +1020,23 @@ export const paintApp: AppDefinition = {
         point.y,
         activeStrokeColor(),
       );
+      renderCanvas();
     });
 
     const finishDrawing = (event: PointerEvent): void => {
       if (!drawing) {
         return;
       }
-      const context = getContext();
+      const layer = getActiveLayer();
       const point = pointerPoint(event);
       drawing = false;
-      if (context) {
+      if (layer) {
         if (currentTool !== "pencil" && currentTool !== "eraser") {
-          if (shapeSnapshot && typeof context.putImageData === "function") {
-            context.putImageData(shapeSnapshot, 0, 0);
+          if (shapeSnapshot) {
+            layer.data.set(shapeSnapshot);
           }
           drawShape(
-            context,
+            layer.data,
             currentTool,
             shapeStartX,
             shapeStartY,
@@ -739,6 +1045,7 @@ export const paintApp: AppDefinition = {
             activeStrokeColor(),
           );
         }
+        renderCanvas();
       }
       shapeSnapshot = null;
       pushHistory();
@@ -866,6 +1173,160 @@ export const paintApp: AppDefinition = {
     applyZoom();
     setGridVisible(false);
 
+    const setLayerVisibility = (layerId: string, visible: boolean): void => {
+      const layer = layers.find((entry) => entry.id === layerId);
+      if (!layer) {
+        return;
+      }
+      layer.visible = visible;
+      renderCanvas();
+      renderLayers();
+      syncLayerControls();
+      pushHistory();
+      setStatus(() => t("paint.status.layerVisibility", { name: layer.name }));
+    };
+
+    const addLayer = (): void => {
+      const active = getActiveLayer();
+      const index = layers.indexOf(active);
+      const layer = createLayer(nextLayerName());
+      layers.splice(index + 1, 0, layer);
+      activeLayerId = layer.id;
+      renderCanvas();
+      renderLayers();
+      syncLayerControls();
+      pushHistory();
+      setStatus(() => t("paint.status.layerAdded", { name: layer.name }));
+    };
+
+    const duplicateLayer = (): void => {
+      const active = getActiveLayer();
+      if (!active) {
+        return;
+      }
+      const index = layers.indexOf(active);
+      const copy = createLayer(
+        t("paint.layerCopyName", { name: active.name }),
+        new Uint8ClampedArray(active.data),
+      );
+      copy.visible = active.visible;
+      copy.opacity = active.opacity;
+      layers.splice(index + 1, 0, copy);
+      activeLayerId = copy.id;
+      renderCanvas();
+      renderLayers();
+      syncLayerControls();
+      pushHistory();
+      setStatus(() => t("paint.status.layerDuplicated", { name: copy.name }));
+    };
+
+    const deleteLayer = (): void => {
+      if (layers.length <= 1) {
+        return;
+      }
+      const active = getActiveLayer();
+      const index = layers.indexOf(active);
+      layers.splice(index, 1);
+      const next = layers[Math.min(index, layers.length - 1)];
+      activeLayerId = next.id;
+      renderCanvas();
+      renderLayers();
+      syncLayerControls();
+      pushHistory();
+      setStatus(() => t("paint.status.layerDeleted", { name: active.name }));
+    };
+
+    const moveLayer = (direction: 1 | -1): void => {
+      const active = getActiveLayer();
+      const index = layers.indexOf(active);
+      const target = index + direction;
+      if (target < 0 || target >= layers.length) {
+        return;
+      }
+      const [moved] = layers.splice(index, 1);
+      if (!moved) {
+        return;
+      }
+      layers.splice(target, 0, moved);
+      renderCanvas();
+      renderLayers();
+      syncLayerControls();
+      pushHistory();
+      setStatus(() =>
+        t(
+          direction > 0
+            ? "paint.status.layerMovedUp"
+            : "paint.status.layerMovedDown",
+          { name: moved.name },
+        ),
+      );
+    };
+
+    const renameLayer = async (): Promise<void> => {
+      const active = getActiveLayer();
+      if (!active) {
+        return;
+      }
+      const result = await ctx.dialogs.prompt({
+        title: t("paint.layerRenameTitle"),
+        message: t("paint.layerRenameMessage"),
+        defaultValue: active.name,
+        okLabel: t("paint.layerRename"),
+        cancelLabel: t("common.cancel"),
+        anchor: root,
+        classPrefix: "paint",
+      });
+      if (result === null) {
+        return;
+      }
+      const name = result.trim();
+      if (name === "" || name === active.name) {
+        return;
+      }
+      active.name = name;
+      renderLayers();
+      syncLayerControls();
+      pushHistory();
+      setStatus(() => t("paint.status.layerRenamed", { name }));
+    };
+
+    addLayerButton.addEventListener("click", addLayer);
+    duplicateLayerButton.addEventListener("click", duplicateLayer);
+    deleteLayerButton.addEventListener("click", deleteLayer);
+    upLayerButton.addEventListener("click", () => {
+      moveLayer(1);
+    });
+    downLayerButton.addEventListener("click", () => {
+      moveLayer(-1);
+    });
+    renameLayerButton.addEventListener("click", () => {
+      void renameLayer();
+    });
+    opacitySlider.addEventListener("input", () => {
+      const active = getActiveLayer();
+      if (!active) {
+        return;
+      }
+      const percent = Math.max(
+        0,
+        Math.min(100, Number.parseInt(opacitySlider.value, 10) || 0),
+      );
+      active.opacity = percent / 100;
+      opacityValue.textContent = `${percent}%`;
+      opacitySlider.setAttribute("aria-valuetext", `${percent}%`);
+      renderCanvas();
+      renderLayers();
+    });
+    opacitySlider.addEventListener("change", () => {
+      pushHistory();
+      setStatus(() =>
+        t("paint.status.layerOpacity", {
+          name: getActiveLayer().name,
+          percent: opacitySlider.value,
+        }),
+      );
+    });
+
     const encodePng = (): string | null => {
       try {
         const dataUrl = canvas.toDataURL("image/png");
@@ -884,6 +1345,7 @@ export const paintApp: AppDefinition = {
     };
 
     const writePng = async (writePath: string): Promise<boolean> => {
+      renderCanvas();
       const bytes = encodePngBytes();
       if (!bytes) {
         setStatus(() => t("paint.encodeFailed"));
@@ -916,19 +1378,30 @@ export const paintApp: AppDefinition = {
       await writePng(writePath);
     };
 
-    const loadPng = (source: string): Promise<void> =>
+    const loadPixels = (source: string): Promise<Uint8ClampedArray> =>
       new Promise((resolve, reject) => {
-        const context = getContext();
-        if (!context) {
-          reject(new Error(t("paint.canvasUnavailable")));
-          return;
-        }
         const image = new Image();
         image.onload = () => {
           try {
+            const scratch = document.createElement("canvas");
+            scratch.width = CANVAS_WIDTH;
+            scratch.height = CANVAS_HEIGHT;
+            const context = scratch.getContext("2d");
+            if (!context) {
+              reject(new Error(t("paint.canvasUnavailable")));
+              return;
+            }
             context.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
             context.drawImage(image, 0, 0);
-            resolve();
+            if (typeof context.getImageData !== "function") {
+              reject(new Error(t("paint.couldNotDecode")));
+              return;
+            }
+            resolve(
+              new Uint8ClampedArray(
+                context.getImageData(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT).data,
+              ),
+            );
           } catch (error) {
             reject(
               error instanceof Error
@@ -972,8 +1445,15 @@ export const paintApp: AppDefinition = {
         ? URL.createObjectURL(blobResult.value)
         : encodeDataUrl(bytes, "image/png");
       try {
-        await loadPng(source);
-        pushHistory();
+        const pixels = await loadPixels(source);
+        layerNameCounter = 0;
+        const layer = createLayer(nextLayerName(), pixels);
+        layers = [layer];
+        activeLayerId = layer.id;
+        resetHistory();
+        renderLayers();
+        syncLayerControls();
+        renderCanvas();
         setStatus(() =>
           t("paint.opened", { path: pathResult.value.toUpperCase() }),
         );
@@ -989,6 +1469,7 @@ export const paintApp: AppDefinition = {
     };
 
     const downloadFile = (): void => {
+      renderCanvas();
       const dataUrl = encodePng();
       if (!dataUrl) {
         setStatus(() => t("paint.encodeFailed"));
@@ -1009,12 +1490,16 @@ export const paintApp: AppDefinition = {
     };
 
     clearButton.addEventListener("click", () => {
-      const context = getContext();
-      if (!context) {
+      const active = getActiveLayer();
+      if (!active) {
         return;
       }
-      context.fillStyle = "#ffffff";
-      context.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+      // Keep the historic Clear semantics: the active layer becomes opaque
+      // white. Lower layers still show through on this layer's transparency.
+      active.data.fill(255);
+      renderCanvas();
+      renderLayers();
+      syncLayerControls();
       pushHistory();
       setStatus(() => t("paint.cleared"));
     });
@@ -1109,7 +1594,13 @@ export const paintApp: AppDefinition = {
       }
     });
 
+    const initialLayer = createLayer(nextLayerName());
+    layers = [initialLayer];
+    activeLayerId = initialLayer.id;
     resetHistory();
+    renderLayers();
+    syncLayerControls();
+    renderCanvas();
 
     root.addEventListener("dragover", (event) => {
       if (!hasFileDrag(event.dataTransfer)) {
@@ -1175,6 +1666,19 @@ export const paintApp: AppDefinition = {
         gridButton.textContent = t("paint.grid");
         gridButton.title = t("paint.gridTitle");
         canvas.setAttribute("aria-label", t("paint.canvasAria"));
+        layerPanel.setAttribute("aria-label", t("paint.layersAria"));
+        layersTitle.textContent = t("paint.layers");
+        layerList.setAttribute("aria-label", t("paint.layerListAria"));
+        addLayerButton.textContent = t("paint.layerAdd");
+        duplicateLayerButton.textContent = t("paint.layerDuplicate");
+        deleteLayerButton.textContent = t("paint.layerDelete");
+        upLayerButton.textContent = t("paint.layerUp");
+        downLayerButton.textContent = t("paint.layerDown");
+        renameLayerButton.textContent = t("paint.layerRename");
+        opacityLabel.textContent = t("paint.layerOpacity");
+        opacitySlider.setAttribute("aria-label", t("paint.layerOpacityAria"));
+        renderLayers();
+        syncLayerControls();
         status.textContent = renderStatus();
       },
       onArgs: (args) => {

@@ -1785,6 +1785,11 @@ describe("Paint app", () => {
       fillRect: vi.fn(),
       clearRect: vi.fn(),
       drawImage: vi.fn(),
+      getImageData: vi.fn(() => ({
+        data: new Uint8ClampedArray(320 * 200 * 4),
+        width: 320,
+        height: 200,
+      })),
     } as unknown as CanvasRenderingContext2D;
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
       context,
@@ -1826,6 +1831,7 @@ describe("Paint app", () => {
     expect(
       instance.root.querySelector<HTMLElement>(".paint-status")?.textContent,
     ).toContain("Opened");
+    expect(instance.root.querySelectorAll(".paint-layer")).toHaveLength(1);
   });
 
   it("rejects a VFS file that is not a PNG image", async () => {
@@ -1996,6 +2002,114 @@ describe("Paint app", () => {
       ?.click();
     paintStroke(canvas, 20, 20, 80, 20);
     expect(paintPixel(mock, 50, 20)).toEqual([255, 255, 255, 255]);
+  });
+
+  it("draws into the active layer and composites visibility and order", () => {
+    const { ctx } = createContext();
+    const mock = installPaintCanvasMock();
+    const instance = createInstance(ctx, "paint");
+    const canvas =
+      instance.root.querySelector<HTMLCanvasElement>(".paint-canvas");
+    if (!canvas) {
+      throw new Error("Paint canvas missing");
+    }
+    const swatch = (color: string): HTMLButtonElement | null =>
+      instance.root.querySelector<HTMLButtonElement>(
+        `.paint-swatch[data-color="${color}"]`,
+      );
+    expect(instance.root.querySelectorAll(".paint-layer")).toHaveLength(1);
+    swatch("#ff0000")?.click();
+    paintStroke(canvas, 10, 10, 10, 10);
+    expect(paintPixel(mock, 10, 10)).toEqual([255, 0, 0, 255]);
+
+    instance.root.querySelector<HTMLButtonElement>(".paint-layer-add")?.click();
+    expect(instance.root.querySelectorAll(".paint-layer")).toHaveLength(2);
+    expect(
+      instance.root.querySelector(".paint-layer.is-active .paint-layer-name")
+        ?.textContent,
+    ).toBe("Layer 2");
+    swatch("#0000ff")?.click();
+    paintStroke(canvas, 10, 10, 10, 10);
+    expect(paintPixel(mock, 10, 10)).toEqual([0, 0, 255, 255]);
+
+    // Hiding the top layer reveals the red pixel on the layer below.
+    instance.root
+      .querySelector<HTMLButtonElement>(
+        '.paint-layer[data-layer-id="layer-2"] .paint-layer-visible',
+      )
+      ?.click();
+    expect(paintPixel(mock, 10, 10)).toEqual([255, 0, 0, 255]);
+    instance.root
+      .querySelector<HTMLButtonElement>(
+        '.paint-layer[data-layer-id="layer-2"] .paint-layer-visible',
+      )
+      ?.click();
+    expect(paintPixel(mock, 10, 10)).toEqual([0, 0, 255, 255]);
+
+    instance.root
+      .querySelector<HTMLButtonElement>(".paint-layer-down")
+      ?.click();
+    expect(paintPixel(mock, 10, 10)).toEqual([255, 0, 0, 255]);
+    instance.root.querySelector<HTMLButtonElement>(".paint-layer-up")?.click();
+    expect(paintPixel(mock, 10, 10)).toEqual([0, 0, 255, 255]);
+  });
+
+  it("adds, duplicates, renames, adjusts, deletes and undo-redoes layers", async () => {
+    const { ctx } = createContext();
+    installPaintCanvasMock();
+    const instance = createInstance(ctx, "paint");
+    const names = (): string[] =>
+      Array.from(
+        instance.root.querySelectorAll<HTMLElement>(".paint-layer-name"),
+        (element) => element.textContent ?? "",
+      );
+    const button = (selector: string): HTMLButtonElement | null =>
+      instance.root.querySelector<HTMLButtonElement>(selector);
+
+    expect(names()).toEqual(["Layer 1"]);
+    button(".paint-layer-add")?.click();
+    expect(names()).toEqual(["Layer 2", "Layer 1"]);
+    button(".paint-undo")?.click();
+    expect(names()).toEqual(["Layer 1"]);
+    button(".paint-redo")?.click();
+    expect(names()).toEqual(["Layer 2", "Layer 1"]);
+
+    button(".paint-layer-duplicate")?.click();
+    expect(names()).toEqual(["Layer 2 copy", "Layer 2", "Layer 1"]);
+
+    button(".paint-layer-rename")?.click();
+    await tick();
+    const input = instance.root.querySelector<HTMLInputElement>(
+      ".paint-dialog-input",
+    );
+    if (!input) {
+      throw new Error("Paint rename dialog missing");
+    }
+    expect(input.value).toBe("Layer 2 copy");
+    input.value = "Background";
+    instance.root.querySelector<HTMLButtonElement>(".paint-dialog-ok")?.click();
+    await tick();
+    expect(names()).toEqual(["Background", "Layer 2", "Layer 1"]);
+
+    const opacity = instance.root.querySelector<HTMLInputElement>(
+      ".paint-layer-opacity",
+    );
+    if (!opacity) {
+      throw new Error("Paint layer opacity missing");
+    }
+    opacity.value = "40";
+    opacity.dispatchEvent(new Event("input", { bubbles: true }));
+    opacity.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(
+      instance.root.querySelector(".paint-layer-opacity-value")?.textContent,
+    ).toBe("40%");
+
+    button(".paint-layer-delete")?.click();
+    expect(names()).toEqual(["Layer 2", "Layer 1"]);
+    button(".paint-undo")?.click();
+    expect(names()).toEqual(["Background", "Layer 2", "Layer 1"]);
+    button(".paint-redo")?.click();
+    expect(names()).toEqual(["Layer 2", "Layer 1"]);
   });
 
   it("switches zoom levels and toggles the grid overlay", () => {

@@ -1026,6 +1026,125 @@
   background: #808080;
 }
 
+.paint-workspace {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+}
+
+.paint-layers {
+  flex: 0 0 160px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  padding: 4px;
+  overflow: auto;
+  border-left: 1px solid #808080;
+  background: #c0c0c0;
+}
+
+.paint-layers-title {
+  font-weight: bold;
+}
+
+.paint-layer-list {
+  flex: 1 1 auto;
+  min-height: 60px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+  background: #ffffff;
+  border: 2px solid #808080;
+}
+
+.paint-layer {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  user-select: none;
+}
+
+.paint-layer.is-active {
+  background: #000080;
+  color: #ffffff;
+}
+
+.paint-layer.is-hidden .paint-layer-name {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+
+.paint-layer:focus-visible {
+  outline: 2px solid #000080;
+  outline-offset: -2px;
+}
+
+.paint-layer.is-active:focus-visible {
+  outline-color: #ffffff;
+}
+
+.paint-layer-visible {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid #808080;
+  background: #e0e0e0;
+  color: #000000;
+  font-family: "Courier New", monospace;
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.paint-layer-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.paint-layer-opacity-badge {
+  flex: 0 0 auto;
+  font-size: 10px;
+}
+
+.paint-layer-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.paint-layer-buttons .app-button {
+  height: 20px;
+  padding: 0 5px;
+  font-size: 11px;
+}
+
+.paint-layer-opacity-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.paint-layer-opacity {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.paint-layer-opacity-value {
+  flex: 0 0 auto;
+  min-width: 34px;
+  text-align: right;
+  font-size: 11px;
+}
+
 .paint-stage {
   position: relative;
   flex: 0 0 auto;
