@@ -22,7 +22,8 @@
     "screenshots": "node scripts/capture-screenshots.mjs",
     "verify:offline": "node scripts/verify-offline.mjs",
     "verify:acceptance": "node scripts/verify-acceptance.mjs",
-    "verify:a11y": "node scripts/verify-a11y.mjs"
+    "verify:a11y": "node scripts/verify-a11y.mjs",
+    "verify:perf": "node scripts/verify-perf.mjs"
   },
   "dependencies": {
     "idb": "^8.0.4"

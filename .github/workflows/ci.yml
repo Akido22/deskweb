@@ -54,5 +54,8 @@ jobs:
       - name: Accessibility audit
         run: pnpm verify:a11y
 
+      - name: Performance budgets
+        run: pnpm verify:perf
+
       - name: Offline/PWA verification
         run: pnpm verify:offline

@@ -218,6 +218,13 @@ best-practice). Исправлены: `role="menu"` Start menu, потеря ф�
 переходе shell → GUI, вложенные интерактивные элементы во вкладках Notepad и
 слоях Paint, target-size. Отчёт — `docs/ACCESSIBILITY.md`, шаг добавлен в CI.
 
+**Статус шага 3: реализовано.** `pnpm verify:perf` (`scripts/verify-perf.mjs`)
+собирает production-бандл, замеряет размеры (entry JS ~87 kB gzip, все JS
+~89 kB, CSS ~6.7 kB), boot → shell (~263 ms) и открытие Notepad/Paint/Settings
+(~2–3 ms), сверяет с бюджетами и входит в CI. Baseline 0.13.0: entry JS
+~90 kB gzip. Ленивая загрузка приложений по замерам не требовалась и не
+внедрялась. Отчёт — `docs/PERFORMANCE.md`.
+
 ## Организация работы
 
 - Один основной чат (сессия) на этап/веху; этот чат — архив стратегической
