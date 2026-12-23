@@ -1,5 +1,7 @@
 import type { Shell } from "../shell/shell";
 import type { Vfs } from "../vfs";
+import type { EventBus } from "./bus";
+import type { AppDialogs, AppSettingsService, AppStorage } from "./services";
 
 export interface AppSize {
   w: number;
@@ -41,6 +43,14 @@ export interface AppContext {
   shell: Shell;
   apps: AppRegistry;
   window: WindowHandle;
+  /** JSON storage scoped to this application's namespace. */
+  storage: AppStorage;
+  /** Shared settings: read, update, subscribe and host-level resets. */
+  settings: AppSettingsService;
+  /** Promise-based modal dialogs owned by the host. */
+  dialogs: AppDialogs;
+  /** Process-wide event bus used for app/system events. */
+  bus: EventBus;
   /** Optional for backwards compatibility with test stubs and older hosts. */
   system?: SystemApi;
 }
@@ -64,6 +74,11 @@ export interface AppDefinition {
   minSize?: AppSize;
   resizable?: boolean;
   singleton?: boolean;
+  /**
+   * Optional complete key prefix for `AppContext.storage`. Defaults to
+   * `deskweb.app.<id>.`; set it to keep an existing key layout.
+   */
+  storageNamespace?: string;
   create(ctx: AppContext): AppInstance;
 }
 

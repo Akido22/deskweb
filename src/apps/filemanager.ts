@@ -1,11 +1,7 @@
 import type { AppDefinition } from "../kernel/apps";
 import { t } from "../i18n";
-import { FILE_OPEN_EVENT, kernelBus } from "../kernel/bus";
-import {
-  fileExtension,
-  resolveFileApp,
-  setFileAssociation,
-} from "../settings/store";
+import { FILE_OPEN_EVENT } from "../kernel/bus";
+import { fileExtension, resolveFileApp } from "../settings/store";
 import { formatVfsError } from "../shell/format";
 import type { DirEntry } from "../vfs";
 import { moveToRecycle } from "../vfs/recycle";
@@ -489,7 +485,7 @@ export const fileManagerApp: AppDefinition = {
         void navigate(resolveEntry(entry));
         return;
       }
-      kernelBus.emit(FILE_OPEN_EVENT, { path: resolveEntry(entry) });
+      ctx.bus.emit(FILE_OPEN_EVENT, { path: resolveEntry(entry) });
     };
 
     const collectFolders = async (
@@ -1022,7 +1018,7 @@ export const fileManagerApp: AppDefinition = {
       }
       closeMenu();
       const extension = fileExtension(entry.name);
-      const preferred = resolveFileApp(entry.name);
+      const preferred = resolveFileApp(entry.name, ctx.settings.get());
       dialogKind = "openWith";
       dialogTarget = entry;
       dialogBusy = false;
@@ -1121,7 +1117,7 @@ export const fileManagerApp: AppDefinition = {
         const appId = dialogAppSelect.value === "paint" ? "paint" : "notepad";
         const extension = fileExtension(target.name);
         if (dialogRemember.checked && extension.length > 0) {
-          setFileAssociation(extension, appId);
+          ctx.settings.setFileAssociation(extension, appId);
         }
         const statusRender = () =>
           t("fm.status.openedWith", {
@@ -1130,7 +1126,7 @@ export const fileManagerApp: AppDefinition = {
           });
         closeDialog();
         setStatus(statusRender);
-        kernelBus.emit(FILE_OPEN_EVENT, {
+        ctx.bus.emit(FILE_OPEN_EVENT, {
           path: resolveEntry(target),
           appId,
         });

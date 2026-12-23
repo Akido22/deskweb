@@ -10,6 +10,7 @@ import {
   type WindowHandle,
 } from "../src/kernel/apps";
 import { WINDOW_CHANGE_EVENT, kernelBus } from "../src/kernel/bus";
+import { createAppServices } from "../src/kernel/services";
 import { Shell } from "../src/shell/shell";
 import type { TerminalIO } from "../src/shell/terminalio";
 import {
@@ -57,7 +58,14 @@ function createContext(system?: SystemApi): {
   const vfs = new MemoryVfs();
   const shell = new Shell({ vfs, io: dummyIO, apps, mode: "windowed" });
   return {
-    ctx: { vfs, shell, apps, window: handle, system },
+    ctx: {
+      vfs,
+      shell,
+      apps,
+      window: handle,
+      system,
+      ...createAppServices("test", { storage: localStorage }),
+    },
     vfs,
   };
 }
@@ -67,7 +75,13 @@ function createApp(ctx: AppContext, appId: string): AppInstance {
   if (!definition) {
     throw new Error(`App ${appId} is not registered`);
   }
-  const instance = definition.create(ctx);
+  const instance = definition.create({
+    ...ctx,
+    ...createAppServices(appId, {
+      storage: localStorage,
+      storageNamespace: definition.storageNamespace,
+    }),
+  });
   document.body.append(instance.root);
   instances.push(instance);
   return instance;

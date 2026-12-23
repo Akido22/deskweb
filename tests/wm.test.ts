@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AppRegistryImpl,
+  type AppContext,
   type AppDefinition,
   type AppInstance,
 } from "../src/kernel/apps";
@@ -315,6 +316,33 @@ describe("WindowManager windows", () => {
         `.taskbar-window-button[data-window-id="${handle.id}"]`,
       ),
     ).not.toBeNull();
+  });
+
+  it("passes host services to each application context", () => {
+    const env = setupEnvironment();
+    let captured: AppContext | null = null;
+    env.apps.register({
+      id: "service-probe",
+      title: "Service probe",
+      icon: "?",
+      defaultSize: { w: 200, h: 150 },
+      storageNamespace: "deskweb.probe.",
+      create: (ctx) => {
+        captured = ctx;
+        return { root: document.createElement("div") };
+      },
+    });
+    env.wm.open("service-probe");
+    expect(captured).not.toBeNull();
+    const ctx = captured as AppContext | null;
+    if (!ctx) {
+      return;
+    }
+    ctx.storage.set("key", { value: 1 });
+    expect(localStorage.getItem("deskweb.probe.key")).toBe('{"value":1}');
+    expect(typeof ctx.settings.update).toBe("function");
+    expect(typeof ctx.dialogs.confirm).toBe("function");
+    expect(typeof ctx.bus.emit).toBe("function");
   });
 
   it("close removes the window and its taskbar button and disposes the app", () => {

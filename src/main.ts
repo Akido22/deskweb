@@ -1,5 +1,6 @@
 import "./styles/palette.css";
 import "./styles/base.css";
+import "./styles/dialogs.css";
 import "./apps/apps.css";
 import "./wm/styles.css";
 import "./styles/pwa.css";

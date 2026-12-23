@@ -2,21 +2,16 @@ import type { AppContext, AppDefinition, AppInstance } from "../kernel/apps";
 import { t } from "../i18n";
 import {
   ACCENT_PRESETS,
-  RELOAD_REQUEST_EVENT,
-  SETTINGS_CHANGED_EVENT,
   THEMES,
   THEME_ORDER,
   WALLPAPER_PRESETS,
-  WM_RESET_LAYOUT_EVENT,
-  changeSettings,
-  loadSettings,
   type ColorPreset,
   type DeskwebSettings,
   type Language,
   type StartMode,
   type ThemeName,
 } from "../settings/store";
-import { resetVfsToFactorySeed, resetWindowLayout } from "../settings/resets";
+import { resetVfsToFactorySeed } from "../settings/resets";
 import {
   BACKUP_FILENAME,
   downloadVfsBackup,
@@ -84,8 +79,7 @@ function createSettingsView(ctx: AppContext): AppInstance {
     return node;
   };
 
-  let settings: DeskwebSettings = loadSettings();
-  const win = doc.defaultView;
+  let settings: DeskwebSettings = ctx.settings.get();
 
   // --- header -----------------------------------------------------------
   const header = make("div", "settings-header");
@@ -149,7 +143,7 @@ function createSettingsView(ctx: AppContext): AppInstance {
     patch: Partial<DeskwebSettings>,
     message: string,
   ): void => {
-    settings = changeSettings(patch, doc);
+    settings = ctx.settings.update(patch);
     setStatus(message);
     refreshed();
   };
@@ -407,7 +401,7 @@ function createSettingsView(ctx: AppContext): AppInstance {
   languageSelect.value = settings.language;
   languageSelect.addEventListener("change", () => {
     const language: Language = languageSelect.value === "ru" ? "ru" : "en";
-    settings = changeSettings({ language }, doc);
+    settings = ctx.settings.update({ language });
     setStatus(
       t("settings.language.status", {
         language: language === "ru" ? t("language.ru") : t("language.en"),
@@ -489,7 +483,7 @@ function createSettingsView(ctx: AppContext): AppInstance {
         return;
       }
       setStatus(t("settings.resetVfs.restored"));
-      win?.dispatchEvent(new Event(RELOAD_REQUEST_EVENT));
+      ctx.settings.requestReload();
     })();
   });
   data.append(
@@ -608,7 +602,7 @@ function createSettingsView(ctx: AppContext): AppInstance {
       }
       pendingBackup = null;
       setStatus(t("settings.backup.restored"));
-      win?.dispatchEvent(new Event(RELOAD_REQUEST_EVENT));
+      ctx.settings.requestReload();
     })();
   });
   data.append(
@@ -640,8 +634,7 @@ function createSettingsView(ctx: AppContext): AppInstance {
   });
   layoutConfirm.yes.addEventListener("click", () => {
     setStatus(t("settings.layout.cleared"));
-    resetWindowLayout(win?.localStorage);
-    win?.dispatchEvent(new Event(WM_RESET_LAYOUT_EVENT));
+    ctx.settings.resetWindowLayout();
     layoutConfirm.panel.hidden = true;
     layoutButton.disabled = false;
   });
@@ -720,10 +713,10 @@ function createSettingsView(ctx: AppContext): AppInstance {
 
   // Keep two Settings windows (or an external change) in sync.
   const handleSettingsChanged = (): void => {
-    settings = loadSettings();
+    settings = ctx.settings.get();
     refreshed();
   };
-  win?.addEventListener(SETTINGS_CHANGED_EVENT, handleSettingsChanged);
+  const unsubscribeSettings = ctx.settings.subscribe(handleSettingsChanged);
 
   refreshed();
   const clockTimer = setInterval(updateClock, 1000);
@@ -735,7 +728,7 @@ function createSettingsView(ctx: AppContext): AppInstance {
     dispose: () => {
       clearInterval(clockTimer);
       unsubscribeInstall();
-      win?.removeEventListener(SETTINGS_CHANGED_EVENT, handleSettingsChanged);
+      unsubscribeSettings();
     },
   };
 }
@@ -753,10 +746,9 @@ export const settingsApp: AppDefinition = {
   singleton: true,
   create(ctx) {
     const doc = document;
-    const win = doc.defaultView;
     const root = doc.createElement("div");
     let view = createSettingsView(ctx);
-    let renderedLanguage = loadSettings().language;
+    let renderedLanguage = ctx.settings.get().language;
 
     const mount = (): void => {
       root.className = view.root.className;
@@ -770,7 +762,7 @@ export const settingsApp: AppDefinition = {
       const scrollTop =
         root.querySelector<HTMLElement>(".settings-sections")?.scrollTop ?? 0;
       view = createSettingsView(ctx);
-      renderedLanguage = loadSettings().language;
+      renderedLanguage = ctx.settings.get().language;
       mount();
       previous.dispose?.();
       const sections = root.querySelector<HTMLElement>(".settings-sections");
@@ -792,22 +784,22 @@ export const settingsApp: AppDefinition = {
       }
     };
     const handleSettingsChanged = (): void => {
-      if (loadSettings().language !== renderedLanguage) {
+      if (ctx.settings.get().language !== renderedLanguage) {
         rebuild(true);
       }
     };
-    win?.addEventListener(SETTINGS_CHANGED_EVENT, handleSettingsChanged);
+    const unsubscribeSettings = ctx.settings.subscribe(handleSettingsChanged);
     mount();
 
     return {
       root,
       onLanguageChange: () => {
-        if (loadSettings().language !== renderedLanguage) {
+        if (ctx.settings.get().language !== renderedLanguage) {
           rebuild(true);
         }
       },
       dispose: () => {
-        win?.removeEventListener(SETTINGS_CHANGED_EVENT, handleSettingsChanged);
+        unsubscribeSettings();
         view.dispose?.();
       },
     };

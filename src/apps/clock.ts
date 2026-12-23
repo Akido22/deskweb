@@ -1,6 +1,5 @@
 import type { AppDefinition } from "../kernel/apps";
 import { t } from "../i18n";
-import { SETTINGS_CHANGED_EVENT, loadSettings } from "../settings/store";
 import { buildCalendarMonth, shiftMonth } from "../settings/calendar";
 import { formatClockTime } from "../settings/time";
 
@@ -28,13 +27,12 @@ export const clockApp: AppDefinition = {
   minSize: { w: 300, h: 360 },
   resizable: true,
   singleton: true,
-  create() {
+  create(ctx) {
     const doc = document;
-    const win = doc.defaultView;
     const root = doc.createElement("div");
     root.className = "app-root app-clock";
 
-    let clock24 = loadSettings().clock24;
+    let clock24 = ctx.settings.get().clock24;
     let now = new Date();
     let viewYear = now.getFullYear();
     let viewMonth = now.getMonth();
@@ -159,10 +157,10 @@ export const clockApp: AppDefinition = {
     });
 
     const handleSettingsChanged = (): void => {
-      clock24 = loadSettings().clock24;
+      clock24 = ctx.settings.get().clock24;
       updateClock();
     };
-    win?.addEventListener(SETTINGS_CHANGED_EVENT, handleSettingsChanged);
+    const unsubscribeSettings = ctx.settings.subscribe(handleSettingsChanged);
 
     updateClock();
     renderCalendar();
@@ -186,7 +184,7 @@ export const clockApp: AppDefinition = {
       },
       dispose: () => {
         clearInterval(timer);
-        win?.removeEventListener(SETTINGS_CHANGED_EVENT, handleSettingsChanged);
+        unsubscribeSettings();
       },
     };
   },

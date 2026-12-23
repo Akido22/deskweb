@@ -44,7 +44,7 @@ pnpm verify:offline
 pnpm verify:acceptance
 ```
 
-Последний известный результат: 276 unit-тестов (11 файлов), 286 браузерных
+Последний известный результат: 291 unit-тест (12 файлов), 286 браузерных
 проверки в Chromium, `lint`/`format:check`/`typecheck`/`build`/`verify:offline`
 проходят. Браузерные скрипты ищут Chromium/Chrome/Edge в системе и в кэше
 Playwright (Windows/Linux/macOS); путь можно задать через `CHROME_PATH`.
@@ -100,6 +100,12 @@ service worker; offline-режим после первой загрузки по
 - 0.10.x (в ветке 0.11): Notepad спрашивает подтверждение при открытии другого
   файла поверх dirty-документа (Open, Recent, `onArgs`); ошибки VFS/shell
   локализованы через `t()` (EN/RU), имена файлов остаются как есть.
+- 0.11, шаг 1: в `AppContext` добавлены `storage`, `settings`, `dialogs`, `bus`
+  (`src/kernel/services.ts`). Storage неймспейсится (`deskweb.app.<id>.` или
+  `AppDefinition.storageNamespace`); Notepad recent переведён на `ctx.storage`,
+  Settings и Clock — на `ctx.settings`, taskmgr и File Manager — на `ctx.bus`.
+  `dialogs` (confirm/alert/prompt) реализован и покрыт тестами, но встроенные
+  приложения пока используют собственные панели подтверждения.
 
 ## 4. Архитектурная карта
 
@@ -116,7 +122,8 @@ service worker; offline-режим после первой загрузки по
 - `src/apps/` — реализации приложений; `index.ts` регистрирует их.
 - `src/settings/` — настройки v2 + миграция v1, темы, время, backup, reset,
   календарь.
-- `src/kernel/` — `AppRegistry`, типы `AppContext`, event bus.
+- `src/kernel/` — `AppRegistry`, типы `AppContext`, event bus и host-сервисы
+  (`services.ts`: storage/settings/dialogs/bus, фабрика `createAppServices`).
 - `src/i18n.ts` — словари EN/RU и `t()`.
 - `src/pwa/` — install prompt и update/offline баннеры.
 - `scripts/verify-acceptance.mjs` — большой сквозной сценарий в Chromium.
@@ -229,7 +236,8 @@ service worker; offline-режим после первой загрузки по
    платформа с элементами инструмента. Подробный план — `docs/ROADMAP.md`.
    Ближайшая веха — 0.11 «ядро платформы»: сервисы в `AppContext`, App SDK,
    бинарный VFS (схема v2), i18n-неймспейсы. Ветка `release/0.11.0-beige`
-   создана от `v0.10.0`.
+   создана от `v0.10.0`. Сервисы AppContext уже внедрены (см. выше); следующий
+   шаг — публичный App SDK и регистрация внешних приложений.
 
 ## 9. Полезные команды
 

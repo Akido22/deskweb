@@ -1,0 +1,67 @@
+/* Host-owned modal dialogs from AppContext.dialogs. */
+.deskweb-dialog-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.deskweb-dialog {
+  box-sizing: border-box;
+  width: min(90vw, 420px);
+  padding: 12px;
+  color: var(--color-window-inactive-fg, #000000);
+  background: var(--color-window-bg, #c0c0c0);
+  border: 2px solid var(--color-window-border, #000000);
+  box-shadow: 4px 4px 0 var(--color-window-shadow, #808080);
+}
+
+.deskweb-dialog-title {
+  margin-bottom: 8px;
+  font-weight: 700;
+}
+
+.deskweb-dialog-message {
+  margin-bottom: 12px;
+  white-space: pre-wrap;
+}
+
+.deskweb-dialog-input {
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: 12px;
+  padding: 4px 6px;
+  font: inherit;
+  color: #000000;
+  background: #ffffff;
+  border: 1px solid #808080;
+}
+
+.deskweb-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.deskweb-dialog:focus {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .deskweb-dialog {
+    animation: deskweb-dialog-appear 80ms ease-out;
+  }
+}
+
+@keyframes deskweb-dialog-appear {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}

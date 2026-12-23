@@ -1,10 +1,11 @@
 import type { AppDefinition } from "../kernel/apps";
 import { formatVfsError } from "../shell/format";
 import { t } from "../i18n";
+import type { AppStorage } from "../kernel/services";
 
 const INITIAL_PATH = "C:\\DESKWEB\\DOCS\\README.TXT";
 const NEW_DOCUMENT_PATH = "C:\\UNTITLED.TXT";
-const RECENT_STORAGE_KEY = "deskweb.notepad.recent";
+const RECENT_STORAGE_KEY = "recent";
 const RECENT_LIMIT = 8;
 /** Must match the line-height used by .notepad-editor and .notepad-lines. */
 const LINE_HEIGHT = 18;
@@ -30,43 +31,31 @@ function filePathFromArgs(args: unknown): string | null {
   return null;
 }
 
-function loadRecentFiles(): string[] {
-  try {
-    const stored = window.localStorage.getItem(RECENT_STORAGE_KEY);
-    if (!stored) {
-      return [];
-    }
-    const parsed: unknown = JSON.parse(stored);
-    if (!Array.isArray(parsed)) {
-      return [];
-    }
-    const result: string[] = [];
-    for (const entry of parsed) {
-      if (typeof entry !== "string" || entry.trim() === "") {
-        continue;
-      }
-      const duplicate = result.some(
-        (existing) => existing.toLowerCase() === entry.toLowerCase(),
-      );
-      if (!duplicate) {
-        result.push(entry);
-      }
-      if (result.length >= RECENT_LIMIT) {
-        break;
-      }
-    }
-    return result;
-  } catch {
+function loadRecentFiles(storage: AppStorage): string[] {
+  const parsed: unknown = storage.get<unknown>(RECENT_STORAGE_KEY, []);
+  if (!Array.isArray(parsed)) {
     return [];
   }
+  const result: string[] = [];
+  for (const entry of parsed) {
+    if (typeof entry !== "string" || entry.trim() === "") {
+      continue;
+    }
+    const duplicate = result.some(
+      (existing) => existing.toLowerCase() === entry.toLowerCase(),
+    );
+    if (!duplicate) {
+      result.push(entry);
+    }
+    if (result.length >= RECENT_LIMIT) {
+      break;
+    }
+  }
+  return result;
 }
 
-function persistRecentFiles(paths: string[]): void {
-  try {
-    window.localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify(paths));
-  } catch {
-    // Storage can be unavailable; the list still works for this window.
-  }
+function persistRecentFiles(storage: AppStorage, paths: string[]): void {
+  storage.set(RECENT_STORAGE_KEY, paths);
 }
 
 /** Notepad: open and save UTF-8 text files through the VFS. */
@@ -80,6 +69,8 @@ export const notepadApp: AppDefinition = {
   minSize: { w: 320, h: 220 },
   resizable: true,
   singleton: true,
+  // Keep the pre-0.11 key so existing recent-file lists survive the upgrade.
+  storageNamespace: "deskweb.notepad.",
   create(ctx) {
     const root = document.createElement("div");
     root.className = "app-root app-notepad";
@@ -315,7 +306,7 @@ export const notepadApp: AppDefinition = {
     let dialogBusy = false;
     /** File to load after the user confirms discarding unsaved changes. */
     let pendingOpenPath: string | null = null;
-    let recentFiles = loadRecentFiles();
+    let recentFiles = loadRecentFiles(ctx.storage);
     let renderStatus: () => string = () => t("notepad.ready");
 
     const setStatus = (render: () => string): void => {
@@ -353,7 +344,7 @@ export const notepadApp: AppDefinition = {
         filePath,
         ...recentFiles.filter((entry) => entry.toLowerCase() !== lower),
       ].slice(0, RECENT_LIMIT);
-      persistRecentFiles(recentFiles);
+      persistRecentFiles(ctx.storage, recentFiles);
       renderRecent();
     };
 

@@ -38,6 +38,7 @@ export const ENGLISH_TRANSLATIONS: Readonly<Record<string, string>> = {
   // --- shared ------------------------------------------------------------
   "common.ready": "Ready.",
   "common.cancel": "Cancel",
+  "common.ok": "OK",
   "common.refresh": "Refresh",
   "common.restore": "Restore",
   "common.file": "File",
@@ -533,6 +534,7 @@ export const RUSSIAN_TRANSLATIONS: Readonly<Record<string, string>> = {
   // --- shared ------------------------------------------------------------
   "common.ready": "Готово.",
   "common.cancel": "Отмена",
+  "common.ok": "ОК",
   "common.refresh": "Обновить",
   "common.restore": "Восстановить",
   "common.file": "Файл",

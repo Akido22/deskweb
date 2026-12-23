@@ -7,6 +7,7 @@ import {
   type WindowHandle,
 } from "../src/kernel/apps";
 import { FILE_OPEN_EVENT, kernelBus } from "../src/kernel/bus";
+import { createAppServices } from "../src/kernel/services";
 import { setLanguage, t } from "../src/i18n";
 import { loadSettings } from "../src/settings/store";
 import { Shell } from "../src/shell/shell";
@@ -45,7 +46,13 @@ function createContext(): TestContext {
   const vfs = new MemoryVfs();
   const shell = new Shell({ vfs, io: dummyIO, apps, mode: "windowed" });
   return {
-    ctx: { vfs, shell, apps, window: handle },
+    ctx: {
+      vfs,
+      shell,
+      apps,
+      window: handle,
+      ...createAppServices("test", { storage: localStorage }),
+    },
     vfs,
     apps,
     handle,
@@ -57,7 +64,13 @@ function createInstance(ctx: AppContext, appId: string): AppInstance {
   if (!definition) {
     throw new Error(`App ${appId} is not registered`);
   }
-  const instance = definition.create(ctx);
+  const instance = definition.create({
+    ...ctx,
+    ...createAppServices(appId, {
+      storage: localStorage,
+      storageNamespace: definition.storageNamespace,
+    }),
+  });
   document.body.append(instance.root);
   instances.push(instance);
   return instance;

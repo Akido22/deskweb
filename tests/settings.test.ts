@@ -6,6 +6,7 @@ import {
   type AppInstance,
   type WindowHandle,
 } from "../src/kernel/apps";
+import { createAppServices } from "../src/kernel/services";
 import {
   DEFAULT_SETTINGS,
   LEGACY_SETTINGS_STORAGE_KEY,
@@ -59,7 +60,13 @@ function createContext(): AppContext {
   registerApps(apps);
   const vfs = new MemoryVfs();
   const shell = new Shell({ vfs, io: dummyIO, apps, mode: "windowed" });
-  return { vfs, shell, apps, window: handle };
+  return {
+    vfs,
+    shell,
+    apps,
+    window: handle,
+    ...createAppServices("settings", { storage: localStorage }),
+  };
 }
 
 interface SettingsUi {

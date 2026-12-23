@@ -6,6 +6,7 @@ import type {
   WindowHandle,
 } from "../kernel/apps";
 import { WINDOW_CHANGE_EVENT, kernelBus } from "../kernel/bus";
+import { createAppServices } from "../kernel/services";
 import { t } from "../i18n";
 import {
   SETTINGS_CHANGED_EVENT,
@@ -608,6 +609,9 @@ export class WindowManagerImpl implements WindowManager {
       shell: this.shell,
       apps: this.apps,
       window: handle,
+      ...createAppServices(def.id, {
+        storageNamespace: def.storageNamespace,
+      }),
       system: {
         listWindows: () => this.list(),
         closeWindow: (windowId: string) => {

@@ -15,6 +15,7 @@ import {
   type AppContext,
   type WindowHandle,
 } from "../src/kernel/apps";
+import { createAppServices } from "../src/kernel/services";
 import {
   SETTINGS_STORAGE_KEY,
   changeSettings,
@@ -50,7 +51,13 @@ function createContext(): AppContext {
   const apps = new AppRegistryImpl();
   const vfs = new MemoryVfs();
   const shell = new Shell({ vfs, io: dummyIo, apps, mode: "windowed" });
-  return { vfs, shell, apps, window: handle };
+  return {
+    vfs,
+    shell,
+    apps,
+    window: handle,
+    ...createAppServices("settings", { storage: localStorage }),
+  };
 }
 
 function setStoredLanguage(language: "en" | "ru"): void {

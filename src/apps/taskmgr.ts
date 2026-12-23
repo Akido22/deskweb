@@ -1,5 +1,5 @@
 import type { AppDefinition, SystemWindow } from "../kernel/apps";
-import { WINDOW_CHANGE_EVENT, kernelBus } from "../kernel/bus";
+import { WINDOW_CHANGE_EVENT } from "../kernel/bus";
 import { t } from "../i18n";
 
 function windowState(windowInfo: SystemWindow): string {
@@ -220,7 +220,7 @@ export const taskManagerApp: AppDefinition = {
         : t("taskmgr.endedUntitled", { id: targetId });
     });
 
-    const offWindowChange = kernelBus.on(WINDOW_CHANGE_EVENT, () => {
+    const offWindowChange = ctx.bus.on(WINDOW_CHANGE_EVENT, () => {
       refresh();
     });
     const timer = setInterval(refresh, 3000);
