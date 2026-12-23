@@ -161,6 +161,7 @@ describe("i18n", () => {
       expect(headings).toEqual([
         "Оформление",
         "Система",
+        "Профили",
         "Данные",
         "Горячие клавиши",
       ]);
@@ -202,7 +203,13 @@ describe("i18n", () => {
         Array.from(instance.root.querySelectorAll(".settings-heading")).map(
           (heading) => heading.textContent,
         ),
-      ).toEqual(["Оформление", "Система", "Данные", "Горячие клавиши"]);
+      ).toEqual([
+        "Оформление",
+        "Система",
+        "Профили",
+        "Данные",
+        "Горячие клавиши",
+      ]);
       const rebuiltSelect = instance.root.querySelector<HTMLSelectElement>(
         ".settings-language-select",
       );

@@ -2270,7 +2270,7 @@ try {
     activeTitlebarBg,
   );
   const appearanceStored = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem("deskweb.settings.v2") ?? "{}"),
+    JSON.parse(localStorage.getItem("deskweb.settings.v3") ?? "{}"),
   );
   check(
     appearanceStored.theme === "classic" &&
@@ -2281,7 +2281,7 @@ try {
 
   await page.locator('.settings-start-mode[value="gui"]').check();
   const startModeStored = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem("deskweb.settings.v2") ?? "{}"),
+    JSON.parse(localStorage.getItem("deskweb.settings.v3") ?? "{}"),
   );
   check(
     startModeStored.startMode === "gui",
@@ -2348,7 +2348,7 @@ try {
   await page.locator('.settings-wallpaper[data-wallpaper="auto"]').click();
   await page.locator('.settings-accent[data-accent="#000080"]').click();
   const defaultsStored = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem("deskweb.settings.v2") ?? "{}"),
+    JSON.parse(localStorage.getItem("deskweb.settings.v3") ?? "{}"),
   );
   check(
     defaultsStored.theme === "beige" &&
@@ -2561,7 +2561,7 @@ try {
   await openViaStart("settings");
   await page.locator(".settings-language-select").selectOption("ru");
   const russianStored = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem("deskweb.settings.v2") ?? "{}"),
+    JSON.parse(localStorage.getItem("deskweb.settings.v3") ?? "{}"),
   );
   check(
     russianStored.language === "ru",
@@ -2598,7 +2598,7 @@ try {
   // Return to English so the remaining scenarios run with the stock strings.
   await page.locator(".settings-language-select").selectOption("en");
   const englishStored = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem("deskweb.settings.v2") ?? "{}"),
+    JSON.parse(localStorage.getItem("deskweb.settings.v3") ?? "{}"),
   );
   check(englishStored.language === "en", "Switching back to English is stored");
   check(

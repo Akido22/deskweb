@@ -3,6 +3,7 @@ import { t } from "../i18n";
 import { Shell } from "../shell/shell";
 import { DomTerminalIO } from "../shell/terminalio";
 import { IndexedDbVfs, MemoryVfs, type Vfs } from "../vfs";
+import { profileVfsDbName } from "../profiles/store";
 import {
   BIOS_LOGO,
   READY_PROMPT,
@@ -289,7 +290,9 @@ class BootSession {
     backend: "idb" | "memory";
   }> {
     try {
-      const vfs = await IndexedDbVfs.create();
+      const vfs = await IndexedDbVfs.create({
+        dbName: profileVfsDbName(),
+      });
       return { vfs, backend: "idb" };
     } catch (error) {
       console.warn(

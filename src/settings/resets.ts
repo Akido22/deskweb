@@ -9,6 +9,7 @@
 
 import { MemoryVfs, type Result, type Vfs } from "../vfs";
 import { WM_LAYOUT_STORAGE_KEY } from "../wm/layout";
+import { profileKey } from "../profiles/store";
 
 interface FlushableVfs extends Vfs {
   flush?: () => Promise<void>;
@@ -40,7 +41,7 @@ export function resetWindowLayout(storage?: Storage): void {
     return;
   }
   try {
-    store.removeItem(WM_LAYOUT_STORAGE_KEY);
+    store.removeItem(profileKey(WM_LAYOUT_STORAGE_KEY));
   } catch {
     // Storage unavailable: nothing to clear.
   }

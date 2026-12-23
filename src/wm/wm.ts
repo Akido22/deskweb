@@ -8,6 +8,7 @@ import type {
 import { WINDOW_CHANGE_EVENT, kernelBus } from "../kernel/bus";
 import { createAppServices } from "../kernel/services";
 import { t } from "../i18n";
+import { profileKey } from "../profiles/store";
 import {
   SETTINGS_CHANGED_EVENT,
   loadSettings,
@@ -845,7 +846,7 @@ export class WindowManagerImpl implements WindowManager {
     const payload = serializeLayout(this.mode, windows);
     try {
       this.win.localStorage.setItem(
-        WM_LAYOUT_STORAGE_KEY,
+        profileKey(WM_LAYOUT_STORAGE_KEY),
         JSON.stringify(payload),
       );
       return success();
@@ -864,7 +865,7 @@ export class WindowManagerImpl implements WindowManager {
 
     let raw: string | null;
     try {
-      raw = this.win.localStorage.getItem(WM_LAYOUT_STORAGE_KEY);
+      raw = this.win.localStorage.getItem(profileKey(WM_LAYOUT_STORAGE_KEY));
     } catch (error) {
       console.warn(`[wm] Failed to read layout: ${describeError(error)}`);
       this.resetDesktop();
@@ -966,7 +967,7 @@ export class WindowManagerImpl implements WindowManager {
     this.nextWindowNumber = 1;
     this.openSequence = 0;
     try {
-      this.win?.localStorage.removeItem(WM_LAYOUT_STORAGE_KEY);
+      this.win?.localStorage.removeItem(profileKey(WM_LAYOUT_STORAGE_KEY));
     } catch (error) {
       console.warn(`[wm] Failed to clear layout: ${describeError(error)}`);
     }

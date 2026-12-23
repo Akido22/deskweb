@@ -21,6 +21,15 @@ import {
 import { SHORTCUTS } from "../settings/shortcuts";
 import { formatSettingsDateTime } from "../settings/time";
 import { installPrompt, type InstallSnapshot } from "../pwa/install";
+import {
+  DEFAULT_PROFILE_ID,
+  PROFILE_SWITCH_EVENT,
+  createProfile,
+  deleteProfile,
+  getActiveProfileId,
+  loadProfiles,
+  renameProfile,
+} from "../profiles/store";
 
 function themeLabel(theme: ThemeName): string {
   return t(`settings.theme.${theme}`);
@@ -337,6 +346,24 @@ function createSettingsView(ctx: AppContext): AppInstance {
   clockLabel.append(clockToggle, t("settings.clock24"));
   system.append(clockLabel);
 
+  const sessionToggle = make(
+    "input",
+    "settings-session-toggle",
+  ) as HTMLInputElement;
+  sessionToggle.type = "checkbox";
+  sessionToggle.checked = settings.restoreSession;
+  sessionToggle.addEventListener("change", () => {
+    applyChange(
+      { restoreSession: sessionToggle.checked },
+      sessionToggle.checked
+        ? t("settings.status.restoreSessionOn")
+        : t("settings.status.restoreSessionOff"),
+    );
+  });
+  const sessionLabel = make("label", "settings-check-label");
+  sessionLabel.append(sessionToggle, t("settings.restoreSession"));
+  system.append(sessionLabel, createHelp(t("settings.restoreSession.help")));
+
   // Installability is captured by the PWA controller in main.ts. Settings
   // only reflects the current state and offers the browser prompt.
   const installControl = make("div", "settings-install");
@@ -414,6 +441,123 @@ function createSettingsView(ctx: AppContext): AppInstance {
     createHelp(t("settings.language.help")),
   );
   system.append(createHelp(t("settings.systemHelp")));
+
+  // --- Profiles ----------------------------------------------------------
+  const { body: profilesBody } = createSection(
+    "profiles",
+    t("settings.section.profiles"),
+  );
+  const profileSelect = make(
+    "select",
+    "settings-select settings-profile-select",
+  ) as HTMLSelectElement;
+  profileSelect.setAttribute("aria-label", t("settings.profile.current"));
+  const profileActions = make("div", "settings-profile-actions");
+  profileActions.append(profileSelect);
+  const profileCreateRow = make("div", "settings-profile-create");
+  const profileCreateInput = make(
+    "input",
+    "settings-profile-name",
+  ) as HTMLInputElement;
+  profileCreateInput.type = "text";
+  profileCreateInput.placeholder = t("settings.profile.namePlaceholder");
+  profileCreateInput.setAttribute(
+    "aria-label",
+    t("settings.profile.namePlaceholder"),
+  );
+  const profileCreateButton = createButton(
+    "app-button settings-profile-create-button",
+    t("settings.profile.create"),
+  );
+  profileCreateRow.append(profileCreateInput, profileCreateButton);
+  const profileRenameRow = make("div", "settings-profile-rename");
+  const profileRenameInput = make(
+    "input",
+    "settings-profile-rename-input",
+  ) as HTMLInputElement;
+  profileRenameInput.type = "text";
+  profileRenameInput.setAttribute(
+    "aria-label",
+    t("settings.profile.renameAria"),
+  );
+  const profileRenameButton = createButton(
+    "app-button settings-profile-rename-button",
+    t("settings.profile.rename"),
+  );
+  const profileDeleteButton = createButton(
+    "app-button settings-profile-delete",
+    t("settings.profile.delete"),
+  );
+  profileRenameRow.append(
+    profileRenameInput,
+    profileRenameButton,
+    profileDeleteButton,
+  );
+
+  const renderProfiles = (): void => {
+    const profiles = loadProfiles();
+    const activeId = getActiveProfileId();
+    profileSelect.replaceChildren();
+    for (const profile of profiles) {
+      const option = doc.createElement("option");
+      option.value = profile.id;
+      option.textContent = profile.name;
+      profileSelect.append(option);
+    }
+    profileSelect.value = activeId;
+    const active = profiles.find((profile) => profile.id === activeId);
+    profileRenameInput.value = active?.name ?? "";
+    profileDeleteButton.disabled = activeId === DEFAULT_PROFILE_ID;
+  };
+  profileSelect.addEventListener("change", () => {
+    const id = profileSelect.value;
+    setStatus(t("settings.profile.switching"));
+    doc.defaultView?.dispatchEvent(
+      new CustomEvent(PROFILE_SWITCH_EVENT, { detail: { id } }),
+    );
+  });
+  profileCreateButton.addEventListener("click", () => {
+    const profile = createProfile(profileCreateInput.value);
+    profileCreateInput.value = "";
+    renderProfiles();
+    setStatus(t("settings.profile.created", { name: profile.name }));
+  });
+  profileRenameButton.addEventListener("click", () => {
+    const id = getActiveProfileId();
+    if (!renameProfile(id, profileRenameInput.value)) {
+      setStatus(t("settings.profile.renameFailed"));
+      return;
+    }
+    renderProfiles();
+    setStatus(t("settings.profile.renamed"));
+  });
+  profileDeleteButton.addEventListener("click", () => {
+    const id = getActiveProfileId();
+    if (id === DEFAULT_PROFILE_ID) {
+      return;
+    }
+    void ctx.dialogs
+      .confirm({
+        title: t("settings.profile.delete"),
+        message: t("settings.profile.deleteConfirm"),
+        okLabel: t("settings.profile.delete"),
+      })
+      .then((confirmed) => {
+        if (!confirmed) {
+          return;
+        }
+        deleteProfile(id);
+        renderProfiles();
+        setStatus(t("settings.profile.deleted"));
+      });
+  });
+  renderProfiles();
+  profilesBody.append(
+    createRow(t("settings.profile.current"), profileActions),
+    createRow(t("settings.profile.create"), profileCreateRow),
+    createRow(t("settings.profile.rename"), profileRenameRow),
+    createHelp(t("settings.profile.help")),
+  );
 
   // --- Data -------------------------------------------------------------
   const { body: data } = createSection("data", t("settings.section.data"));
@@ -707,6 +851,7 @@ function createSettingsView(ctx: AppContext): AppInstance {
       radio.checked = radio.value === settings.startMode;
     }
     clockToggle.checked = settings.clock24;
+    sessionToggle.checked = settings.restoreSession;
     languageSelect.value = settings.language;
     updateClock();
   };

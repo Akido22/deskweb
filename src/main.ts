@@ -31,6 +31,7 @@ import {
 } from "./settings/store";
 import { createWindowManager } from "./wm/wm";
 import { ensureDeskWebGlobal, installExternalApps } from "./sdk";
+import { PROFILE_SWITCH_EVENT, setActiveProfileId } from "./profiles/store";
 
 function isAppOpenEvent(payload: unknown): payload is AppOpenEvent {
   return (
@@ -184,6 +185,24 @@ if (root) {
       // Settings data actions ask the host page to reset the layout.
       window.addEventListener(RELOAD_REQUEST_EVENT, () => {
         window.location.reload();
+      });
+      window.addEventListener(PROFILE_SWITCH_EVENT, (event) => {
+        const id = (event as CustomEvent<{ id?: unknown }>).detail?.id;
+        if (typeof id !== "string") {
+          return;
+        }
+        void (async () => {
+          await wm.saveLayout();
+          const flushable = context.vfs as typeof context.vfs & {
+            flush?: () => Promise<void>;
+          };
+          if (typeof flushable.flush === "function") {
+            await flushable.flush().catch(() => undefined);
+          }
+          if (setActiveProfileId(id)) {
+            window.location.reload();
+          }
+        })();
       });
       window.addEventListener(WM_RESET_LAYOUT_EVENT, () => {
         wm.resetLayout();

@@ -7,6 +7,7 @@
  */
 
 import { parseLine } from "./parser";
+import { profileKey } from "../profiles/store";
 
 export const SHELL_STATE_STORAGE_KEY = "deskweb.shell.state";
 export const SHELL_STATE_VERSION = 1;
@@ -65,7 +66,7 @@ export function loadShellState(): ShellState {
     if (typeof localStorage === "undefined") {
       return state;
     }
-    raw = localStorage.getItem(SHELL_STATE_STORAGE_KEY);
+    raw = localStorage.getItem(profileKey(SHELL_STATE_STORAGE_KEY));
   } catch (error) {
     console.warn(
       `[shell] Failed to load saved state: ${error instanceof Error ? error.message : String(error)}`,
@@ -154,7 +155,7 @@ export function saveShellState(state: ShellState): void {
       return;
     }
     localStorage.setItem(
-      SHELL_STATE_STORAGE_KEY,
+      profileKey(SHELL_STATE_STORAGE_KEY),
       JSON.stringify({
         version: SHELL_STATE_VERSION,
         variables: Object.fromEntries(variableEntries),

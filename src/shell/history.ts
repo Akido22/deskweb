@@ -2,6 +2,8 @@
  * Shell command history: a 100-entry ring buffer persisted in localStorage.
  */
 
+import { profileKey } from "../profiles/store";
+
 export const HISTORY_STORAGE_KEY = "deskweb.shell.history";
 export const MAX_HISTORY_ENTRIES = 100;
 
@@ -11,7 +13,7 @@ export class CommandHistory {
   private cursor = 0;
   private readonly storageKey: string;
 
-  constructor(storageKey = HISTORY_STORAGE_KEY) {
+  constructor(storageKey = profileKey(HISTORY_STORAGE_KEY)) {
     this.storageKey = storageKey;
     this.items = this.load();
     this.cursor = this.items.length;

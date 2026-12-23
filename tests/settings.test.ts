@@ -158,7 +158,7 @@ describe("settings store", () => {
     });
   });
 
-  it("migrates legacy v1 settings to the v2 record", () => {
+  it("migrates legacy v1 settings to the current record", () => {
     localStorage.setItem(
       LEGACY_SETTINGS_STORAGE_KEY,
       JSON.stringify({
@@ -173,7 +173,7 @@ describe("settings store", () => {
 
     const loaded = loadSettings();
     expect(loaded).toMatchObject({
-      version: 2,
+      version: 3,
       theme: "classic",
       wallpaper: "#123456",
       accent: "#abcdef",
@@ -186,7 +186,7 @@ describe("settings store", () => {
     expect(
       JSON.parse(localStorage.getItem(SETTINGS_STORAGE_KEY) ?? "{}"),
     ).toMatchObject({
-      version: 2,
+      version: 3,
       theme: "classic",
     });
   });
@@ -438,7 +438,13 @@ describe("Settings app", () => {
       root.querySelectorAll<HTMLElement>("[data-settings-section]"),
       (section) => section.dataset["settingsSection"],
     );
-    expect(sections).toEqual(["appearance", "system", "data", "shortcuts"]);
+    expect(sections).toEqual([
+      "appearance",
+      "system",
+      "profiles",
+      "data",
+      "shortcuts",
+    ]);
 
     expect(root.querySelectorAll(".settings-shortcut").length).toBe(
       SHORTCUTS.length,

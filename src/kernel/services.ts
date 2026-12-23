@@ -18,6 +18,8 @@ import {
 } from "../settings/store";
 import { resetWindowLayout as resetStoredWindowLayout } from "../settings/resets";
 import { kernelBus, type EventBus } from "./bus";
+import { getActiveProfileId, profileKey } from "../profiles/store";
+import type { Vfs } from "../vfs";
 
 /** JSON storage scoped to one application. */
 export interface AppStorage {
@@ -82,6 +84,8 @@ export interface AppServicesOptions {
   storageNamespace?: string;
   document?: Document;
   bus?: EventBus;
+  /** Virtual filesystem for host file dialogs (browsing). */
+  vfs?: Vfs;
 }
 
 function defaultStorage(): Storage | null {
@@ -361,7 +365,10 @@ export function createAppServices(
   const doc = options.document ?? document;
   const store =
     options.storage === undefined ? defaultStorage() : options.storage;
-  const prefix = options.storageNamespace ?? `deskweb.app.${appId}.`;
+  const prefix = profileKey(
+    options.storageNamespace ?? `deskweb.app.${appId}.`,
+    getActiveProfileId(store ?? undefined),
+  );
   return {
     storage: createStorage(prefix, store),
     settings: createSettings(doc, store ?? undefined),

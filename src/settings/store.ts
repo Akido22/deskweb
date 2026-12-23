@@ -6,12 +6,14 @@
  * look and the classic DOS start-up.
  */
 
+import { getActiveProfileId, profileKey } from "../profiles/store";
+
 export type ThemeName = "beige" | "classic";
 export type StartMode = "dos" | "gui";
 export type Language = "en" | "ru";
 
 /** Schema version written to localStorage and embedded in the record. */
-export const SETTINGS_SCHEMA_VERSION = 2;
+export const SETTINGS_SCHEMA_VERSION = 3;
 
 export interface DeskwebSettings {
   version: typeof SETTINGS_SCHEMA_VERSION;
@@ -28,11 +30,19 @@ export interface DeskwebSettings {
   pinnedApps: string[];
   /** Lower-case extension (without dot) → application id. */
   fileAssociations: Record<string, string>;
+  /** Reopen the windows of the previous session after a page reload. */
+  restoreSession: boolean;
 }
 
-export const SETTINGS_STORAGE_KEY = "deskweb.settings.v2";
+export const SETTINGS_STORAGE_KEY = "deskweb.settings.v3";
+/** Legacy locations, migrated to the current key on first load. */
+export const SETTINGS_STORAGE_KEY_V2 = "deskweb.settings.v2";
 /** Read-only legacy location, migrated to the current key on first load. */
 export const LEGACY_SETTINGS_STORAGE_KEY = "deskweb.settings.v1";
+const LEGACY_SETTINGS_STORAGE_KEYS: readonly string[] = [
+  SETTINGS_STORAGE_KEY_V2,
+  LEGACY_SETTINGS_STORAGE_KEY,
+];
 
 /** DeskWeb applications that may be pinned or used as file handlers. */
 export const PINNABLE_APP_IDS: readonly string[] = [
@@ -91,6 +101,7 @@ export const DEFAULT_SETTINGS: DeskwebSettings = {
   language: "en",
   pinnedApps: [],
   fileAssociations: { ...DEFAULT_FILE_ASSOCIATIONS },
+  restoreSession: true,
 };
 
 export interface ThemeDefinition {
@@ -262,6 +273,7 @@ function cloneDefaults(): DeskwebSettings {
     ...DEFAULT_SETTINGS,
     pinnedApps: [...DEFAULT_SETTINGS.pinnedApps],
     fileAssociations: { ...DEFAULT_SETTINGS.fileAssociations },
+    restoreSession: DEFAULT_SETTINGS.restoreSession,
   };
 }
 
@@ -286,6 +298,10 @@ export function normalizeSettings(value: unknown): DeskwebSettings {
     value["language"] === "ru" || value["language"] === "en"
       ? value["language"]
       : DEFAULT_SETTINGS.language;
+  const restoreSession =
+    typeof value["restoreSession"] === "boolean"
+      ? value["restoreSession"]
+      : DEFAULT_SETTINGS.restoreSession;
 
   return {
     version: SETTINGS_SCHEMA_VERSION,
@@ -297,6 +313,7 @@ export function normalizeSettings(value: unknown): DeskwebSettings {
     language,
     pinnedApps: normalizePinnedApps(value["pinnedApps"]),
     fileAssociations: normalizeFileAssociations(value["fileAssociations"]),
+    restoreSession,
   };
 }
 
@@ -344,21 +361,31 @@ export function loadSettings(storage?: Storage): DeskwebSettings {
   if (!store) {
     return cloneDefaults();
   }
-  const current = readStoredValue(store, SETTINGS_STORAGE_KEY);
+  const profileId = getActiveProfileId(store);
+  const current = readStoredValue(
+    store,
+    profileKey(SETTINGS_STORAGE_KEY, profileId),
+  );
   if (current.found) {
     return normalizeSettings(current.value);
   }
-  const legacy = readStoredValue(store, LEGACY_SETTINGS_STORAGE_KEY);
-  if (!legacy.found) {
-    return cloneDefaults();
+  for (const legacyKey of LEGACY_SETTINGS_STORAGE_KEYS) {
+    const legacy = readStoredValue(store, profileKey(legacyKey, profileId));
+    if (!legacy.found) {
+      continue;
+    }
+    const migrated = normalizeSettings(legacy.value);
+    try {
+      store.setItem(
+        profileKey(SETTINGS_STORAGE_KEY, profileId),
+        JSON.stringify(migrated),
+      );
+    } catch {
+      // Keep working from the migrated in-memory record when storage is full.
+    }
+    return migrated;
   }
-  const migrated = normalizeSettings(legacy.value);
-  try {
-    store.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(migrated));
-  } catch {
-    // Keep working from the migrated in-memory record when storage is full.
-  }
-  return migrated;
+  return cloneDefaults();
 }
 
 /** Persist a normalised settings record. Storage failures are non-fatal. */
@@ -370,7 +397,10 @@ export function saveSettings(
   const store = resolveStorage(storage);
   if (store) {
     try {
-      store.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(normalized));
+      store.setItem(
+        profileKey(SETTINGS_STORAGE_KEY, getActiveProfileId(store)),
+        JSON.stringify(normalized),
+      );
     } catch {
       // Private mode / quota: keep the in-memory defaults rather than crash.
     }
