@@ -92,7 +92,8 @@ registerExternalApp(helloApp);
   `localStorage` напрямую.
 - `settings` — чтение/обновление/подписка на настройки, file associations,
   сброс раскладки и запрос reload.
-- `dialogs` — `confirm`, `alert`, `prompt` (Promise-API, хост-модалки).
+- `dialogs` — `confirm`, `alert`, `prompt` и файловые диалоги `openFile` /
+  `saveFile` (Promise-API, хост-модалки с обзором VFS).
 - `bus` — событийная шина (`on`/`off`/`emit`).
 
 ## Правила
@@ -103,3 +104,25 @@ registerExternalApp(helloApp);
 - После `onArgs` обновляйте уже открытое окно (для `singleton`-приложений).
 - Стили приложений должны быть scoped под собственным классом-префиксом
   `.app-<id>`.
+
+## Файловые диалоги
+
+```ts
+const path = await ctx.dialogs.openFile({ startPath: "C:\\DESKWEB" });
+if (path !== null) {
+  // путь уже проверен на существование; приложение нормализует его через VFS
+}
+
+const target = await ctx.dialogs.saveFile({
+  title: "Save as",
+  startPath: "C:\\DESKWEB\\DOCS\\DRAWING.PNG",
+});
+```
+
+`openFile` возвращает `null` при отмене и не пропускает несуществующие файлы
+или папки. `saveFile` разрешает новый путь, но не позволяет сохранить поверх
+папки. Оба диалога поддерживают `title`, `message`, `startPath` и `pathAria`;
+клавиатура (Enter/Escape/Tab) и ARIA-роли обеспечиваются хостом. Для
+встроенных приложений можно передать `anchor` (куда монтировать оверлей) и
+`classPrefix` (совместимый префикс классов), но сторонним приложениям это не
+требуется.

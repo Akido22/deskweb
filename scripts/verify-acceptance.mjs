@@ -1815,10 +1815,10 @@ try {
   await fmOps.locator('.fm-entry[data-name="SAMPLE.TXT"]').click();
   await fmOps.locator(".fm-delete").click();
   await fmOps
-    .locator(".fm-dialog-overlay")
+    .locator(".deskweb-dialog-overlay")
     .waitFor({ state: "visible", timeout: 5_000 });
   const deleteMessage =
-    (await fmOps.locator(".fm-dialog-message").textContent()) ?? "";
+    (await fmOps.locator(".deskweb-dialog-message").textContent()) ?? "";
   check(
     deleteMessage.includes("SAMPLE.TXT"),
     "Delete asks for confirmation and names the target",
@@ -1826,7 +1826,7 @@ try {
   );
   await page.keyboard.press("Escape");
   check(
-    await fmOps.locator(".fm-dialog-overlay").isHidden(),
+    await fmOps.locator(".deskweb-dialog-overlay").isHidden(),
     "Escape cancels the delete confirmation",
   );
   check(
@@ -1840,7 +1840,7 @@ try {
     cancelStatus,
   );
   await fmOps.locator(".fm-delete").click();
-  await fmOps.locator(".fm-dialog-ok").click();
+  await fmOps.locator(".deskweb-dialog-ok").click();
   await fmOps
     .locator('.fm-entry[data-name="SAMPLE.TXT"]')
     .waitFor({ state: "detached", timeout: 5_000 });
@@ -1978,7 +1978,7 @@ try {
   );
   await fmRecycle.locator('.fm-entry[data-name="SAMPLE.TXT" i]').click();
   await fmRecycle.locator(".fm-delete").click();
-  await fmRecycle.locator(".fm-dialog-ok").click();
+  await fmRecycle.locator(".deskweb-dialog-ok").click();
   await fmRecycle
     .locator('.fm-entry[data-name="SAMPLE.TXT" i]')
     .waitFor({ state: "detached", timeout: 5_000 });

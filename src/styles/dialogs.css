@@ -65,3 +65,50 @@
     opacity: 1;
   }
 }
+
+/* Host file dialog: directory browser shared by Notepad, Paint and others. */
+.deskweb-file-dialog-browser {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 6px;
+  border: 1px solid #808080;
+  background: #ffffff;
+}
+
+.deskweb-file-dialog-browser-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 2px;
+  background: #c0c0c0;
+  border-bottom: 1px solid #808080;
+}
+
+.deskweb-file-dialog-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 140px;
+  overflow: auto;
+}
+
+.deskweb-file-dialog-entry {
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #000000;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.deskweb-file-dialog-entry:hover,
+.deskweb-file-dialog-entry:focus-visible {
+  background: var(--color-accent, #000080);
+  color: #ffffff;
+}
+
+.deskweb-file-dialog-empty {
+  padding: 6px;
+  color: #404040;
+}

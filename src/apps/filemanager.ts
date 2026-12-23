@@ -1024,23 +1024,41 @@ export const fileManagerApp: AppDefinition = {
       }
       closeMenu();
       const target = selected;
-      dialogKind = "delete";
-      dialogTarget = target;
-      dialogBusy = false;
-      dialogTitle.textContent = t("fm.delete");
-      dialogMessage.textContent =
-        target.type === "dir"
-          ? t("fm.delete.confirmFolder", { name: target.name })
-          : t("fm.delete.confirmFile", { name: target.name });
-      dialogInput.hidden = true;
-      dialogAppSelect.hidden = true;
-      dialogRememberLabel.hidden = true;
-      dialogInput.value = "";
-      dialogError.textContent = "";
-      dialogOk.textContent = t("fm.delete");
-      dialogCancel.textContent = t("common.cancel");
-      dialogOverlay.hidden = false;
-      dialogOk.focus();
+      void (async () => {
+        const confirmed = await ctx.dialogs.confirm({
+          title: t("fm.delete"),
+          message:
+            target.type === "dir"
+              ? t("fm.delete.confirmFolder", { name: target.name })
+              : t("fm.delete.confirmFile", { name: target.name }),
+          okLabel: t("fm.delete"),
+          cancelLabel: t("common.cancel"),
+          anchor: root,
+        });
+        if (!confirmed) {
+          setStatus(() => t("fm.status.deleteCancelled"));
+          return;
+        }
+        const targetPath = resolveEntry(target);
+        const result = await moveToRecycle(ctx.vfs, targetPath);
+        if (!result.ok) {
+          setStatus(() => formatVfsError(result.error));
+          return;
+        }
+        if (
+          clipboard &&
+          (clipboard.path === targetPath ||
+            clipboard.path.startsWith(`${targetPath}\\`))
+        ) {
+          setClipboard(null);
+        }
+        const statusRender = () =>
+          t("fm.status.deleted", {
+            path: targetPath.toUpperCase(),
+          });
+        setStatus(statusRender);
+        await refresh({ status: statusRender });
+      })();
     };
 
     const openWithDialog = (entry: DirEntry): void => {

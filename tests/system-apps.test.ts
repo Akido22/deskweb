@@ -411,7 +411,9 @@ describe("File Manager and Recycle Bin UI", () => {
       .querySelector<HTMLButtonElement>('.fm-entry[data-name="KEEP.TXT"]')
       ?.click();
     fileManager.root.querySelector<HTMLButtonElement>(".fm-delete")?.click();
-    fileManager.root.querySelector<HTMLButtonElement>(".fm-dialog-ok")?.click();
+    fileManager.root
+      .querySelector<HTMLButtonElement>(".deskweb-dialog-ok")
+      ?.click();
     await tick();
     expect(await vfs.stat("C:\\KEEP.TXT")).toMatchObject({ ok: false });
     expect(await loadRecycleItems(vfs)).toHaveLength(1);

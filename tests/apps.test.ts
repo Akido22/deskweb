@@ -172,6 +172,10 @@ describe("Notepad app", () => {
     pathInput.value = "C:\\DESKWEB\\DOCS\\README.TXT";
     openButton.click();
     await tick();
+    instance.root
+      .querySelector<HTMLButtonElement>(".notepad-dialog-ok")
+      ?.click();
+    await tick();
     expect(editor.value).toBe("Welcome to DeskWeb 0.11.0 «Beige»");
     expect(status?.textContent).toContain("Opened");
 
@@ -208,6 +212,14 @@ describe("Notepad app", () => {
       instance.root.querySelector<HTMLTextAreaElement>(".notepad-editor");
     const newButton =
       instance.root.querySelector<HTMLButtonElement>(".notepad-new");
+    if (!editor || !newButton) {
+      throw new Error("Notepad New controls missing");
+    }
+    editor.value = "unsaved";
+    editor.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(instance.root.dataset.dirty).toBe("true");
+
+    newButton.click();
     const overlay = instance.root.querySelector<HTMLElement>(
       ".notepad-dialog-overlay",
     );
@@ -216,24 +228,22 @@ describe("Notepad app", () => {
     );
     const confirm =
       instance.root.querySelector<HTMLButtonElement>(".notepad-dialog-ok");
-    if (!editor || !newButton || !overlay || !cancel || !confirm) {
-      throw new Error("Notepad New controls missing");
+    if (!overlay || !cancel || !confirm) {
+      throw new Error("Notepad New confirmation missing");
     }
-    editor.value = "unsaved";
-    editor.dispatchEvent(new Event("input", { bubbles: true }));
-    expect(instance.root.dataset.dirty).toBe("true");
-
-    newButton.click();
     expect(overlay.hidden).toBe(false);
     expect(
       instance.root.querySelector(".notepad-dialog-message")?.textContent,
     ).toContain("Discard");
     cancel.click();
-    expect(overlay.hidden).toBe(true);
+    expect(instance.root.querySelector(".notepad-dialog-overlay")).toBeNull();
     expect(editor.value).toBe("unsaved");
 
     newButton.click();
-    confirm.click();
+    await tick();
+    instance.root
+      .querySelector<HTMLButtonElement>(".notepad-dialog-ok")
+      ?.click();
     await tick();
     expect(editor.value).toBe("");
     expect(
@@ -256,47 +266,46 @@ describe("Notepad app", () => {
       instance.root.querySelector<HTMLInputElement>(".notepad-path");
     const openButton =
       instance.root.querySelector<HTMLButtonElement>(".notepad-open");
-    const overlay = instance.root.querySelector<HTMLElement>(
-      ".notepad-dialog-overlay",
-    );
-    const cancel = instance.root.querySelector<HTMLButtonElement>(
-      ".notepad-dialog-cancel",
-    );
-    const confirm =
-      instance.root.querySelector<HTMLButtonElement>(".notepad-dialog-ok");
-    if (
-      !editor ||
-      !pathInput ||
-      !openButton ||
-      !overlay ||
-      !cancel ||
-      !confirm
-    ) {
+    if (!editor || !pathInput || !openButton) {
       throw new Error("Notepad Open controls missing");
     }
+    const clickDialog = async (selector: string): Promise<void> => {
+      await tick();
+      instance.root.querySelector<HTMLButtonElement>(selector)?.click();
+      await tick();
+    };
 
     pathInput.value = "C:\\first.txt";
     openButton.click();
-    await tick();
+    await clickDialog(".notepad-dialog-ok");
     expect(editor.value).toBe("first document");
 
     editor.value = "unsaved edit";
     editor.dispatchEvent(new Event("input", { bubbles: true }));
     pathInput.value = "C:\\second.txt";
     openButton.click();
+    await clickDialog(".notepad-dialog-ok");
+    const overlay = instance.root.querySelector<HTMLElement>(
+      ".notepad-dialog-overlay",
+    );
+    if (!overlay) {
+      throw new Error("Discard confirmation missing");
+    }
     expect(overlay.hidden).toBe(false);
-    await tick();
     expect(editor.value).toBe("unsaved edit");
 
-    cancel.click();
-    expect(overlay.hidden).toBe(true);
+    instance.root
+      .querySelector<HTMLButtonElement>(".notepad-dialog-cancel")
+      ?.click();
+    await tick();
+    expect(instance.root.querySelector(".notepad-dialog-overlay")).toBeNull();
     expect(editor.value).toBe("unsaved edit");
     expect(pathInput.value).toBe("C:\\second.txt");
 
     openButton.click();
-    confirm.click();
-    await tick();
-    expect(overlay.hidden).toBe(true);
+    await clickDialog(".notepad-dialog-ok");
+    await clickDialog(".notepad-dialog-ok");
+    expect(instance.root.querySelector(".notepad-dialog-overlay")).toBeNull();
     expect(editor.value).toBe("second document");
     expect(instance.root.dataset.dirty).toBe("false");
   });
@@ -308,6 +317,14 @@ describe("Notepad app", () => {
       instance.root.querySelector<HTMLTextAreaElement>(".notepad-editor");
     const saveAs =
       instance.root.querySelector<HTMLButtonElement>(".notepad-save-as");
+    if (!editor || !saveAs) {
+      throw new Error("Notepad Save As controls missing");
+    }
+    editor.value = "saved as body";
+    editor.dispatchEvent(new Event("input", { bubbles: true }));
+
+    saveAs.click();
+    await tick();
     const overlay = instance.root.querySelector<HTMLElement>(
       ".notepad-dialog-overlay",
     );
@@ -319,18 +336,14 @@ describe("Notepad app", () => {
     const dialogError = instance.root.querySelector<HTMLElement>(
       ".notepad-dialog-error",
     );
-    if (!editor || !saveAs || !overlay || !dialogInput || !dialogOk) {
-      throw new Error("Notepad Save As controls missing");
+    if (!overlay || !dialogInput || !dialogOk) {
+      throw new Error("Notepad Save As dialog missing");
     }
-    editor.value = "saved as body";
-    editor.dispatchEvent(new Event("input", { bubbles: true }));
-
-    saveAs.click();
     expect(overlay.hidden).toBe(false);
     dialogInput.value = "";
     dialogOk.click();
     await tick();
-    expect(dialogError?.textContent).toContain("Path cannot be empty");
+    expect(dialogError?.textContent).toContain("Enter a file path");
     expect(overlay.hidden).toBe(false);
 
     dialogInput.value = "C:\\saved-as.txt";
@@ -340,7 +353,7 @@ describe("Notepad app", () => {
       ok: true,
       value: "saved as body",
     });
-    expect(overlay.hidden).toBe(true);
+    expect(instance.root.querySelector(".notepad-dialog-overlay")).toBeNull();
     expect(
       instance.root.querySelector<HTMLInputElement>(".notepad-path")?.value,
     ).toBe("C:\\saved-as.txt");
@@ -579,7 +592,9 @@ describe("Notepad app", () => {
     expect(editor.value).toBe("");
     expect(pathInput.value).toBe("C:\\UNTITLED.TXT");
     press(editor, "o");
-    expect(document.activeElement).toBe(pathInput);
+    expect(
+      instance.root.querySelector<HTMLElement>(".notepad-dialog-overlay"),
+    ).not.toBeNull();
 
     const outside = document.createElement("div");
     document.body.append(outside);
@@ -729,7 +744,9 @@ describe("File Manager app", () => {
 
     findEntry("TESTDIR")?.click();
     instance.root.querySelector<HTMLButtonElement>(".fm-delete")?.click();
-    instance.root.querySelector<HTMLButtonElement>(".fm-dialog-ok")?.click();
+    instance.root
+      .querySelector<HTMLButtonElement>(".deskweb-dialog-ok")
+      ?.click();
     await tick();
     expect(findEntry("TESTDIR")).toBeUndefined();
   });
@@ -1046,15 +1063,17 @@ describe("File Manager app", () => {
     const status = instance.root.querySelector<HTMLElement>(".fm-status");
     row?.click();
     instance.root.querySelector<HTMLButtonElement>(".fm-delete")?.click();
-    const dialogBox = instance.root.querySelector<HTMLElement>(".fm-dialog");
-    const dialogOverlay =
-      instance.root.querySelector<HTMLElement>(".fm-dialog-overlay");
+    const dialogBox =
+      instance.root.querySelector<HTMLElement>(".deskweb-dialog");
+    const dialogOverlay = instance.root.querySelector<HTMLElement>(
+      ".deskweb-dialog-overlay",
+    );
     if (!dialogBox || !dialogOverlay) {
       throw new Error("Delete dialog missing");
     }
     expect(dialogOverlay.hidden).toBe(false);
     expect(
-      instance.root.querySelector<HTMLElement>(".fm-dialog-message")
+      instance.root.querySelector<HTMLElement>(".deskweb-dialog-message")
         ?.textContent,
     ).toContain("KEEP.TXT");
 
@@ -1066,7 +1085,7 @@ describe("File Manager app", () => {
       }),
     );
     await tick();
-    expect(dialogOverlay.hidden).toBe(true);
+    expect(instance.root.querySelector(".deskweb-dialog-overlay")).toBeNull();
     expect(status?.textContent).toBe("Delete cancelled");
     expect(await vfs.stat("C:\\KEEP.TXT")).toMatchObject({ ok: true });
     expect(
@@ -1074,7 +1093,9 @@ describe("File Manager app", () => {
     ).not.toBeNull();
 
     instance.root.querySelector<HTMLButtonElement>(".fm-delete")?.click();
-    instance.root.querySelector<HTMLButtonElement>(".fm-dialog-ok")?.click();
+    instance.root
+      .querySelector<HTMLButtonElement>(".deskweb-dialog-ok")
+      ?.click();
     await tick();
     expect(await vfs.stat("C:\\KEEP.TXT")).toMatchObject({ ok: false });
     expect(
@@ -1524,6 +1545,8 @@ describe("Paint app", () => {
     pathInput.value = "C:\\DESKWEB\\DOCS\\BROKEN.PNG";
     openButton.click();
     await tick();
+    instance.root.querySelector<HTMLButtonElement>(".paint-dialog-ok")?.click();
+    await tick();
     expect(status?.textContent).toContain("Invalid image");
   });
 
@@ -1711,34 +1734,33 @@ describe("Paint app", () => {
     const instance = createInstance(ctx, "paint");
     const saveAs =
       instance.root.querySelector<HTMLButtonElement>(".paint-save-as");
-    const overlay = instance.root.querySelector<HTMLElement>(
-      ".paint-dialog-overlay",
-    );
-    const dialogInput = instance.root.querySelector<HTMLInputElement>(
-      ".paint-dialog-input",
-    );
-    const dialogOk =
-      instance.root.querySelector<HTMLButtonElement>(".paint-dialog-ok");
-    const dialogTitle = instance.root.querySelector<HTMLElement>(
-      ".paint-dialog-title",
-    );
     const pathInput =
       instance.root.querySelector<HTMLInputElement>(".paint-path");
-    if (
-      !saveAs ||
-      !overlay ||
-      !dialogInput ||
-      !dialogOk ||
-      !dialogTitle ||
-      !pathInput
-    ) {
+    if (!saveAs || !pathInput) {
       throw new Error("Paint Save As controls missing");
     }
+    const openSaveDialog = async (): Promise<void> => {
+      saveAs.click();
+      await tick();
+    };
+    const fillSaveDialog = (path: string): void => {
+      const dialogInput = instance.root.querySelector<HTMLInputElement>(
+        ".paint-dialog-input",
+      );
+      if (!dialogInput) {
+        throw new Error("Paint Save As input missing");
+      }
+      dialogInput.value = path;
+      instance.root
+        .querySelector<HTMLButtonElement>(".paint-dialog-ok")
+        ?.click();
+    };
 
-    saveAs.click();
-    expect(overlay.hidden).toBe(false);
-    dialogInput.value = "C:\\DESKWEB\\DOCS\\ONE.PNG";
-    dialogOk.click();
+    await openSaveDialog();
+    expect(
+      instance.root.querySelector<HTMLElement>(".paint-dialog-overlay"),
+    ).not.toBeNull();
+    fillSaveDialog("C:\\DESKWEB\\DOCS\\ONE.PNG");
     await tick();
     const one = await vfs.readBinary("C:\\DESKWEB\\DOCS\\ONE.PNG");
     expect(one.ok).toBe(true);
@@ -1746,11 +1768,10 @@ describe("Paint app", () => {
       expect(Array.from(new Uint8Array(one.value))).toEqual([0, 0, 0]);
     }
     expect(pathInput.value).toBe("C:\\DESKWEB\\DOCS\\ONE.PNG");
-    expect(overlay.hidden).toBe(true);
+    expect(instance.root.querySelector(".paint-dialog-overlay")).toBeNull();
 
-    saveAs.click();
-    dialogInput.value = "C:\\DESKWEB\\DOCS\\TWO.PNG";
-    dialogOk.click();
+    await openSaveDialog();
+    fillSaveDialog("C:\\DESKWEB\\DOCS\\TWO.PNG");
     await tick();
     const two = await vfs.readBinary("C:\\DESKWEB\\DOCS\\TWO.PNG");
     expect(two.ok).toBe(true);
@@ -1768,21 +1789,21 @@ describe("Paint app", () => {
       new Uint8Array([1, 1, 1, 1]),
       { mime: "image/png" },
     );
-    saveAs.click();
-    dialogInput.value = "C:\\DESKWEB\\DOCS\\TWO.PNG";
-    dialogOk.click();
+    await openSaveDialog();
+    fillSaveDialog("C:\\DESKWEB\\DOCS\\TWO.PNG");
     await tick();
-    expect(overlay.hidden).toBe(false);
-    expect(dialogTitle.textContent).toContain("Overwrite");
-    expect(dialogInput.hidden).toBe(true);
-    dialogOk.click();
+    expect(
+      instance.root.querySelector<HTMLElement>(".paint-dialog-title")
+        ?.textContent,
+    ).toContain("Overwrite");
+    instance.root.querySelector<HTMLButtonElement>(".paint-dialog-ok")?.click();
     await tick();
     const overwritten = await vfs.readBinary("C:\\DESKWEB\\DOCS\\TWO.PNG");
     expect(overwritten.ok).toBe(true);
     if (overwritten.ok) {
       expect(Array.from(new Uint8Array(overwritten.value))).toEqual([0, 0, 0]);
     }
-    expect(overlay.hidden).toBe(true);
+    expect(instance.root.querySelector(".paint-dialog-overlay")).toBeNull();
   });
 });
 

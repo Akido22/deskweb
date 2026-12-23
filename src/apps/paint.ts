@@ -302,54 +302,7 @@ export const paintApp: AppDefinition = {
     status.className = "paint-status";
     status.textContent = t("paint.ready");
 
-    const dialogOverlay = document.createElement("div");
-    dialogOverlay.className = "paint-dialog-overlay";
-    dialogOverlay.hidden = true;
-
-    const dialogBox = document.createElement("div");
-    dialogBox.className = "paint-dialog";
-    dialogBox.setAttribute("role", "dialog");
-    dialogBox.setAttribute("aria-modal", "true");
-
-    const dialogTitle = document.createElement("div");
-    dialogTitle.className = "paint-dialog-title";
-
-    const dialogMessage = document.createElement("div");
-    dialogMessage.className = "paint-dialog-message";
-
-    const dialogInput = document.createElement("input");
-    dialogInput.className = "paint-dialog-input";
-    dialogInput.type = "text";
-    dialogInput.spellcheck = false;
-    dialogInput.setAttribute("aria-label", t("paint.saveAsPathAria"));
-
-    const dialogError = document.createElement("div");
-    dialogError.className = "paint-dialog-error";
-
-    const dialogActions = document.createElement("div");
-    dialogActions.className = "paint-dialog-actions";
-
-    const dialogOk = document.createElement("button");
-    dialogOk.type = "button";
-    dialogOk.className = "app-button paint-dialog-ok";
-    dialogOk.textContent = t("paint.save");
-
-    const dialogCancel = document.createElement("button");
-    dialogCancel.type = "button";
-    dialogCancel.className = "app-button paint-dialog-cancel";
-    dialogCancel.textContent = t("common.cancel");
-
-    dialogActions.append(dialogOk, dialogCancel);
-    dialogBox.append(
-      dialogTitle,
-      dialogMessage,
-      dialogInput,
-      dialogError,
-      dialogActions,
-    );
-    dialogOverlay.append(dialogBox);
-
-    root.append(toolbar, canvasWrap, status, dialogOverlay);
+    root.append(toolbar, canvasWrap, status);
 
     let currentColor = "#000000";
     let currentTool: PaintTool = "pencil";
@@ -362,8 +315,6 @@ export const paintApp: AppDefinition = {
     let shapeStartY = 0;
     let shapeSnapshot: ImageData | null = null;
     let cachedContext: CanvasRenderingContext2D | null | undefined;
-    let dialogMode: "save-as" | "overwrite" | null = null;
-    let pendingSavePath = "";
     let history: ImageData[] = [];
     let historyIndex = -1;
     let renderStatus: () => string = () => t("paint.ready");
@@ -1068,75 +1019,49 @@ export const paintApp: AppDefinition = {
       setStatus(() => t("paint.cleared"));
     });
 
-    const closeDialog = (): void => {
-      dialogOverlay.hidden = true;
-      dialogMode = null;
-      pendingSavePath = "";
-      dialogError.textContent = "";
-    };
-
-    const openSaveAsDialog = (): void => {
-      dialogMode = "save-as";
-      pendingSavePath = "";
-      dialogTitle.textContent = t("paint.saveAsTitle");
-      dialogMessage.textContent = t("paint.saveAsMessage");
-      dialogInput.hidden = false;
-      dialogInput.value = pathInput.value;
-      dialogInput.setAttribute("aria-label", t("paint.saveAsPathAria"));
-      dialogError.textContent = "";
-      dialogOk.textContent = t("paint.save");
-      dialogOverlay.hidden = false;
-      dialogInput.focus();
-      dialogInput.select();
-    };
-
-    const openOverwriteDialog = (writePath: string): void => {
-      dialogMode = "overwrite";
-      pendingSavePath = writePath;
-      dialogTitle.textContent = t("paint.overwriteTitle");
-      dialogMessage.textContent = t("paint.overwriteMessage", {
-        path: writePath,
+    const promptSaveAs = async (): Promise<void> => {
+      const chosen = await ctx.dialogs.saveFile({
+        title: t("paint.saveAsTitle"),
+        message: t("paint.saveAsMessage"),
+        startPath: pathInput.value,
+        pathAria: t("paint.saveAsPathAria"),
+        anchor: root,
+        classPrefix: "paint",
       });
-      dialogInput.hidden = true;
-      dialogError.textContent = "";
-      dialogOk.textContent = t("paint.overwrite");
-      dialogOverlay.hidden = false;
-      dialogOk.focus();
-    };
-
-    const confirmSaveAs = async (): Promise<void> => {
-      if (dialogMode === null) {
+      if (chosen === null) {
         return;
       }
-      if (dialogMode === "overwrite") {
-        const writePath = pendingSavePath;
-        const saved = await writePng(writePath);
-        if (saved) {
-          pathInput.value = writePath;
-          closeDialog();
-        } else {
-          dialogError.textContent = status.textContent ?? "";
-        }
-        return;
-      }
-      const pathResult = ctx.vfs.normalize(dialogInput.value, "c:\\");
-      if (!pathResult.ok) {
-        dialogError.textContent = formatVfsError(pathResult.error);
-        return;
-      }
-      const target = withPngExtension(pathResult.value);
-      const writePath = target.toUpperCase();
+      const writePath = withPngExtension(chosen).toUpperCase();
       const existing = await ctx.vfs.exists(writePath);
       if (existing.ok && existing.value) {
-        openOverwriteDialog(writePath);
-        return;
+        const overwrite = await ctx.dialogs.confirm({
+          title: t("paint.overwriteTitle"),
+          message: t("paint.overwriteMessage", { path: writePath }),
+          okLabel: t("paint.overwrite"),
+          cancelLabel: t("common.cancel"),
+          anchor: root,
+          classPrefix: "paint",
+        });
+        if (!overwrite) {
+          return;
+        }
       }
       const saved = await writePng(writePath);
       if (saved) {
         pathInput.value = writePath;
-        closeDialog();
-      } else {
-        dialogError.textContent = status.textContent ?? "";
+      }
+    };
+
+    const promptOpen = async (): Promise<void> => {
+      const chosen = await ctx.dialogs.openFile({
+        title: t("paint.open"),
+        startPath: pathInput.value,
+        pathAria: t("paint.imagePathAria"),
+        anchor: root,
+        classPrefix: "paint",
+      });
+      if (chosen !== null) {
+        await openPath(chosen);
       }
     };
 
@@ -1144,48 +1069,23 @@ export const paintApp: AppDefinition = {
       void saveFile();
     });
     saveAsButton.addEventListener("click", () => {
-      openSaveAsDialog();
+      void promptSaveAs();
     });
     openButton.addEventListener("click", () => {
-      void openPath();
+      void promptOpen();
     });
     downloadButton.addEventListener("click", downloadFile);
     undoButton.addEventListener("click", undo);
     redoButton.addEventListener("click", redo);
 
-    dialogOk.addEventListener("click", () => {
-      void confirmSaveAs();
-    });
-    dialogCancel.addEventListener("click", closeDialog);
-    dialogInput.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") {
-        event.preventDefault();
-        void confirmSaveAs();
-      } else if (event.key === "Escape") {
-        event.preventDefault();
-        event.stopPropagation();
-        closeDialog();
-      }
-    });
-    dialogBox.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        event.stopPropagation();
-        closeDialog();
-      }
-    });
-
     pathInput.addEventListener("keydown", (event) => {
       if (event.key === "Enter") {
         event.preventDefault();
-        void openPath();
+        void promptOpen();
       }
     });
 
     root.addEventListener("keydown", (event) => {
-      if (dialogMode !== null) {
-        return;
-      }
       const target = event.target;
       if (
         target instanceof HTMLInputElement ||
@@ -1275,19 +1175,6 @@ export const paintApp: AppDefinition = {
         gridButton.textContent = t("paint.grid");
         gridButton.title = t("paint.gridTitle");
         canvas.setAttribute("aria-label", t("paint.canvasAria"));
-        dialogInput.setAttribute("aria-label", t("paint.saveAsPathAria"));
-        dialogCancel.textContent = t("common.cancel");
-        if (dialogMode === "save-as") {
-          dialogTitle.textContent = t("paint.saveAsTitle");
-          dialogMessage.textContent = t("paint.saveAsMessage");
-          dialogOk.textContent = t("paint.save");
-        } else if (dialogMode === "overwrite") {
-          dialogTitle.textContent = t("paint.overwriteTitle");
-          dialogMessage.textContent = t("paint.overwriteMessage", {
-            path: pendingSavePath,
-          });
-          dialogOk.textContent = t("paint.overwrite");
-        }
         status.textContent = renderStatus();
       },
       onArgs: (args) => {

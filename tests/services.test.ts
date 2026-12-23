@@ -7,6 +7,7 @@ import {
   loadSettings,
 } from "../src/settings/store";
 import { WM_LAYOUT_STORAGE_KEY } from "../src/wm/layout";
+import { MemoryVfs } from "../src/vfs";
 
 beforeEach(() => {
   localStorage.clear();
@@ -192,6 +193,49 @@ describe("AppContext dialogs service", () => {
       .querySelector<HTMLButtonElement>(".deskweb-dialog-cancel")
       ?.click();
     await expect(declined).resolves.toBeNull();
+  });
+
+  it("opens files through the host VFS browser", async () => {
+    const vfs = new MemoryVfs();
+    await vfs.mkdir("C:\\DOCS");
+    await vfs.writeFile("C:\\DOCS\\A.TXT", "a");
+    const services = createAppServices("dialogs", {
+      storage: localStorage,
+      vfs,
+    });
+    const pending = services.dialogs.openFile({ startPath: "C:\\DOCS" });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const entry = document.querySelector<HTMLButtonElement>(
+      '.deskweb-file-dialog-entry[data-name="A.TXT"]',
+    );
+    expect(entry).not.toBeNull();
+    entry?.click();
+    document.querySelector<HTMLButtonElement>(".deskweb-dialog-ok")?.click();
+    await expect(pending).resolves.toBe("c:\\docs\\A.TXT");
+  });
+
+  it("saves to a typed path and rejects an empty one", async () => {
+    const vfs = new MemoryVfs();
+    const services = createAppServices("dialogs", {
+      storage: localStorage,
+      vfs,
+    });
+    const pending = services.dialogs.saveFile({ startPath: "C:\\" });
+    const input = document.querySelector<HTMLInputElement>(
+      ".deskweb-dialog-input",
+    );
+    if (!input) {
+      throw new Error("File dialog input missing");
+    }
+    input.value = "";
+    document.querySelector<HTMLButtonElement>(".deskweb-dialog-ok")?.click();
+    await Promise.resolve();
+    expect(
+      document.querySelector<HTMLElement>(".deskweb-dialog-error")?.textContent,
+    ).toContain("Enter a file path");
+    input.value = "C:\\NEW.TXT";
+    document.querySelector<HTMLButtonElement>(".deskweb-dialog-ok")?.click();
+    await expect(pending).resolves.toBe("C:\\NEW.TXT");
   });
 });
 

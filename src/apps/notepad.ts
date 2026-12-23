@@ -247,66 +247,9 @@ export const notepadApp: AppDefinition = {
 
     status.append(statusText, dirtyBadge);
 
-    const dialogOverlay = document.createElement("div");
-    dialogOverlay.className = "notepad-dialog-overlay";
-    dialogOverlay.hidden = true;
-
-    const dialogBox = document.createElement("div");
-    dialogBox.className = "notepad-dialog";
-    dialogBox.setAttribute("role", "dialog");
-    dialogBox.setAttribute("aria-modal", "true");
-
-    const dialogTitle = document.createElement("div");
-    dialogTitle.className = "notepad-dialog-title";
-
-    const dialogMessage = document.createElement("div");
-    dialogMessage.className = "notepad-dialog-message";
-
-    const dialogInput = document.createElement("input");
-    dialogInput.className = "notepad-dialog-input";
-    dialogInput.type = "text";
-    dialogInput.spellcheck = false;
-    dialogInput.setAttribute("aria-label", t("notepad.filePathAria"));
-
-    const dialogError = document.createElement("div");
-    dialogError.className = "notepad-dialog-error";
-
-    const dialogActions = document.createElement("div");
-    dialogActions.className = "notepad-dialog-actions";
-
-    const dialogOk = document.createElement("button");
-    dialogOk.type = "button";
-    dialogOk.className = "app-button notepad-dialog-ok";
-
-    const dialogCancel = document.createElement("button");
-    dialogCancel.type = "button";
-    dialogCancel.className = "app-button notepad-dialog-cancel";
-    dialogCancel.textContent = t("common.cancel");
-
-    dialogActions.append(dialogOk, dialogCancel);
-    dialogBox.append(
-      dialogTitle,
-      dialogMessage,
-      dialogInput,
-      dialogError,
-      dialogActions,
-    );
-    dialogOverlay.append(dialogBox);
-
-    root.append(
-      toolbar,
-      options,
-      searchPanel,
-      editorArea,
-      status,
-      dialogOverlay,
-    );
+    root.append(toolbar, options, searchPanel, editorArea, status);
 
     let dirty = false;
-    let dialogKind: "discard" | "save-as" | null = null;
-    let dialogBusy = false;
-    /** File to load after the user confirms discarding unsaved changes. */
-    let pendingOpenPath: string | null = null;
     let recentFiles = loadRecentFiles(ctx.storage);
     let renderStatus: () => string = () => t("notepad.ready");
 
@@ -423,17 +366,44 @@ export const notepadApp: AppDefinition = {
       );
     };
 
-    const requestOpen = (rawPath: string): void => {
-      if (dirty) {
-        pendingOpenPath = rawPath;
-        openDialog("discard");
-        return;
+    const confirmDiscard = async (): Promise<boolean> => {
+      if (!dirty) {
+        return true;
       }
-      void openPath(rawPath);
+      return ctx.dialogs.confirm({
+        title: t("notepad.unsavedTitle"),
+        message: t("notepad.discardMessage"),
+        okLabel: t("notepad.discard"),
+        cancelLabel: t("common.cancel"),
+        anchor: root,
+        classPrefix: "notepad",
+      });
     };
 
-    const openFile = (): void => {
-      requestOpen(pathInput.value);
+    const requestOpen = (rawPath: string): void => {
+      if (!dirty) {
+        void openPath(rawPath);
+        return;
+      }
+      void (async () => {
+        if (!(await confirmDiscard())) {
+          return;
+        }
+        await openPath(rawPath);
+      })();
+    };
+
+    const openFile = async (): Promise<void> => {
+      const chosen = await ctx.dialogs.openFile({
+        title: t("notepad.open"),
+        startPath: pathInput.value,
+        pathAria: t("notepad.filePathAria"),
+        anchor: root,
+        classPrefix: "notepad",
+      });
+      if (chosen !== null) {
+        requestOpen(chosen);
+      }
     };
 
     const saveFile = async (): Promise<void> => {
@@ -457,110 +427,34 @@ export const notepadApp: AppDefinition = {
       );
     };
 
-    const closeDialog = (): void => {
-      dialogOverlay.hidden = true;
-      dialogKind = null;
-      dialogBusy = false;
-      dialogError.textContent = "";
-    };
-
-    const openDialog = (kind: "discard" | "save-as"): void => {
-      dialogKind = kind;
-      dialogBusy = false;
-      dialogError.textContent = "";
-      if (kind === "discard") {
-        dialogTitle.textContent = t("notepad.unsavedTitle");
-        dialogMessage.textContent = t("notepad.discardMessage");
-        dialogInput.hidden = true;
-        dialogInput.value = "";
-        dialogOk.textContent = t("notepad.discard");
-      } else {
-        dialogTitle.textContent = t("notepad.saveAs");
-        dialogMessage.textContent = t("notepad.saveAsMessage");
-        dialogInput.hidden = false;
-        dialogInput.value = pathInput.value;
-        dialogOk.textContent = t("notepad.save");
-      }
-      dialogOverlay.hidden = false;
-      if (kind === "discard") {
-        dialogOk.focus();
-      } else {
-        dialogInput.focus();
-        dialogInput.select();
-      }
-    };
-
-    const cancelDialog = (): void => {
-      if (dialogKind === null || dialogBusy) {
+    const promptSaveAs = async (): Promise<void> => {
+      const chosen = await ctx.dialogs.saveFile({
+        title: t("notepad.saveAs"),
+        message: t("notepad.saveAsMessage"),
+        startPath: pathInput.value,
+        pathAria: t("notepad.filePathAria"),
+        anchor: root,
+        classPrefix: "notepad",
+      });
+      if (chosen === null) {
         return;
       }
-      pendingOpenPath = null;
-      closeDialog();
+      pathInput.value = chosen;
+      await saveFile();
       editor.focus();
-    };
-
-    const confirmSaveAs = async (): Promise<void> => {
-      if (dialogKind !== "save-as" || dialogBusy) {
-        return;
-      }
-      const rawPath = dialogInput.value.trim();
-      if (rawPath === "") {
-        dialogError.textContent = t("notepad.pathEmpty");
-        dialogInput.focus();
-        return;
-      }
-      const pathResult = ctx.vfs.normalize(rawPath, "c:\\");
-      if (!pathResult.ok) {
-        dialogError.textContent = formatVfsError(pathResult.error);
-        dialogInput.focus();
-        return;
-      }
-      dialogBusy = true;
-      const writeResult = await ctx.vfs.writeFile(
-        pathResult.value,
-        editor.value,
-      );
-      dialogBusy = false;
-      if (!writeResult.ok) {
-        dialogError.textContent = formatVfsError(writeResult.error);
-        dialogInput.focus();
-        return;
-      }
-      pathInput.value = rawPath;
-      setDirty(false);
-      addRecent(pathResult.value);
-      closeDialog();
-      setStatus(() =>
-        t("notepad.saved", { path: pathResult.value.toUpperCase() }),
-      );
-      editor.focus();
-    };
-
-    const confirmDialog = async (): Promise<void> => {
-      if (dialogKind === null || dialogBusy) {
-        return;
-      }
-      if (dialogKind === "discard") {
-        const path = pendingOpenPath;
-        pendingOpenPath = null;
-        closeDialog();
-        if (path !== null) {
-          void openPath(path);
-          return;
-        }
-        resetDocument();
-        return;
-      }
-      await confirmSaveAs();
     };
 
     const requestNew = (): void => {
-      pendingOpenPath = null;
-      if (dirty) {
-        openDialog("discard");
+      if (!dirty) {
+        resetDocument();
         return;
       }
-      resetDocument();
+      void (async () => {
+        if (!(await confirmDiscard())) {
+          return;
+        }
+        resetDocument();
+      })();
     };
 
     const openSearch = (focus: "find" | "replace"): void => {
@@ -704,7 +598,7 @@ export const notepadApp: AppDefinition = {
       void saveFile();
     });
     saveAsButton.addEventListener("click", () => {
-      openDialog("save-as");
+      void promptSaveAs();
     });
     recentSelect.addEventListener("change", () => {
       const selected = recentSelect.value;
@@ -738,39 +632,6 @@ export const notepadApp: AppDefinition = {
     searchCloseButton.addEventListener("click", () => {
       closeSearch();
       editor.focus();
-    });
-    dialogOk.addEventListener("click", () => {
-      void confirmDialog();
-    });
-    dialogCancel.addEventListener("click", () => {
-      cancelDialog();
-    });
-    dialogOverlay.addEventListener("mousedown", (event) => {
-      if (event.target === dialogOverlay) {
-        cancelDialog();
-      }
-    });
-    dialogBox.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        event.stopPropagation();
-        cancelDialog();
-        return;
-      }
-      if (event.key === "Enter") {
-        if (event.target === dialogInput) {
-          event.preventDefault();
-          event.stopPropagation();
-          void confirmDialog();
-        } else if (
-          dialogInput.hidden &&
-          !(event.target instanceof HTMLButtonElement)
-        ) {
-          event.preventDefault();
-          event.stopPropagation();
-          void confirmDialog();
-        }
-      }
     });
     findInput.addEventListener("keydown", (event) => {
       if (event.key === "Enter") {
@@ -811,19 +672,6 @@ export const notepadApp: AppDefinition = {
     root.addEventListener("keydown", (event) => {
       const ctrl = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
-      if (dialogKind !== null) {
-        if (
-          ctrl &&
-          (key === "n" ||
-            key === "o" ||
-            key === "s" ||
-            key === "f" ||
-            key === "h")
-        ) {
-          event.preventDefault();
-        }
-        return;
-      }
       if (event.defaultPrevented) {
         return;
       }
@@ -835,15 +683,13 @@ export const notepadApp: AppDefinition = {
         }
         if (key === "o") {
           event.preventDefault();
-          pathInput.focus();
-          pathInput.select();
-          setStatus(() => t("notepad.openPrompt"));
+          void openFile();
           return;
         }
         if (key === "s") {
           event.preventDefault();
           if (event.shiftKey) {
-            openDialog("save-as");
+            void promptSaveAs();
           } else {
             void saveFile();
           }
@@ -937,17 +783,6 @@ export const notepadApp: AppDefinition = {
         searchCloseButton.textContent = t("notepad.close");
         editor.setAttribute("aria-label", t("notepad.documentAria"));
         dirtyBadge.textContent = t("notepad.modified");
-        dialogInput.setAttribute("aria-label", t("notepad.filePathAria"));
-        dialogCancel.textContent = t("common.cancel");
-        if (dialogKind === "discard") {
-          dialogTitle.textContent = t("notepad.unsavedTitle");
-          dialogMessage.textContent = t("notepad.discardMessage");
-          dialogOk.textContent = t("notepad.discard");
-        } else if (dialogKind === "save-as") {
-          dialogTitle.textContent = t("notepad.saveAs");
-          dialogMessage.textContent = t("notepad.saveAsMessage");
-          dialogOk.textContent = t("notepad.save");
-        }
         statusText.textContent = renderStatus();
       },
       onArgs: (args) => {

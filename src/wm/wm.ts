@@ -696,6 +696,7 @@ export class WindowManagerImpl implements WindowManager {
       window: handle,
       ...createAppServices(def.id, {
         storageNamespace: def.storageNamespace,
+        vfs: this.vfs,
       }),
       system: {
         listWindows: () => this.list(),
