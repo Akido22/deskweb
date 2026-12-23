@@ -2690,12 +2690,15 @@ try {
             title: "Hello SDK",
             icon: "★",
             defaultSize: { w: 320, h: 200 },
+            singleton: true,
             create(ctx) {
               const root = document.createElement("div");
               root.className = "app-root app-hello-sdk";
               const message = document.createElement("p");
               message.className = "sdk-hello-message";
               message.textContent = "Hello from an external SDK app.";
+              const fileInfo = document.createElement("p");
+              fileInfo.className = "sdk-hello-file";
               const button = document.createElement("button");
               button.type = "button";
               button.className = "app-button sdk-hello-button";
@@ -2708,8 +2711,38 @@ try {
                   message: `Hello #${next}`,
                 });
               });
-              root.append(message, button);
-              return { root };
+              const writeButton = document.createElement("button");
+              writeButton.type = "button";
+              writeButton.className = "app-button sdk-write-button";
+              writeButton.textContent = "Save binary";
+              writeButton.addEventListener("click", async () => {
+                const result = await ctx.vfs.writeBinary(
+                  "C:\\SDK.BIN",
+                  new Uint8Array([1, 2, 3, 4]),
+                  { mime: "application/x-sdk" },
+                );
+                fileInfo.textContent = result.ok ? "saved:4" : "saved:error";
+              });
+              root.append(message, fileInfo, button, writeButton);
+              return {
+                root,
+                onArgs(args) {
+                  const path =
+                    typeof args === "object" &&
+                    args !== null &&
+                    typeof args.path === "string"
+                      ? args.path
+                      : "";
+                  if (!path) {
+                    return;
+                  }
+                  void ctx.vfs.readBinary(path).then((result) => {
+                    fileInfo.textContent = result.ok
+                      ? `bytes:${Array.from(new Uint8Array(result.value)).join(",")}`
+                      : `error:${result.error.code}`;
+                  });
+                },
+              };
             },
           },
         ],
@@ -2766,6 +2799,78 @@ try {
       "external SDK app can use AppContext services",
     );
     await sdkPage.locator(".deskweb-dialog-ok").click();
+    await sdkPage.locator(".sdk-write-button").click();
+    await sdkPage.waitForFunction(
+      () =>
+        document.querySelector(".sdk-hello-file")?.textContent === "saved:4",
+    );
+    pass("external SDK app writes a binary file to the VFS");
+    await sdkPage.locator(".taskbar-start").click();
+    await sdkPage.locator('.start-menu-item[data-app-id="fm"]').click();
+    await sdkPage.waitForSelector(".wm-window .app-fm");
+    await sdkPage
+      .locator('.fm-entry[data-name="SDK.BIN"]')
+      .click({ button: "right" });
+    await sdkPage
+      .locator(".fm-menu-item")
+      .filter({ hasText: "Open With" })
+      .click();
+    await sdkPage.locator(".fm-dialog-app").selectOption("hello-sdk");
+    await sdkPage.locator(".fm-dialog-ok").click();
+    await sdkPage.waitForFunction(() =>
+      (document.querySelector(".sdk-hello-file")?.textContent ?? "").includes(
+        "bytes:1,2,3,4",
+      ),
+    );
+    pass("external SDK app opens a binary file from File Manager");
+
+    await sdkPage.reload({ waitUntil: "load" });
+    await sdkPage.waitForFunction(
+      () =>
+        document
+          .querySelector("#boot-screen")
+          ?.textContent?.includes("DeskWeb BIOS v0.10.0 «Beige»") ?? false,
+      undefined,
+      { timeout: 10_000 },
+    );
+    await sdkPage.keyboard.press("x");
+    await sdkPage.waitForFunction(
+      () =>
+        document
+          .querySelector("#boot-screen")
+          ?.textContent?.includes("Press ENTER to continue...") ?? false,
+      undefined,
+      { timeout: 10_000 },
+    );
+    await sdkPage.keyboard.press("Enter");
+    await sdkPage.waitForFunction(() => {
+      const input = document.querySelector("#shell-host .terminal-input");
+      return input instanceof HTMLElement;
+    });
+    await sdkPage.locator("#shell-host .terminal-input").fill("win");
+    await sdkPage.keyboard.press("Enter");
+    await sdkPage.waitForFunction(() => {
+      const wm = document.querySelector("#wm");
+      return wm instanceof HTMLElement && !wm.hidden;
+    });
+    await sdkPage.locator(".taskbar-start").click();
+    await sdkPage.locator('.start-menu-item[data-app-id="fm"]').click();
+    await sdkPage.waitForSelector(".wm-window .app-fm");
+    await sdkPage
+      .locator('.fm-entry[data-name="SDK.BIN"]')
+      .click({ button: "right" });
+    await sdkPage
+      .locator(".fm-menu-item")
+      .filter({ hasText: "Open With" })
+      .click();
+    await sdkPage.locator(".fm-dialog-app").selectOption("hello-sdk");
+    await sdkPage.locator(".fm-dialog-ok").click();
+    await sdkPage.waitForFunction(() =>
+      (document.querySelector(".sdk-hello-file")?.textContent ?? "").includes(
+        "bytes:1,2,3,4",
+      ),
+    );
+    pass("binary file and external SDK app survive a page reload");
   } finally {
     await sdkContext.close();
   }
