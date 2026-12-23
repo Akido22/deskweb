@@ -265,6 +265,148 @@ describe("Clock / Calendar", () => {
     expect(root.querySelector(".clock-time")?.textContent).toBe("04:10:37 PM");
   });
 
+  it("creates, persists, edits and deletes calendar events", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 22, 16, 10, 36));
+    const { ctx } = createContext();
+    const instance = createApp(ctx, "clock");
+    const root = instance.root;
+    expect(root.querySelector(".clock-day-has-events")).toBeNull();
+
+    root.querySelector<HTMLButtonElement>(".clock-event-add")?.click();
+    const form = root.querySelector<HTMLFormElement>(".clock-event-form");
+    expect(form?.hidden).toBe(false);
+    const submit = (): void => {
+      form?.dispatchEvent(
+        new Event("submit", { bubbles: true, cancelable: true }),
+      );
+    };
+    submit();
+    expect(root.querySelector<HTMLElement>(".clock-event-error")?.hidden).toBe(
+      false,
+    );
+
+    const title = root.querySelector<HTMLInputElement>(".clock-event-title");
+    const date = root.querySelector<HTMLInputElement>(".clock-event-date");
+    const time = root.querySelector<HTMLInputElement>(".clock-event-time");
+    const note = root.querySelector<HTMLTextAreaElement>(".clock-event-note");
+    if (!title || !date || !time || !note) {
+      throw new Error("Clock event form missing");
+    }
+    title.value = "Dentist";
+    date.value = "2026-12-24";
+    time.value = "10:30";
+    note.value = "Bring insurance";
+    submit();
+    expect(form?.hidden).toBe(true);
+    expect(root.querySelectorAll(".clock-event")).toHaveLength(1);
+    expect(root.querySelector(".clock-event-open")?.textContent).toContain(
+      "Dentist",
+    );
+    expect(root.querySelector(".clock-event-open")?.textContent).toContain(
+      "10:30",
+    );
+    const marker = root.querySelector<HTMLElement>(
+      '.clock-day[data-date="2026-12-24"]',
+    );
+    expect(marker?.classList.contains("clock-day-has-events")).toBe(true);
+    expect(marker?.dataset["events"]).toBe("1");
+
+    const stored = JSON.parse(
+      localStorage.getItem("deskweb.app.clock.calendarEvents") ?? "{}",
+    ) as { version?: number; events?: Array<Record<string, unknown>> };
+    expect(stored.version).toBe(1);
+    expect(stored.events?.[0]).toMatchObject({
+      title: "Dentist",
+      date: "2026-12-24",
+      time: "10:30",
+      note: "Bring insurance",
+    });
+
+    // A fresh instance (as after a reload) reads the same profile storage.
+    const reloaded = createApp(ctx, "clock");
+    const second = reloaded.root;
+    expect(second.querySelectorAll(".clock-event")).toHaveLength(1);
+    expect(second.querySelector(".clock-event-open")?.textContent).toContain(
+      "Dentist",
+    );
+    second.querySelector<HTMLButtonElement>(".clock-event-open")?.click();
+    const editTitle =
+      second.querySelector<HTMLInputElement>(".clock-event-title");
+    const editTime =
+      second.querySelector<HTMLInputElement>(".clock-event-time");
+    if (!editTitle || !editTime) {
+      throw new Error("Clock edit form missing");
+    }
+    expect(editTitle.value).toBe("Dentist");
+    editTitle.value = "Dentist (moved)";
+    editTime.value = "11:00";
+    second
+      .querySelector<HTMLFormElement>(".clock-event-form")
+      ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    expect(second.querySelector(".clock-event-open")?.textContent).toContain(
+      "Dentist (moved)",
+    );
+    expect(second.querySelector(".clock-event-open")?.textContent).toContain(
+      "11:00",
+    );
+
+    second.querySelector<HTMLButtonElement>(".clock-event-delete")?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    second.querySelector<HTMLButtonElement>(".clock-dialog-ok")?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(second.querySelectorAll(".clock-event")).toHaveLength(0);
+    expect(
+      second.querySelector<HTMLElement>(".clock-events-empty")?.hidden,
+    ).toBe(false);
+    const storedAfter = JSON.parse(
+      localStorage.getItem("deskweb.app.clock.calendarEvents") ?? "{}",
+    ) as { events?: unknown[] };
+    expect(storedAfter.events).toEqual([]);
+  });
+
+  it("filters upcoming events, migrates a legacy array and localizes the UI", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 22, 16, 10, 36));
+    const { ctx } = createContext();
+    localStorage.setItem(
+      "deskweb.app.clock.calendarEvents",
+      JSON.stringify([
+        {
+          id: "past",
+          title: "Old event",
+          date: "2026-01-01",
+          time: "",
+          note: "",
+        },
+        {
+          id: "future",
+          title: "Future event",
+          date: "2027-01-05",
+          time: "09:00",
+          note: "Later",
+        },
+      ]),
+    );
+    const instance = createApp(ctx, "clock");
+    const root = instance.root;
+    expect(root.querySelectorAll(".clock-event")).toHaveLength(1);
+    expect(root.querySelector(".clock-event-open")?.textContent).toContain(
+      "Future event",
+    );
+    changeSettings({ language: "ru" });
+    instance.onLanguageChange?.();
+    expect(root.querySelector(".clock-events-title")?.textContent).toBe(
+      "События",
+    );
+    expect(
+      root.querySelector<HTMLButtonElement>(".clock-event-add")?.textContent,
+    ).toBe("Добавить событие");
+    expect(
+      root.querySelector(".clock-event-open")?.getAttribute("aria-label"),
+    ).toContain("Изменить");
+  });
+
   it("builds six-week month grids and shifts across year boundaries", () => {
     const month = buildCalendarMonth(2026, 11, new Date(2026, 11, 22));
     expect(month.label).toBe("December 2026");

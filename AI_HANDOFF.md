@@ -179,6 +179,14 @@ service worker; offline-режим после первой загрузки по
   прозрачность сплющивается на белый), открывает JPEG по сигнатуре
   (`detectImageKind`/`hasJpegSignature` в `src/vfs/binary.ts`). Ассоциации
   `jpg`/`jpeg` → `paint`; File Manager показывает превью PNG/JPEG/GIF/WebP.
+- 0.13, шаг 6: Clock/Calendar получил события (`.clock-events`,
+  `.clock-event-form`, `.clock-event-list`): создание/редактирование/удаление
+  (заголовок, дата, необязательное время, заметка), метки дней
+  `.clock-day-has-events` + `data-events`, список ближайших (до 5) событий.
+  Хранение — `ctx.storage` профиля, ключ `calendarEvents`:
+  `{ version: 1, events: [...] }`; при чтении принимается и старый голый
+  массив (миграция при загрузке/сохранении). Удаление подтверждается
+  host-диалогом.
 
 ## 4. Архитектурная карта
 
