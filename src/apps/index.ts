@@ -10,8 +10,8 @@ import { settingsApp } from "./settings";
 import { taskManagerApp } from "./taskmgr";
 import { terminalApp } from "./terminal";
 
-/** Register all DeskWeb 0.9 applications before wm.mount(). */
-export function registerApps(apps: AppRegistry): void {
+/** Register the applications shipped with DeskWeb before wm.mount(). */
+export function registerBuiltinApps(apps: AppRegistry): void {
   apps.register(aboutApp);
   apps.register(terminalApp);
   apps.register(notepadApp);
@@ -23,3 +23,9 @@ export function registerApps(apps: AppRegistry): void {
   apps.register(clockApp);
   apps.register(recycleApp);
 }
+
+/**
+ * Legacy name kept for existing imports and tests. External applications use
+ * the SDK (`registerExternalApp` / `installExternalApps`) instead.
+ */
+export const registerApps = registerBuiltinApps;

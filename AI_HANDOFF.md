@@ -44,7 +44,7 @@ pnpm verify:offline
 pnpm verify:acceptance
 ```
 
-Последний известный результат: 291 unit-тест (12 файлов), 286 браузерных
+Последний известный результат: 299 unit-тестов (13 файлов), 289 браузерных
 проверки в Chromium, `lint`/`format:check`/`typecheck`/`build`/`verify:offline`
 проходят. Браузерные скрипты ищут Chromium/Chrome/Edge в системе и в кэше
 Playwright (Windows/Linux/macOS); путь можно задать через `CHROME_PATH`.
@@ -106,6 +106,12 @@ service worker; offline-режим после первой загрузки по
   Settings и Clock — на `ctx.settings`, taskmgr и File Manager — на `ctx.bus`.
   `dialogs` (confirm/alert/prompt) реализован и покрыт тестами, но встроенные
   приложения пока используют собственные панели подтверждения.
+- 0.11, шаг 2: публичный SDK `src/sdk/` (`defineApp`, `registerExternalApp`,
+  `installExternalApps`, host-очередь `window.DeskWeb.registerApp`), шаблон
+  `examples/hello-sdk-app.ts` и `docs/APP_SDK.md`. Встроенная регистрация
+  переименована в `registerBuiltinApps` (алиас `registerApps` оставлен для
+  тестов); внешние приложения устанавливаются после неё, попадают в Start
+  menu и доступны через shell `run <appId>`.
 
 ## 4. Архитектурная карта
 
@@ -120,6 +126,8 @@ service worker; offline-режим после первой загрузки по
 - `src/wm/` — окна, desktop, taskbar, Start menu, layout, контекстные меню,
   toasts, переключение окон, snapping.
 - `src/apps/` — реализации приложений; `index.ts` регистрирует их.
+- `src/sdk/` — публичный App SDK: типы, `defineApp`, реестр внешних
+  приложений, `installExternalApps`; `docs/APP_SDK.md` и `examples/` — шаблон.
 - `src/settings/` — настройки v2 + миграция v1, темы, время, backup, reset,
   календарь.
 - `src/kernel/` — `AppRegistry`, типы `AppContext`, event bus и host-сервисы
@@ -236,8 +244,8 @@ service worker; offline-режим после первой загрузки по
    платформа с элементами инструмента. Подробный план — `docs/ROADMAP.md`.
    Ближайшая веха — 0.11 «ядро платформы»: сервисы в `AppContext`, App SDK,
    бинарный VFS (схема v2), i18n-неймспейсы. Ветка `release/0.11.0-beige`
-   создана от `v0.10.0`. Сервисы AppContext уже внедрены (см. выше); следующий
-   шаг — публичный App SDK и регистрация внешних приложений.
+   создана от `v0.10.0`. Сервисы AppContext и App SDK уже внедрены (см. выше);
+   следующий шаг — бинарный VFS (схема v2).
 
 ## 9. Полезные команды
 

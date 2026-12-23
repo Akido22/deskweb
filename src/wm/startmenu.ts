@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import type { AppDefinition } from "../kernel/apps";
 import {
   PINNABLE_APP_IDS,
   SETTINGS_CHANGED_EVENT,
@@ -16,6 +17,8 @@ export interface StartMenuOptions {
   onRequestStartFocus?(): void;
   /** Shared menu owned by the WM; a private fallback is used when absent. */
   contextMenu?: ContextMenu;
+  /** Runtime application list; built-ins keep their historical order. */
+  getApps?(): Array<Pick<AppDefinition, "id" | "title">>;
 }
 
 const START_APPS = [
@@ -77,8 +80,33 @@ export class StartMenu {
     });
     this.element.append(this.searchInput);
 
+    const definitions = options.getApps?.();
+    const appItems: Array<{ appId: string; label: () => string }> = [];
     for (const item of START_APPS) {
-      const button = this.createItem(() => t(item.labelKey));
+      if (
+        definitions &&
+        !definitions.some((definition) => definition.id === item.appId)
+      ) {
+        continue;
+      }
+      appItems.push({ appId: item.appId, label: () => t(item.labelKey) });
+    }
+    if (definitions) {
+      for (const definition of definitions) {
+        const isBuiltin =
+          definition.id === "about" ||
+          START_APPS.some((item) => item.appId === definition.id);
+        if (isBuiltin) {
+          continue;
+        }
+        appItems.push({
+          appId: definition.id,
+          label: () => definition.title,
+        });
+      }
+    }
+    for (const item of appItems) {
+      const button = this.createItem(item.label);
       button.dataset["appId"] = item.appId;
       button.addEventListener("click", () => {
         this.options.onOpenApp(item.appId);

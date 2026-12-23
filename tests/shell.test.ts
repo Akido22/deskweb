@@ -271,6 +271,22 @@ describe("Shell commands", () => {
     }
   });
 
+  it("run opens any registered application, including external ones", async () => {
+    const apps = new AppRegistryImpl();
+    apps.register({ ...notepadDefinition, id: "hello", title: "Hello" });
+    const { shell } = makeHarness({ apps, mode: "windowed" });
+    const received: unknown[] = [];
+    const off = kernelBus.on(APP_OPEN_EVENT, (payload) => {
+      received.push(payload);
+    });
+    try {
+      await shell.executeLine("run hello");
+      expect(received).toEqual([{ appId: "hello", args: [] }]);
+    } finally {
+      off();
+    }
+  });
+
   it("redirect failure keeps stdout and reports the VFS code", async () => {
     const { shell, io } = makeHarness();
     await shell.executeLine("echo hi > DESKWEB");

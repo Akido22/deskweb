@@ -2,7 +2,14 @@ import { APP_OPEN_EVENT, kernelBus } from "../../kernel/bus";
 import type { CommandHandler } from "../shell";
 import { writeUsage } from "../format";
 
-const RUNNABLE_APPS = new Set(["terminal", "notepad", "calc", "fm", "paint"]);
+/** Built-ins that keep their historical error before the registry check. */
+const LEGACY_RUNNABLE_APPS = new Set([
+  "terminal",
+  "notepad",
+  "calc",
+  "fm",
+  "paint",
+]);
 
 export const run: CommandHandler = async (ctx, args) => {
   const requested = args[0];
@@ -12,7 +19,8 @@ export const run: CommandHandler = async (ctx, args) => {
   }
 
   const appId = requested.toLowerCase();
-  if (!RUNNABLE_APPS.has(appId)) {
+  const registered = ctx.apps.get(appId) !== undefined;
+  if (!LEGACY_RUNNABLE_APPS.has(appId) && !registered) {
     ctx.io.writeLine(`Unknown application: ${requested}`);
     return 1;
   }
@@ -22,7 +30,7 @@ export const run: CommandHandler = async (ctx, args) => {
     return 1;
   }
 
-  if (!ctx.apps.get(appId)) {
+  if (!registered) {
     ctx.io.writeLine(`Unknown application: ${requested}`);
     return 1;
   }

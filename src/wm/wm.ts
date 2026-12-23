@@ -229,6 +229,7 @@ export class WindowManagerImpl implements WindowManager {
         this.taskbar?.focusStart();
       },
       contextMenu: this.contextMenu,
+      getApps: () => this.apps.list(),
     });
 
     this.taskbar = new Taskbar(this.doc, {

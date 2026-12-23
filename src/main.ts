@@ -6,7 +6,7 @@ import "./wm/styles.css";
 import "./styles/pwa.css";
 import "./styles/a11y.css";
 import { registerSW } from "virtual:pwa-register";
-import { registerApps } from "./apps";
+import { registerBuiltinApps } from "./apps";
 import { runBoot } from "./boot/boot";
 import {
   APP_OPEN_EVENT,
@@ -29,6 +29,7 @@ import {
   shouldStartInGui,
 } from "./settings/store";
 import { createWindowManager } from "./wm/wm";
+import { ensureDeskWebGlobal, installExternalApps } from "./sdk";
 
 function isAppOpenEvent(payload: unknown): payload is AppOpenEvent {
   return (
@@ -98,11 +99,15 @@ updateServiceWorker = registerSW({
 
 const root = document.querySelector<HTMLElement>("#app");
 
+// Publish the external-app registration hook before the async boot completes.
+ensureDeskWebGlobal(window);
+
 if (root) {
   void runBoot({
     root,
     onReady: (context) => {
-      registerApps(context.apps);
+      registerBuiltinApps(context.apps);
+      installExternalApps(context.apps);
       const wm = createWindowManager({
         vfs: context.vfs,
         shell: context.shell,

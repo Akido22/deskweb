@@ -2677,6 +2677,99 @@ try {
     consoleErrors.join(" | "),
   );
 
+  // A fresh page registers an application through the public SDK host queue
+  // before the boot module runs; it must appear in the Start menu and open.
+  const sdkContext = await browser.newContext({ viewport: VIEWPORT });
+  const sdkPage = await sdkContext.newPage();
+  try {
+    await sdkPage.addInitScript(() => {
+      window.DeskWeb = {
+        apps: [
+          {
+            id: "hello-sdk",
+            title: "Hello SDK",
+            icon: "★",
+            defaultSize: { w: 320, h: 200 },
+            create(ctx) {
+              const root = document.createElement("div");
+              root.className = "app-root app-hello-sdk";
+              const message = document.createElement("p");
+              message.className = "sdk-hello-message";
+              message.textContent = "Hello from an external SDK app.";
+              const button = document.createElement("button");
+              button.type = "button";
+              button.className = "app-button sdk-hello-button";
+              button.textContent = "Hello!";
+              button.addEventListener("click", () => {
+                const next = ctx.storage.get("count", 0) + 1;
+                ctx.storage.set("count", next);
+                void ctx.dialogs.alert({
+                  title: "Hello SDK",
+                  message: `Hello #${next}`,
+                });
+              });
+              root.append(message, button);
+              return { root };
+            },
+          },
+        ],
+      };
+    });
+    await sdkPage.goto(BASE_URL, { waitUntil: "load" });
+    await sdkPage.waitForFunction(
+      () =>
+        document
+          .querySelector("#boot-screen")
+          ?.textContent?.includes("DeskWeb BIOS v0.10.0 «Beige»") ?? false,
+      undefined,
+      { timeout: 10_000 },
+    );
+    await sdkPage.keyboard.press("x");
+    await sdkPage.waitForFunction(
+      () =>
+        document
+          .querySelector("#boot-screen")
+          ?.textContent?.includes("Press ENTER to continue...") ?? false,
+      undefined,
+      { timeout: 10_000 },
+    );
+    await sdkPage.keyboard.press("Enter");
+    await sdkPage.waitForFunction(() => {
+      const input = document.querySelector("#shell-host .terminal-input");
+      return input instanceof HTMLElement;
+    });
+    await sdkPage.locator("#shell-host .terminal-input").fill("win");
+    await sdkPage.keyboard.press("Enter");
+    await sdkPage.waitForFunction(() => {
+      const wm = document.querySelector("#wm");
+      return wm instanceof HTMLElement && !wm.hidden;
+    });
+    await sdkPage.locator(".taskbar-start").click();
+    check(
+      (await sdkPage.locator('[data-app-id="hello-sdk"]').count()) === 1,
+      "external SDK app appears in the Start menu",
+    );
+    await sdkPage.locator('[data-app-id="hello-sdk"]').click();
+    await sdkPage.waitForSelector(".wm-window .app-hello-sdk");
+    check(
+      (
+        (await sdkPage.locator(".sdk-hello-message").textContent()) ?? ""
+      ).includes("Hello from an external SDK app."),
+      "external SDK app opens a window with its own UI",
+    );
+    await sdkPage.locator(".sdk-hello-button").click();
+    await sdkPage.waitForSelector(".deskweb-dialog-overlay");
+    check(
+      (
+        (await sdkPage.locator(".deskweb-dialog-message").textContent()) ?? ""
+      ).includes("Hello #1"),
+      "external SDK app can use AppContext services",
+    );
+    await sdkPage.locator(".deskweb-dialog-ok").click();
+  } finally {
+    await sdkContext.close();
+  }
+
   console.log(
     `Acceptance verification passed: ${PASSED.length} checks at ${BASE_URL}`,
   );
