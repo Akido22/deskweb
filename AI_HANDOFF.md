@@ -117,6 +117,9 @@ service worker; offline-режим после первой загрузки по
   в `Vfs`; IndexedDB blob-store; миграция v1 → v2 (data-URL PNG становится
   бинарным PNG); лимит 1 МиБ снят. Paint и File Manager работают с бинарными
   файлами и Blob URL, импорт с хоста пишет байты.
+- 0.11, шаг 4: i18n-неймспейсы. Словари разбиты на `src/i18n/namespaces/*`
+  (core, shell и по одному на приложение) и сливаются в `src/i18n/index.ts`;
+  плоские ключи, `t()`, fallback EN и живое переключение языка сохранены.
 
 ## 4. Архитектурная карта
 
@@ -137,7 +140,7 @@ service worker; offline-режим после первой загрузки по
   календарь.
 - `src/kernel/` — `AppRegistry`, типы `AppContext`, event bus и host-сервисы
   (`services.ts`: storage/settings/dialogs/bus, фабрика `createAppServices`).
-- `src/i18n.ts` — словари EN/RU и `t()`.
+- `src/i18n/` — неймспейсы словарей EN/RU и `t()`.
 - `src/pwa/` — install prompt и update/offline баннеры.
 - `scripts/verify-acceptance.mjs` — большой сквозной сценарий в Chromium.
 - `scripts/verify-offline.mjs` — offline reload + update banner flow.
@@ -153,7 +156,7 @@ service worker; offline-режим после первой загрузки по
   Не переписывай их при обычных изменениях; текущий продукт уже 0.10.0.
 - Версия в коде размазана по многим файлам. При следующем бампе проверяй
   `rg "0\\.8\\.0|DeskWeb 0\\.8|v0\\.8"` (и аналогично для новой версии);
-  обновляй `package.json`, `index.html`, `src/boot/post.ts`, `src/i18n.ts`,
+  обновляй `package.json`, `index.html`, `src/boot/post.ts`, `src/i18n/`,
   About/Terminal, seed README, тесты и `scripts/verify-*.mjs`.
 - VFS хранит байты; текст читается/пишется через `readFile`/`writeFile`
   (UTF-8), бинарные данные — через `readBinary`/`readBlob`/`writeBinary`.
@@ -252,7 +255,8 @@ Snapshot VFS имеет версию 2; при будущей схеме зар�
    Ближайшая веха — 0.11 «ядро платформы»: сервисы в `AppContext`, App SDK,
    бинарный VFS (схема v2), i18n-неймспейсы. Ветка `release/0.11.0-beige`
    создана от `v0.10.0`. Сервисы AppContext, App SDK и бинарный VFS уже
-   внедрены (см. выше); следующий шаг — i18n-неймспейсы.
+   внедрены (см. выше); следующий шаг — интеграция внешних приложений с File
+   Manager (Open With/file associations) и E2E-критерий 0.11.
 
 ## 9. Полезные команды
 
