@@ -520,4 +520,133 @@ describe("IndexedDbVfs persistence", () => {
       db.close();
     }
   });
+
+  it("survives repeated opens after migration without touching user data", async () => {
+    const dbName = nextDbName();
+    const legacy = await openDB(dbName, 1, {
+      upgrade(database) {
+        database.createObjectStore("fs");
+      },
+    });
+    await legacy.put(
+      "fs",
+      {
+        version: 1,
+        root: {
+          type: "dir",
+          name: "c:",
+          mtime: 1,
+          children: [
+            {
+              type: "file",
+              name: "KEEP.TXT",
+              content: "kept",
+              size: 4,
+              mtime: 2,
+            },
+          ],
+        },
+      },
+      "root",
+    );
+    legacy.close();
+
+    const first = await IndexedDbVfs.create({ dbName });
+    createdVfs.push(first);
+    expect(valueOf(await first.readFile("C:\\KEEP.TXT"))).toBe("kept");
+    await first.dispose();
+
+    const second = await IndexedDbVfs.create({ dbName });
+    createdVfs.push(second);
+    expect(valueOf(await second.readFile("C:\\KEEP.TXT"))).toBe("kept");
+    await second.dispose();
+
+    const third = await IndexedDbVfs.create({ dbName });
+    createdVfs.push(third);
+    expect(valueOf(await third.readFile("C:\\KEEP.TXT"))).toBe("kept");
+  });
+
+  it("restores a synchronous pending snapshot after an immediate reload", async () => {
+    const dbName = nextDbName();
+    const first = await IndexedDbVfs.create({
+      dbName,
+      debounceMs: 60_000,
+    });
+    createdVfs.push(first);
+    expect((await first.writeFile("C:\\last.txt", "written")).ok).toBe(true);
+    first.flushSync();
+    expect(
+      localStorage.getItem(`deskweb.vfs.pending.${dbName}`),
+    ).not.toBeNull();
+
+    // Simulate a new page before the debounced IndexedDB write ever fires.
+    const second = await IndexedDbVfs.create({ dbName });
+    createdVfs.push(second);
+    expect(valueOf(await second.readFile("C:\\last.txt"))).toBe("written");
+    expect(localStorage.getItem(`deskweb.vfs.pending.${dbName}`)).toBeNull();
+  });
+
+  it("reports persistence failures and rejects flush instead of hiding them", async () => {
+    const dbName = nextDbName();
+    const warnings: Array<{ kind: string; message: string }> = [];
+    const vfs = await IndexedDbVfs.create({
+      dbName,
+      onWarning: (warning) => warnings.push(warning),
+    });
+    createdVfs.push(vfs);
+    expect((await vfs.writeFile("C:\\quota.txt", "data")).ok).toBe(true);
+
+    const put = vi
+      .spyOn(IDBObjectStore.prototype, "put")
+      .mockImplementation(() => {
+        throw new DOMException("Storage quota exceeded", "QuotaExceededError");
+      });
+    try {
+      await expect(vfs.flush()).rejects.toThrow(/quota/i);
+    } finally {
+      put.mockRestore();
+    }
+    expect(warnings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: "persist-error" }),
+      ]),
+    );
+  });
+
+  it("reports corrupted data, starts with a fresh tree and heals the database", async () => {
+    const dbName = nextDbName();
+    const first = await IndexedDbVfs.create({ dbName });
+    createdVfs.push(first);
+    expect((await first.writeFile("C:\\before.txt", "old")).ok).toBe(true);
+    await first.flush();
+    await first.dispose();
+
+    const db = await openDB(dbName, 2);
+    await db.put("fs", { version: 99, root: {} }, "root");
+    db.close();
+
+    const warnings: Array<{ kind: string; message: string }> = [];
+    const recovered = await IndexedDbVfs.create({
+      dbName,
+      onWarning: (warning) => warnings.push(warning),
+    });
+    createdVfs.push(recovered);
+    expect(warnings).toEqual(
+      expect.arrayContaining([expect.objectContaining({ kind: "corrupted" })]),
+    );
+    expect((await recovered.stat("C:\\before.txt")).ok).toBe(false);
+    expect((await recovered.stat("C:\\DESKWEB\\DOCS\\README.TXT")).ok).toBe(
+      true,
+    );
+
+    const healed = await openDB(dbName, 2);
+    try {
+      const manifest: unknown = await healed.get("fs", "root");
+      expect((manifest as { kind?: string } | undefined)?.kind).toBe(
+        "deskweb.vfs.idb",
+      );
+    } finally {
+      healed.close();
+    }
+  });
 });

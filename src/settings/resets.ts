@@ -28,7 +28,19 @@ export async function resetVfsToFactorySeed(vfs: Vfs): Promise<Result<void>> {
   }
   const flushable = vfs as FlushableVfs;
   if (typeof flushable.flush === "function") {
-    await flushable.flush();
+    try {
+      await flushable.flush();
+    } catch (error) {
+      return {
+        ok: false,
+        error: {
+          code: "E_IO",
+          message: `Could not save the reset filesystem: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        },
+      };
+    }
   }
   return { ok: true, value: undefined };
 }

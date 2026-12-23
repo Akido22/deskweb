@@ -225,6 +225,17 @@ best-practice). Исправлены: `role="menu"` Start menu, потеря ф�
 ~90 kB gzip. Ленивая загрузка приложений по замерам не требовалась и не
 внедрялась. Отчёт — `docs/PERFORMANCE.md`.
 
+**Статус шага 4: реализовано.** VFS закрывает гонку debounce: `flushSync()`
+синхронно сохраняет pending-снапшот в `localStorage` на
+`pagehide`/`beforeunload`/`visibilitychange`, а `IndexedDbVfs.create()`
+восстанавливает его при следующем запуске; acceptance больше не ждёт
+`sleep(300)` перед reload. Ошибки квоты/IndexedDB, повреждённые данные и сбой
+регистрации service worker показываются пользователю через
+`SystemNoticeBanner` (EN/RU) и не блокируют запуск; `flush()` возвращает
+ошибку, backup/reset её обрабатывают. Тесты: pending-снапшот, квота,
+повреждённый манифест, повторная миграция, backup-round-trip, boot-notice,
+SW-failure E2E. Отчёт — `docs/RELIABILITY.md`.
+
 ## Организация работы
 
 - Один основной чат (сессия) на этап/веху; этот чат — архив стратегической

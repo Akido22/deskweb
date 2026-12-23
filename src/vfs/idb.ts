@@ -5,6 +5,7 @@ import {
   createFileNode,
   createSeedTree,
   deserializeVfs,
+  serializeVfs,
 } from "./memory";
 import { inferMimeType, isArrayBuffer, isBlob } from "./binary";
 import type { VfsDirNode, VfsNode } from "./types";
@@ -17,6 +18,8 @@ const ROOT_KEY = "root";
 const MANIFEST_KIND = "deskweb.vfs.idb";
 const MANIFEST_VERSION = 2;
 const DEFAULT_DEBOUNCE_MS = 200;
+const PENDING_KEY_PREFIX = "deskweb.vfs.pending.";
+const MAX_PENDING_SNAPSHOT_CHARS = 2_000_000;
 
 interface StoredFileNode {
   type: "file";
@@ -47,7 +50,17 @@ export interface IndexedDbVfsOptions {
   dbName?: string;
   /** Debounce window before the tree is written, 200 ms by default. */
   debounceMs?: number;
+  /**
+   * Called when saved data is damaged or persistence fails, so the host can
+   * show a user-visible notice instead of only logging.
+   */
+  onWarning?: (warning: VfsPersistenceWarning) => void;
 }
+
+/** Storage problems reported by the IndexedDB backend. */
+export type VfsPersistenceWarning =
+  | { kind: "corrupted"; message: string }
+  | { kind: "persist-error"; message: string };
 
 let blobSequence = 0;
 
@@ -60,6 +73,26 @@ function nextBlobId(): string {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
+}
+
+function pendingKeyFor(dbName: string): string {
+  return `${PENDING_KEY_PREFIX}${dbName}`;
+}
+
+function readPendingSnapshot(key: string): string | null {
+  try {
+    return globalThis.localStorage?.getItem(key) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function removePendingSnapshot(key: string): void {
+  try {
+    globalThis.localStorage?.removeItem(key);
+  } catch {
+    // Storage unavailable: nothing to clean up.
+  }
 }
 
 function isStoredManifest(value: unknown): value is StoredManifest {
@@ -185,14 +218,27 @@ async function hydrateNode(
 export class IndexedDbVfs extends BaseVfs {
   private readonly db: IDBPDatabase;
   private readonly debounceMs: number;
+  private readonly pendingKey: string;
+  private readonly onWarning?: (warning: VfsPersistenceWarning) => void;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private disposed = false;
   private persistQueue: Promise<void> = Promise.resolve();
+  private mutationVersion = 0;
+  private persistedVersion = 0;
+  private pendingVersion: number | null = null;
 
-  private constructor(root: VfsDirNode, db: IDBPDatabase, debounceMs: number) {
+  private constructor(
+    root: VfsDirNode,
+    db: IDBPDatabase,
+    debounceMs: number,
+    dbName: string,
+    onWarning?: (warning: VfsPersistenceWarning) => void,
+  ) {
     super(root);
     this.db = db;
     this.debounceMs = debounceMs;
+    this.pendingKey = pendingKeyFor(dbName);
+    this.onWarning = onWarning;
   }
 
   /**
@@ -205,6 +251,7 @@ export class IndexedDbVfs extends BaseVfs {
   ): Promise<IndexedDbVfs> {
     const dbName = options.dbName ?? DEFAULT_DB_NAME;
     const debounceMs = options.debounceMs ?? DEFAULT_DEBOUNCE_MS;
+    const pendingKey = pendingKeyFor(dbName);
 
     const db = await openDB(dbName, DB_VERSION, {
       upgrade(database) {
@@ -218,36 +265,100 @@ export class IndexedDbVfs extends BaseVfs {
     });
 
     try {
-      const stored: unknown = await db.get(STORE_NAME, ROOT_KEY);
-      let root: VfsDirNode;
-      let needsRewrite = false;
-      if (stored === undefined) {
-        root = createSeedTree();
-      } else if (isStoredManifest(stored)) {
-        const restored = await hydrateNode(db, stored.root, 0);
-        if (restored && restored.type === "dir") {
-          root = restored;
-        } else {
-          console.warn(
-            "[vfs] Stored VFS manifest is invalid; seeding a new tree.",
+      const warn = (warning: VfsPersistenceWarning): void => {
+        try {
+          options.onWarning?.(warning);
+        } catch (error) {
+          console.error(
+            `[vfs] onWarning callback failed: ${error instanceof Error ? error.message : String(error)}`,
           );
-          root = createSeedTree();
         }
-      } else {
-        const parsed = deserializeVfs(stored);
+      };
+
+      let root: VfsDirNode | null = null;
+      let needsRewrite = false;
+      let restoredFromPending = false;
+
+      // A synchronous pagehide snapshot wins over IndexedDB: it was written
+      // when the previous page could not wait for the debounced write.
+      const pendingRaw = readPendingSnapshot(pendingKey);
+      if (pendingRaw !== null) {
+        let parsedPending: unknown = null;
+        try {
+          parsedPending = JSON.parse(pendingRaw);
+        } catch {
+          parsedPending = null;
+        }
+        const parsed = deserializeVfs(parsedPending);
         if (parsed.ok) {
           root = parsed.value;
           needsRewrite = true;
+          restoredFromPending = true;
         } else {
           console.warn(
-            `[vfs] Stored VFS tree is invalid (${parsed.error.message}); seeding a new tree.`,
+            "[vfs] Ignoring an invalid pending snapshot; loading IndexedDB data.",
           );
-          root = createSeedTree();
+          removePendingSnapshot(pendingKey);
         }
       }
-      const instance = new IndexedDbVfs(root, db, debounceMs);
+
+      if (!root) {
+        const stored: unknown = await db.get(STORE_NAME, ROOT_KEY);
+        if (stored === undefined) {
+          root = createSeedTree();
+        } else if (isStoredManifest(stored)) {
+          const restored = await hydrateNode(db, stored.root, 0);
+          if (restored && restored.type === "dir") {
+            root = restored;
+          } else {
+            console.warn(
+              "[vfs] Stored VFS manifest is invalid; seeding a new tree.",
+            );
+            warn({
+              kind: "corrupted",
+              message:
+                "Saved filesystem data was damaged and could not be restored.",
+            });
+            root = createSeedTree();
+            needsRewrite = true;
+          }
+        } else {
+          const parsed = deserializeVfs(stored);
+          if (parsed.ok) {
+            root = parsed.value;
+            needsRewrite = true;
+          } else {
+            console.warn(
+              `[vfs] Stored VFS tree is invalid (${parsed.error.message}); seeding a new tree.`,
+            );
+            warn({
+              kind: "corrupted",
+              message:
+                "Saved filesystem data was damaged and could not be restored.",
+            });
+            root = createSeedTree();
+            needsRewrite = true;
+          }
+        }
+      }
+
+      const instance = new IndexedDbVfs(
+        root,
+        db,
+        debounceMs,
+        dbName,
+        options.onWarning,
+      );
       if (needsRewrite) {
-        await instance.flush();
+        try {
+          await instance.flush();
+          if (restoredFromPending) {
+            removePendingSnapshot(pendingKey);
+          }
+        } catch {
+          // persist() already reported the warning; keep the recovered tree in
+          // memory instead of failing startup.
+        }
       }
       return instance;
     } catch (error) {
@@ -260,32 +371,50 @@ export class IndexedDbVfs extends BaseVfs {
     if (this.disposed) {
       return;
     }
+    this.mutationVersion += 1;
     if (this.timer !== null) {
       clearTimeout(this.timer);
     }
     this.timer = setTimeout(() => {
       this.timer = null;
-      void this.persist();
+      void this.persist().catch(() => undefined);
     }, this.debounceMs);
   }
 
+  private reportPersistFailure(error: unknown): void {
+    const message = `Failed to save the filesystem: ${
+      error instanceof Error ? error.message : String(error)
+    }`;
+    console.warn(`[vfs] ${message}`);
+    try {
+      this.onWarning?.({ kind: "persist-error", message });
+    } catch (callbackError) {
+      console.error(
+        `[vfs] onWarning callback failed: ${callbackError instanceof Error ? callbackError.message : String(callbackError)}`,
+      );
+    }
+  }
+
   private persist(): Promise<void> {
-    this.persistQueue = this.persistQueue.then(async () => {
+    const run = this.persistQueue.then(async () => {
       try {
         await this.writeSnapshot();
       } catch (error) {
-        console.warn(
-          `[vfs] Failed to persist VFS: ${error instanceof Error ? error.message : String(error)}`,
-        );
+        this.reportPersistFailure(error);
+        throw error;
       }
     });
-    return this.persistQueue;
+    // Keep the queue alive for the next write, but return the real promise so
+    // flush()/restore callers can surface the failure.
+    this.persistQueue = run.catch(() => undefined);
+    return run;
   }
 
   private async writeSnapshot(): Promise<void> {
     if (this.disposed) {
       return;
     }
+    const version = this.mutationVersion;
     const { manifest, blobs } = buildStored(this.root);
     const transaction = this.db.transaction(
       [STORE_NAME, BLOB_STORE_NAME],
@@ -303,6 +432,53 @@ export class IndexedDbVfs extends BaseVfs {
       }
     }
     await transaction.done;
+    if (version > this.persistedVersion) {
+      this.persistedVersion = version;
+    }
+    if (this.pendingVersion !== null && this.pendingVersion <= version) {
+      removePendingSnapshot(this.pendingKey);
+      this.pendingVersion = null;
+    }
+  }
+
+  /**
+   * Synchronously park unsaved changes in localStorage so an immediate reload
+   * or tab close cannot lose them while the IndexedDB write is still pending.
+   * The next create() restores this snapshot, writes it to IndexedDB and
+   * removes the pending key. Filesystems larger than the localStorage budget
+   * skip the mirror and rely on the asynchronous flush.
+   */
+  flushSync(): void {
+    if (this.disposed || this.mutationVersion <= this.persistedVersion) {
+      return;
+    }
+    let serialized: string;
+    try {
+      serialized = JSON.stringify(serializeVfs(this.root));
+    } catch (error) {
+      console.warn(
+        `[vfs] Could not prepare the pending snapshot: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+      return;
+    }
+    if (serialized.length > MAX_PENDING_SNAPSHOT_CHARS) {
+      console.warn(
+        `[vfs] Pending VFS snapshot is too large for localStorage (${serialized.length} chars); relying on the IndexedDB flush.`,
+      );
+      return;
+    }
+    try {
+      globalThis.localStorage?.setItem(this.pendingKey, serialized);
+      this.pendingVersion = this.mutationVersion;
+    } catch (error) {
+      console.warn(
+        `[vfs] Could not park the pending VFS snapshot in localStorage: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
   }
 
   /** Immediately write the current tree, bypassing the debounce window. */
@@ -319,8 +495,11 @@ export class IndexedDbVfs extends BaseVfs {
     if (this.disposed) {
       return;
     }
-    await this.flush();
-    this.disposed = true;
-    this.db.close();
+    try {
+      await this.flush();
+    } finally {
+      this.disposed = true;
+      this.db.close();
+    }
   }
 }

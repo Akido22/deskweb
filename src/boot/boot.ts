@@ -32,7 +32,11 @@ export interface BootOptions {
   autoContinueMs?: number;
   onReady: (ctx: BootContext) => void;
   onError?: (err: BootError) => void;
+  /** User-visible storage notices raised while initializing the VFS. */
+  onNotice?: (notice: BootNotice) => void;
 }
+
+export type BootNotice = "vfs-memory" | "vfs-corrupted" | "vfs-persist-error";
 
 export interface BootError {
   code: "E_VFS_INIT" | "E_SHELL_INIT" | "E_UNKNOWN";
@@ -292,14 +296,30 @@ class BootSession {
     try {
       const vfs = await IndexedDbVfs.create({
         dbName: profileVfsDbName(),
+        onWarning: (warning) => {
+          this.notify(
+            warning.kind === "corrupted"
+              ? "vfs-corrupted"
+              : "vfs-persist-error",
+          );
+        },
       });
       return { vfs, backend: "idb" };
     } catch (error) {
       console.warn(
         `[boot] IndexedDB unavailable; falling back to MemoryVfs: ${describeError(error)}`,
       );
+      this.notify("vfs-memory");
       const vfs = new MemoryVfs();
       return { vfs, backend: "memory" };
+    }
+  }
+
+  private notify(notice: BootNotice): void {
+    try {
+      this.options.onNotice?.(notice);
+    } catch (error) {
+      console.error(`[boot] onNotice callback failed: ${describeError(error)}`);
     }
   }
 

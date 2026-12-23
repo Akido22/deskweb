@@ -1,7 +1,12 @@
 import "fake-indexeddb/auto";
-import { deleteDB } from "idb";
+import { deleteDB, openDB } from "idb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { runBoot, type BootContext, type BootError } from "../src/boot/boot";
+import {
+  runBoot,
+  type BootContext,
+  type BootError,
+  type BootNotice,
+} from "../src/boot/boot";
 import { BIOS_LOGO } from "../src/boot/post";
 import { IndexedDbVfs, MemoryVfs, type Vfs } from "../src/vfs";
 
@@ -149,6 +154,60 @@ describe("runBoot", () => {
     const context = await bootWithAutoContinue(root);
     expect(context.vfs).toBeInstanceOf(MemoryVfs);
     expect(context.vfsBackend).toBe("memory");
+  });
+
+  it("notifies the host when it falls back to an in-memory filesystem", async () => {
+    vi.stubGlobal("indexedDB", undefined);
+    const root = createRoot();
+    const notices: BootNotice[] = [];
+    await new Promise<void>((resolve, reject) => {
+      void runBoot({
+        root,
+        skipDelayMs: 0,
+        autoContinueMs: 10,
+        onNotice: (notice) => notices.push(notice),
+        onReady: (context) => {
+          rememberContext(context);
+          resolve();
+        },
+        onError: (error) =>
+          reject(new Error(`${error.code}: ${error.message}`)),
+      });
+    });
+    expect(notices).toContain("vfs-memory");
+  });
+
+  it("reports corrupted saved filesystem data but still starts", async () => {
+    const db = await openDB("deskweb", 2, {
+      upgrade(database) {
+        database.createObjectStore("fs");
+        database.createObjectStore("blobs");
+      },
+    });
+    await db.put("fs", { version: 99, root: {} }, "root");
+    db.close();
+
+    const root = createRoot();
+    const notices: BootNotice[] = [];
+    const context = await new Promise<BootContext>((resolve, reject) => {
+      void runBoot({
+        root,
+        skipDelayMs: 0,
+        autoContinueMs: 10,
+        onNotice: (notice) => notices.push(notice),
+        onReady: (ready) => {
+          rememberContext(ready);
+          resolve(ready);
+        },
+        onError: (error) =>
+          reject(new Error(`${error.code}: ${error.message}`)),
+      });
+    });
+    expect(notices).toContain("vfs-corrupted");
+    expect(context.vfsBackend).toBe("idb");
+    expect((await context.vfs.stat("C:\\DESKWEB\\DOCS\\README.TXT")).ok).toBe(
+      true,
+    );
   });
 
   it("removes the boot element before calling onReady", async () => {

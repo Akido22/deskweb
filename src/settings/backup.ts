@@ -56,7 +56,16 @@ export async function restoreVfsFromBackup(
   }
   const flushable = vfs as FlushableVfs;
   if (typeof flushable.flush === "function") {
-    await flushable.flush();
+    try {
+      await flushable.flush();
+    } catch (error) {
+      return fail(
+        "E_IO",
+        `Could not save the restored filesystem: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
   }
   return ok(undefined);
 }

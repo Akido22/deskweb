@@ -26,7 +26,17 @@
   (150 kB), CSS (16 kB), boot → shell (2500 ms) и открытие окна (500 ms).
   Факт: entry 87.2 kB gzip, boot ~263 ms, открытие ~2–3 ms. Ленивая загрузка
   не внедрялась — не нужна по замерам. Отчёт — `docs/PERFORMANCE.md`; шаг в CI.
-- Следующие шаги: надёжность, документация, кроссбраузерность, релиз
+- **Шаг 4 (надёжность) — сделано.** `IndexedDbVfs.flushSync()` синхронно
+  кладёт pending-снапшот в `localStorage` (`deskweb.vfs.pending.<dbName>`),
+  `create()` его восстанавливает и дописывает в IndexedDB; acceptance больше
+  не ждёт debounce перед reload. `flush()` возвращает ошибку, `onWarning`
+  сообщает о `corrupted`/`persist-error`, boot прокидывает `onNotice`, а
+  `SystemNoticeBanner` показывает понятные EN/RU-сообщения (IndexedDB,
+  повреждённые данные, квота, сбой SW). `restoreVfsFromBackup`/reset
+  обрабатывают ошибку flush. Тесты: `tests/vfs.test.ts`,
+  `tests/boot.test.ts`, `tests/reliability.test.ts`, SW-failure в
+  `verify:offline`. Отчёт — `docs/RELIABILITY.md`.
+- Следующие шаги: документация, кроссбраузерность, релиз
   (см. `docs/ROADMAP.md`, раздел 1.0).
 
 ## 1. Суть проекта

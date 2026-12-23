@@ -145,6 +145,42 @@ try {
     throw new Error(`Page errors: ${pageErrors.join("; ")}`);
   }
 
+  // A failed service worker registration must not block startup: the user
+  // gets a visible notice and the shell still boots.
+  const failingContext = await browser.newContext();
+  try {
+    await failingContext.addInitScript(() => {
+      try {
+        Object.defineProperty(ServiceWorkerContainer.prototype, "register", {
+          configurable: true,
+          value: () =>
+            Promise.reject(new Error("simulated registration failure")),
+        });
+      } catch {
+        // The test fails below if the override did not apply.
+      }
+    });
+    const failingPage = await failingContext.newPage();
+    await failingPage.goto(BASE_URL, { waitUntil: "load" });
+    await passBoot(failingPage);
+    await failingPage.waitForSelector(".system-notice-banner:not([hidden])", {
+      timeout: 10_000,
+    });
+    const notice = await failingPage
+      .locator(".system-notice-banner")
+      .textContent();
+    if (!notice?.includes("Offline mode is unavailable")) {
+      throw new Error(
+        `Service worker failure notice is missing or unclear: ${notice ?? ""}`,
+      );
+    }
+    console.log(
+      "Offline verification: failed service worker registration shows a notice without blocking boot.",
+    );
+  } finally {
+    await failingContext.close();
+  }
+
   console.log(
     `Offline verification passed: ${BASE_URL} reloaded with service-worker cache and started the shell.`,
   );

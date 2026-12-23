@@ -10,6 +10,11 @@ export interface PersistenceOptions {
 
 interface FlushableVfs extends Vfs {
   flush?: () => Promise<void>;
+  /**
+   * Optional synchronous write-ahead snapshot used on pagehide so a pending
+   * IndexedDB write cannot be lost on an immediate reload or tab close.
+   */
+  flushSync?: () => void;
 }
 
 let activeCleanup: (() => void) | null = null;
@@ -36,6 +41,13 @@ export function initPersistence(options: PersistenceOptions): () => void {
   const flushableVfs = options.vfs as FlushableVfs;
 
   const flushAll = (): void => {
+    if (typeof flushableVfs.flushSync === "function") {
+      try {
+        flushableVfs.flushSync();
+      } catch (error) {
+        reportError("VFS synchronous flush failed", error);
+      }
+    }
     if (typeof flushableVfs.flush === "function") {
       void flushableVfs.flush().catch((error: unknown) => {
         reportError("VFS flush failed", error);

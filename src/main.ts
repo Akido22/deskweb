@@ -19,7 +19,11 @@ import {
 import { disposePersistence, initPersistence } from "./persistence/desktop";
 import { installPrompt } from "./pwa/install";
 import { getLanguage, t } from "./i18n";
-import { PwaOfflineBanner, PwaUpdateBanner } from "./pwa/notices";
+import {
+  PwaOfflineBanner,
+  PwaUpdateBanner,
+  SystemNoticeBanner,
+} from "./pwa/notices";
 import {
   RELOAD_REQUEST_EVENT,
   SETTINGS_CHANGED_EVENT,
@@ -68,7 +72,12 @@ const updateBanner = new PwaUpdateBanner(document, {
   },
 });
 const offlineBanner = new PwaOfflineBanner(document);
-document.body.append(updateBanner.element, offlineBanner.element);
+const systemNotice = new SystemNoticeBanner(document);
+document.body.append(
+  updateBanner.element,
+  offlineBanner.element,
+  systemNotice.element,
+);
 let currentLanguage = getLanguage();
 // PWA banners are outside the window manager, so refresh them here.
 window.addEventListener(SETTINGS_CHANGED_EVENT, () => {
@@ -79,6 +88,7 @@ window.addEventListener(SETTINGS_CHANGED_EVENT, () => {
   currentLanguage = language;
   updateBanner.refreshLabels();
   offlineBanner.refreshLabels();
+  systemNotice.refreshLabels();
 });
 let updateServiceWorker: ((reloadPage?: boolean) => Promise<void>) | null =
   null;
@@ -96,6 +106,7 @@ updateServiceWorker = registerSW({
         error instanceof Error ? error.message : String(error)
       }`,
     );
+    systemNotice.showKey("pwa.registerFailed");
   },
 });
 
@@ -271,6 +282,15 @@ if (root) {
         `DeskWeb boot halted: ${error.code} — ${error.message}`,
         error.cause,
       );
+    },
+    onNotice: (notice) => {
+      const key =
+        notice === "vfs-memory"
+          ? "storage.indexedDbUnavailable"
+          : notice === "vfs-corrupted"
+            ? "storage.corruptedData"
+            : "storage.persistFailed";
+      systemNotice.showKey(key);
     },
   });
 }

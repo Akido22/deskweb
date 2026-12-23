@@ -90,6 +90,14 @@ export const coreNamespace: TranslationNamespace = {
     "pwa.offlineReady": "DeskWeb is ready to work offline.",
     "pwa.dismiss": "Dismiss",
     "pwa.dismissOffline": "Dismiss offline notification",
+    "pwa.registerFailed":
+      "Offline mode is unavailable: the service worker could not be registered. DeskWeb still works.",
+    "storage.indexedDbUnavailable":
+      "IndexedDB is unavailable. DeskWeb started with a temporary in-memory filesystem: files will be lost when this tab closes.",
+    "storage.corruptedData":
+      "Saved filesystem data was damaged and could not be restored. DeskWeb started with a fresh filesystem.",
+    "storage.persistFailed":
+      "Storage is full or unavailable: the latest changes could not be saved and may be lost when this tab closes. Free some space and try again.",
     "calendar.month.0": "January",
     "calendar.month.1": "February",
     "calendar.month.2": "March",
@@ -229,6 +237,14 @@ export const coreNamespace: TranslationNamespace = {
     "pwa.offlineReady": "DeskWeb готов к работе без сети.",
     "pwa.dismiss": "Скрыть",
     "pwa.dismissOffline": "Скрыть уведомление об офлайн-режиме",
+    "pwa.registerFailed":
+      "Офлайн-режим недоступен: не удалось зарегистрировать service worker. DeskWeb продолжает работать.",
+    "storage.indexedDbUnavailable":
+      "IndexedDB недоступен. DeskWeb запущен на временной файловой системе в памяти: файлы будут потеряны после закрытия вкладки.",
+    "storage.corruptedData":
+      "Сохранённые данные файловой системы повреждены и не были восстановлены. DeskWeb начал работу с чистой файловой системой.",
+    "storage.persistFailed":
+      "Хранилище переполнено или недоступно: последние изменения не сохранены и могут быть потеряны после закрытия вкладки. Освободите место и повторите попытку.",
     "calendar.month.0": "Январь",
     "calendar.month.1": "Февраль",
     "calendar.month.2": "Март",

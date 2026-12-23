@@ -137,3 +137,56 @@ export class PwaOfflineBanner {
     this.element.remove();
   }
 }
+
+/**
+ * Persistent, dismissible notice for storage and offline-mode problems.
+ * Unlike the PWA banners it never hides on a timer: the user must acknowledge
+ * that changes may not be saved.
+ */
+export class SystemNoticeBanner {
+  readonly element: HTMLDivElement;
+  private readonly text: HTMLSpanElement;
+  private readonly dismiss: HTMLButtonElement;
+  private key: string | null = null;
+
+  constructor(doc: Document) {
+    this.element = createBanner(doc, "system-notice-banner");
+    this.element.setAttribute("role", "alert");
+    this.element.setAttribute("aria-live", "assertive");
+    this.element.setAttribute("aria-atomic", "true");
+    const text = doc.createElement("span");
+    text.className = "pwa-banner-text";
+    this.text = text;
+    this.dismiss = createAction(doc, "system-notice-dismiss", t("pwa.dismiss"));
+    this.dismiss.setAttribute("aria-label", t("pwa.dismiss"));
+    this.dismiss.addEventListener("click", () => {
+      this.hide();
+    });
+    this.element.append(text, this.dismiss);
+  }
+
+  /** Show (or replace) a notice using an i18n key. */
+  showKey(key: string): void {
+    this.key = key;
+    this.text.textContent = t(key);
+    this.element.hidden = false;
+  }
+
+  /** Re-label the notice after a live language change. */
+  refreshLabels(): void {
+    if (this.key !== null) {
+      this.text.textContent = t(this.key);
+    }
+    this.dismiss.textContent = t("pwa.dismiss");
+    this.dismiss.setAttribute("aria-label", t("pwa.dismiss"));
+  }
+
+  hide(): void {
+    this.element.hidden = true;
+  }
+
+  dispose(): void {
+    this.hide();
+    this.element.remove();
+  }
+}

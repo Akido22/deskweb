@@ -39,4 +39,4 @@ export {
 } from "./memory";
 export type { VfsSnapshotMigration } from "./memory";
 export { IndexedDbVfs } from "./idb";
-export type { IndexedDbVfsOptions } from "./idb";
+export type { IndexedDbVfsOptions, VfsPersistenceWarning } from "./idb";

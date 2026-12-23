@@ -46,3 +46,12 @@
   color: #808080;
   cursor: default;
 }
+
+/*
+ * Storage/offline-mode problems are persistent and sit below a possible update
+ * banner, which occupies the top slot.
+ */
+.system-notice-banner {
+  top: 56px;
+  background: #fff7d6;
+}
