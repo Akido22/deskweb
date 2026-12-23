@@ -35,6 +35,16 @@ import { StartMenu } from "./startmenu";
 import { Taskbar } from "./taskbar";
 import { ToastStack } from "./toast";
 import { WindowView } from "./window";
+import {
+  DEFAULT_DESKTOP_ID,
+  DESKTOPS_CHANGED_EVENT,
+  defaultDesktops,
+  nextDesktopId,
+  nextDesktopName,
+  normalizeDesktopName,
+  normalizeDesktops,
+  type DesktopRecord,
+} from "./desktops";
 
 export type { WindowHandle } from "../kernel/apps";
 
@@ -51,6 +61,10 @@ export interface WindowState {
   maximized: boolean;
   prev?: { x: number; y: number; w: number; h: number };
   z: number;
+  /** Desktop that owns this window. */
+  desktopId: string;
+  /** Arguments passed to the application (restored with the session). */
+  args?: unknown;
 }
 
 export interface WindowInfo {
@@ -60,6 +74,7 @@ export interface WindowInfo {
   minimized: boolean;
   maximized: boolean;
   focused: boolean;
+  desktopId: string;
 }
 
 export interface WindowManager {
@@ -74,6 +89,13 @@ export interface WindowManager {
   restoreLayout(): Promise<Result<void>>;
   /** Close every window, forget the saved layout and return to floating mode. */
   resetLayout(): void;
+  /** Virtual desktops managed by the WM. */
+  listDesktops(): DesktopRecord[];
+  getActiveDesktopId(): string;
+  switchDesktop(desktopId: string): boolean;
+  createDesktop(name?: string): DesktopRecord | null;
+  renameDesktop(desktopId: string, name: string): boolean;
+  deleteDesktop(desktopId: string): boolean;
   dispose(): void;
 }
 
@@ -176,6 +198,8 @@ export class WindowManagerImpl implements WindowManager {
   private nextWindowNumber = 1;
   private openSequence = 0;
   private mode: WindowMode = "floating";
+  private desktops: DesktopRecord[] = defaultDesktops();
+  private activeDesktopId: string = DEFAULT_DESKTOP_ID;
   private mounted = false;
   private disposed = false;
   private restoring = false;
@@ -231,6 +255,11 @@ export class WindowManagerImpl implements WindowManager {
       },
       contextMenu: this.contextMenu,
       getApps: () => this.apps.list(),
+      getDesktops: () => this.listDesktops(),
+      getActiveDesktopId: () => this.activeDesktopId,
+      onSwitchDesktop: (desktopId) => {
+        this.switchDesktop(desktopId);
+      },
     });
 
     this.taskbar = new Taskbar(this.doc, {
@@ -257,6 +286,11 @@ export class WindowManagerImpl implements WindowManager {
         return definition
           ? { title: definition.title, icon: definition.icon }
           : undefined;
+      },
+      getDesktops: () => this.listDesktops(),
+      getActiveDesktopId: () => this.activeDesktopId,
+      onSwitchDesktop: (desktopId) => {
+        this.switchDesktop(desktopId);
       },
     });
 
@@ -315,6 +349,27 @@ export class WindowManagerImpl implements WindowManager {
     const altOnly = event.altKey && !event.ctrlKey && !event.metaKey;
     const noModifiers =
       !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;
+    const ctrlAltOnly =
+      event.ctrlKey && event.altKey && !event.metaKey && !event.shiftKey;
+
+    if (ctrlAltOnly && event.key === "ArrowLeft") {
+      event.preventDefault();
+      this.cycleDesktop(-1);
+      return;
+    }
+    if (ctrlAltOnly && event.key === "ArrowRight") {
+      event.preventDefault();
+      this.cycleDesktop(1);
+      return;
+    }
+    if (ctrlAltOnly && /^[1-9]$/.test(event.key)) {
+      const desktop = this.desktops[Number.parseInt(event.key, 10) - 1];
+      if (desktop) {
+        event.preventDefault();
+        this.switchDesktop(desktop.id);
+      }
+      return;
+    }
 
     if (isEditableTarget(event.target)) {
       return;
@@ -399,7 +454,10 @@ export class WindowManagerImpl implements WindowManager {
     this.startMenu?.close();
 
     const visible = Array.from(this.windows.values())
-      .filter((win) => !win.state.minimized)
+      .filter(
+        (win) =>
+          !win.state.minimized && win.state.desktopId === this.activeDesktopId,
+      )
       .sort((a, b) => b.state.z - a.state.z);
     if (visible.length === 0) {
       this.endSwitcher();
@@ -442,6 +500,24 @@ export class WindowManagerImpl implements WindowManager {
     this.focus(targetId);
     this.blurEditableForSwitcher();
     this.showSwitcher();
+  }
+
+  private cycleDesktop(direction: 1 | -1): void {
+    if (this.desktops.length <= 1) {
+      return;
+    }
+    const index = this.desktops.findIndex(
+      (desktop) => desktop.id === this.activeDesktopId,
+    );
+    if (index < 0) {
+      return;
+    }
+    const next =
+      (index + direction + this.desktops.length) % this.desktops.length;
+    const desktop = this.desktops[next];
+    if (desktop) {
+      this.switchDesktop(desktop.id);
+    }
   }
 
   /**
@@ -522,10 +598,15 @@ export class WindowManagerImpl implements WindowManager {
 
     if (def.singleton === true) {
       for (const existing of this.windows.values()) {
-        if (existing.state.appId === appId) {
+        if (
+          existing.state.appId === appId &&
+          existing.state.desktopId === this.activeDesktopId
+        ) {
           this.focus(existing.state.id);
           if (args !== undefined) {
+            existing.state.args = args;
             this.runCallback(() => existing.instance.onArgs?.(args), "onArgs");
+            this.scheduleSave();
           }
           return existing.handle;
         }
@@ -550,6 +631,8 @@ export class WindowManagerImpl implements WindowManager {
       minimized: false,
       maximized: false,
       z: 0,
+      desktopId: this.activeDesktopId,
+      args,
     };
 
     const handle: WindowHandle = {
@@ -619,6 +702,13 @@ export class WindowManagerImpl implements WindowManager {
         closeWindow: (windowId: string) => {
           this.close(windowId);
         },
+        listDesktops: () => this.listDesktops(),
+        getActiveDesktopId: () => this.activeDesktopId,
+        switchDesktop: (desktopId: string) => this.switchDesktop(desktopId),
+        createDesktop: (name?: string) => this.createDesktop(name),
+        renameDesktop: (desktopId: string, name: string) =>
+          this.renameDesktop(desktopId, name),
+        deleteDesktop: (desktopId: string) => this.deleteDesktop(desktopId),
       },
     };
 
@@ -643,7 +733,9 @@ export class WindowManagerImpl implements WindowManager {
     };
     this.windows.set(id, managed);
     this.desktop.element.append(view.element);
-    this.taskbar.addWindow(id, state.title, def.icon);
+    if (state.desktopId === this.activeDesktopId) {
+      this.taskbar.addWindow(id, state.title, def.icon);
+    }
     if (args !== undefined) {
       this.runCallback(() => instance.onArgs?.(args), "onArgs");
     }
@@ -711,6 +803,9 @@ export class WindowManagerImpl implements WindowManager {
     if (!win) {
       return;
     }
+    if (win.state.desktopId !== this.activeDesktopId) {
+      this.switchDesktop(win.state.desktopId);
+    }
     const wasMinimized = win.state.minimized;
     if (wasMinimized) {
       win.state.minimized = false;
@@ -747,14 +842,17 @@ export class WindowManagerImpl implements WindowManager {
 
   list(): WindowInfo[] {
     const focusedId = this.focusedId;
-    return Array.from(this.windows.values(), (win) => ({
-      id: win.state.id,
-      appId: win.state.appId,
-      title: win.state.title,
-      minimized: win.state.minimized,
-      maximized: win.state.maximized,
-      focused: win.state.id === focusedId,
-    }));
+    return Array.from(this.windows.values())
+      .filter((win) => win.state.desktopId === this.activeDesktopId)
+      .map((win) => ({
+        id: win.state.id,
+        appId: win.state.appId,
+        title: win.state.title,
+        minimized: win.state.minimized,
+        maximized: win.state.maximized,
+        focused: win.state.id === focusedId,
+        desktopId: win.state.desktopId,
+      }));
   }
 
   setMode(mode: WindowMode): void {
@@ -841,9 +939,14 @@ export class WindowManagerImpl implements WindowManager {
         minimized: win.state.minimized,
         maximized: win.state.maximized,
         z: win.state.z,
+        desktopId: win.state.desktopId,
+        args: win.state.args,
       }),
     );
-    const payload = serializeLayout(this.mode, windows);
+    const payload = serializeLayout(this.mode, windows, {
+      desktops: this.desktops.map((desktop) => ({ ...desktop })),
+      activeDesktopId: this.activeDesktopId,
+    });
     try {
       this.win.localStorage.setItem(
         profileKey(WM_LAYOUT_STORAGE_KEY),
@@ -884,57 +987,93 @@ export class WindowManagerImpl implements WindowManager {
       return success();
     }
 
+    const restoreWindows = loadSettings(this.win.localStorage).restoreSession;
     this.restoring = true;
     try {
       this.resetDesktop();
-      for (const entry of layout.windows) {
-        if (!this.apps.get(entry.appId)) {
-          console.warn(
-            `[wm] Skipping saved window: unknown application ${entry.appId}`,
-          );
-          continue;
+      this.desktops = normalizeDesktops(layout.desktops);
+      const requestedActive = layout.activeDesktopId;
+      this.activeDesktopId =
+        requestedActive &&
+        this.desktops.some((desktop) => desktop.id === requestedActive)
+          ? requestedActive
+          : (this.desktops[0]?.id ?? DEFAULT_DESKTOP_ID);
+
+      if (restoreWindows) {
+        for (const entry of layout.windows) {
+          if (!this.apps.get(entry.appId)) {
+            console.warn(
+              `[wm] Skipping saved window: unknown application ${entry.appId}`,
+            );
+            continue;
+          }
+          const desktopId =
+            entry.desktopId &&
+            this.desktops.some((desktop) => desktop.id === entry.desktopId)
+              ? entry.desktopId
+              : this.activeDesktopId;
+          // Temporarily make the owning desktop active so `open` creates the
+          // window there; the final active desktop is applied below.
+          this.activeDesktopId = desktopId;
+          let handle: WindowHandle;
+          try {
+            handle = this.open(entry.appId, entry.args);
+          } catch (error) {
+            console.warn(
+              `[wm] Failed to restore ${entry.appId}: ${describeError(error)}`,
+            );
+            continue;
+          }
+          const win = this.windows.get(handle.id);
+          if (!win) {
+            continue;
+          }
+          const rect = this.clampFloatingRect(win.def, {
+            x: entry.x,
+            y: entry.y,
+            w: entry.w,
+            h: entry.h,
+          });
+          win.state.x = rect.x;
+          win.state.y = rect.y;
+          win.state.w = rect.w;
+          win.state.h = rect.h;
+          win.state.minimized = false;
+          win.state.maximized = false;
+          win.state.prev = undefined;
+          if (entry.minimized) {
+            win.state.minimized = true;
+          } else if (entry.maximized) {
+            win.state.prev = { ...rect };
+            const area = this.getWorkArea();
+            win.state.x = 0;
+            win.state.y = 0;
+            win.state.w = area.w;
+            win.state.h = area.h;
+            win.state.maximized = true;
+          }
+          win.state.z = entry.z;
         }
-        let handle: WindowHandle;
-        try {
-          handle = this.open(entry.appId);
-        } catch (error) {
-          console.warn(
-            `[wm] Failed to restore ${entry.appId}: ${describeError(error)}`,
-          );
-          continue;
-        }
-        const win = this.windows.get(handle.id);
-        if (!win) {
-          continue;
-        }
-        const rect = this.clampFloatingRect(win.def, {
-          x: entry.x,
-          y: entry.y,
-          w: entry.w,
-          h: entry.h,
-        });
-        win.state.x = rect.x;
-        win.state.y = rect.y;
-        win.state.w = rect.w;
-        win.state.h = rect.h;
-        win.state.minimized = false;
-        win.state.maximized = false;
-        win.state.prev = undefined;
-        if (entry.minimized) {
-          win.state.minimized = true;
-        } else if (entry.maximized) {
-          win.state.prev = { ...rect };
-          const area = this.getWorkArea();
-          win.state.x = 0;
-          win.state.y = 0;
-          win.state.w = area.w;
-          win.state.h = area.h;
-          win.state.maximized = true;
-        }
-        win.state.z = entry.z;
       }
 
-      if (layout.mode === "tiled") {
+      this.activeDesktopId = this.desktops.some(
+        (desktop) => desktop.id === this.activeDesktopId,
+      )
+        ? this.activeDesktopId
+        : (this.desktops[0]?.id ?? DEFAULT_DESKTOP_ID);
+      this.activeDesktopId =
+        requestedActive &&
+        !this.desktops.some((desktop) => desktop.id === this.activeDesktopId)
+          ? (this.desktops[0]?.id ?? DEFAULT_DESKTOP_ID)
+          : this.activeDesktopId;
+      if (
+        requestedActive &&
+        this.desktops.some((desktop) => desktop.id === requestedActive)
+      ) {
+        this.activeDesktopId = requestedActive;
+      }
+
+      if (restoreWindows && layout.mode === "tiled") {
         this.setMode("tiled");
       }
 
@@ -950,7 +1089,9 @@ export class WindowManagerImpl implements WindowManager {
       if (top) {
         this.runCallback(() => top.instance.onFocus?.(), "onFocus");
       }
+      this.syncTaskbar();
       this.updateWindowViews();
+      this.notifyDesktopsChanged();
     } finally {
       this.restoring = false;
     }
@@ -964,6 +1105,10 @@ export class WindowManagerImpl implements WindowManager {
     }
     this.clearSaveTimer();
     this.resetDesktop();
+    this.desktops = defaultDesktops();
+    this.activeDesktopId = DEFAULT_DESKTOP_ID;
+    this.syncTaskbar();
+    this.notifyDesktopsChanged();
     this.nextWindowNumber = 1;
     this.openSequence = 0;
     try {
@@ -971,6 +1116,119 @@ export class WindowManagerImpl implements WindowManager {
     } catch (error) {
       console.warn(`[wm] Failed to clear layout: ${describeError(error)}`);
     }
+  }
+
+  listDesktops(): DesktopRecord[] {
+    return this.desktops.map((desktop) => ({ ...desktop }));
+  }
+
+  getActiveDesktopId(): string {
+    return this.activeDesktopId;
+  }
+
+  switchDesktop(desktopId: string): boolean {
+    if (!this.mounted || !this.desktop) {
+      return false;
+    }
+    if (!this.desktops.some((desktop) => desktop.id === desktopId)) {
+      return false;
+    }
+    if (desktopId === this.activeDesktopId) {
+      return true;
+    }
+    this.cancelActivePointer();
+    this.contextMenu?.close();
+    this.startMenu?.close();
+    const previousFocusedId = this.focusedId;
+    this.activeDesktopId = desktopId;
+    this.focusedId = null;
+    if (previousFocusedId) {
+      const previous = this.windows.get(previousFocusedId);
+      if (previous) {
+        this.runCallback(() => previous.instance.onBlur?.(), "onBlur");
+      }
+    }
+    this.syncTaskbar();
+    if (this.mode === "tiled") {
+      this.applyTiledLayout();
+    }
+    const top = this.topVisibleWindow();
+    if (top) {
+      this.focusedId = top.state.id;
+      this.runCallback(() => top.instance.onFocus?.(), "onFocus");
+    }
+    this.updateWindowViews();
+    this.notifyDesktopsChanged();
+    this.scheduleSave();
+    return true;
+  }
+
+  createDesktop(name?: string): DesktopRecord | null {
+    if (!this.mounted || this.disposed) {
+      return null;
+    }
+    if (this.desktops.length >= 9) {
+      return null;
+    }
+    const id = nextDesktopId(this.desktops);
+    const desktop: DesktopRecord = {
+      id,
+      name: normalizeDesktopName(
+        name,
+        nextDesktopName(this.desktops, (index) =>
+          t("wm.desktop.defaultName", { n: index }),
+        ),
+      ),
+    };
+    this.desktops.push(desktop);
+    this.refreshDesktopChrome();
+    this.notifyDesktopsChanged();
+    this.scheduleSave();
+    return { ...desktop };
+  }
+
+  renameDesktop(desktopId: string, name: string): boolean {
+    const desktop = this.desktops.find((entry) => entry.id === desktopId);
+    if (!desktop) {
+      return false;
+    }
+    const next = normalizeDesktopName(name, desktop.name);
+    if (next === desktop.name) {
+      return false;
+    }
+    desktop.name = next;
+    this.refreshDesktopChrome();
+    this.notifyDesktopsChanged();
+    this.scheduleSave();
+    return true;
+  }
+
+  deleteDesktop(desktopId: string): boolean {
+    if (desktopId === DEFAULT_DESKTOP_ID || this.desktops.length <= 1) {
+      return false;
+    }
+    const index = this.desktops.findIndex((entry) => entry.id === desktopId);
+    if (index < 0) {
+      return false;
+    }
+    if (this.activeDesktopId === desktopId) {
+      const fallback = this.desktops[index === 0 ? 1 : 0] ?? this.desktops[0];
+      if (!fallback) {
+        return false;
+      }
+      this.switchDesktop(fallback.id);
+    }
+    const doomed = Array.from(this.windows.values())
+      .filter((win) => win.state.desktopId === desktopId)
+      .map((win) => win.state.id);
+    for (const windowId of doomed) {
+      this.close(windowId);
+    }
+    this.desktops = this.desktops.filter((entry) => entry.id !== desktopId);
+    this.refreshDesktopChrome();
+    this.notifyDesktopsChanged();
+    this.scheduleSave();
+    return true;
   }
 
   dispose(): void {
@@ -1199,7 +1457,8 @@ export class WindowManagerImpl implements WindowManager {
   private applyTiledLayout(): void {
     const area = this.getWorkArea();
     const active = Array.from(this.windows.values()).filter(
-      (win) => !win.state.minimized,
+      (win) =>
+        !win.state.minimized && win.state.desktopId === this.activeDesktopId,
     );
     const rects = computeTiledRects(
       active.map((win) => ({
@@ -1228,6 +1487,8 @@ export class WindowManagerImpl implements WindowManager {
         tiled: this.mode === "tiled",
         resizable: win.def.resizable !== false,
       });
+      win.view.element.hidden =
+        win.state.minimized || win.state.desktopId !== this.activeDesktopId;
     }
     this.taskbar?.setActive(this.focusedId);
   }
@@ -1527,7 +1788,8 @@ export class WindowManagerImpl implements WindowManager {
 
   private minimizeAllWindows(): void {
     const visible = Array.from(this.windows.values()).filter(
-      (win) => !win.state.minimized,
+      (win) =>
+        !win.state.minimized && win.state.desktopId === this.activeDesktopId,
     );
     if (visible.length === 0) {
       return;
@@ -1562,7 +1824,8 @@ export class WindowManagerImpl implements WindowManager {
     this.minimizeAllIds = null;
     this.taskbar?.setMinimizeAllActive(false);
     const minimized = Array.from(this.windows.values()).filter(
-      (win) => win.state.minimized,
+      (win) =>
+        win.state.minimized && win.state.desktopId === this.activeDesktopId,
     );
     if (minimized.length === 0) {
       return;
@@ -1612,7 +1875,11 @@ export class WindowManagerImpl implements WindowManager {
   private topVisibleWindow(excludeId?: string): ManagedWindow | undefined {
     let top: ManagedWindow | undefined;
     for (const [id, win] of this.windows) {
-      if (win.state.minimized || id === excludeId) {
+      if (
+        win.state.minimized ||
+        win.state.desktopId !== this.activeDesktopId ||
+        id === excludeId
+      ) {
         continue;
       }
       if (!top || win.state.z > top.state.z) {
@@ -1620,6 +1887,35 @@ export class WindowManagerImpl implements WindowManager {
       }
     }
     return top;
+  }
+
+  private syncTaskbar(): void {
+    if (!this.taskbar) {
+      return;
+    }
+    for (const win of this.windows.values()) {
+      this.taskbar.removeWindow(win.state.id);
+    }
+    for (const win of this.windows.values()) {
+      if (win.state.desktopId === this.activeDesktopId) {
+        this.taskbar.addWindow(win.state.id, win.state.title, win.def.icon);
+      }
+    }
+    this.taskbar.refreshDesktops?.();
+    this.taskbar.setActive(this.focusedId);
+  }
+
+  private refreshDesktopChrome(): void {
+    this.syncTaskbar();
+    this.startMenu?.refreshDesktops?.();
+    this.updateWindowViews();
+  }
+
+  private notifyDesktopsChanged(): void {
+    kernelBus.emit(DESKTOPS_CHANGED_EVENT, {
+      desktops: this.listDesktops(),
+      activeDesktopId: this.activeDesktopId,
+    });
   }
 
   private resetDesktop(): void {

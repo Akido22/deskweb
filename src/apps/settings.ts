@@ -30,6 +30,7 @@ import {
   loadProfiles,
   renameProfile,
 } from "../profiles/store";
+import { DESKTOPS_CHANGED_EVENT, type DesktopRecord } from "../wm/desktops";
 
 function themeLabel(theme: ThemeName): string {
   return t(`settings.theme.${theme}`);
@@ -559,6 +560,135 @@ function createSettingsView(ctx: AppContext): AppInstance {
     createHelp(t("settings.profile.help")),
   );
 
+  // --- Desktops ----------------------------------------------------------
+  const { section: desktopsSection, body: desktopsBody } = createSection(
+    "desktops",
+    t("settings.section.desktops"),
+  );
+  const desktopList = make("div", "settings-desktop-list");
+  const desktopCreateRow = make("div", "settings-desktop-create");
+  const desktopNameInput = make(
+    "input",
+    "settings-desktop-name",
+  ) as HTMLInputElement;
+  desktopNameInput.type = "text";
+  desktopNameInput.placeholder = t("settings.desktop.namePlaceholder");
+  desktopNameInput.setAttribute(
+    "aria-label",
+    t("settings.desktop.namePlaceholder"),
+  );
+  const desktopCreateButton = createButton(
+    "app-button settings-desktop-create-button",
+    t("settings.desktop.createButton"),
+  );
+  desktopCreateRow.append(desktopNameInput, desktopCreateButton);
+
+  const renderDesktops = (): void => {
+    const system = ctx.system;
+    if (!system?.listDesktops) {
+      desktopsSection.hidden = true;
+      return;
+    }
+    const desktops: DesktopRecord[] = system.listDesktops();
+    const activeId = system.getActiveDesktopId?.();
+    desktopList.replaceChildren();
+    for (const desktop of desktops) {
+      const row = make("div", "settings-desktop-row");
+      row.dataset["desktopId"] = desktop.id;
+      const name = make("span", "settings-desktop-row-name");
+      name.textContent = desktop.name;
+      row.append(name);
+      if (desktop.id === activeId) {
+        const badge = make("span", "settings-desktop-active");
+        badge.textContent = t("settings.desktop.active");
+        row.append(badge);
+      } else {
+        const switchButton = createButton(
+          "app-button settings-desktop-switch",
+          t("settings.desktop.switch"),
+        );
+        switchButton.addEventListener("click", () => {
+          if (system.switchDesktop?.(desktop.id)) {
+            setStatus(t("settings.desktop.switched", { name: desktop.name }));
+          }
+          renderDesktops();
+        });
+        row.append(switchButton);
+      }
+      const renameButton = createButton(
+        "app-button settings-desktop-rename",
+        t("settings.desktop.rename"),
+      );
+      renameButton.addEventListener("click", () => {
+        void ctx.dialogs
+          .prompt({
+            title: t("settings.desktop.rename"),
+            message: t("settings.desktop.renamePrompt", {
+              name: desktop.name,
+            }),
+            defaultValue: desktop.name,
+            okLabel: t("settings.desktop.rename"),
+          })
+          .then((value) => {
+            if (value === null) {
+              return;
+            }
+            if (!system.renameDesktop?.(desktop.id, value)) {
+              setStatus(t("settings.desktop.renameFailed"));
+              return;
+            }
+            setStatus(t("settings.desktop.renamed", { name: value }));
+            renderDesktops();
+          });
+      });
+      const deleteButton = createButton(
+        "app-button settings-desktop-delete",
+        t("settings.desktop.delete"),
+      );
+      deleteButton.disabled = desktops.length <= 1;
+      deleteButton.addEventListener("click", () => {
+        void ctx.dialogs
+          .confirm({
+            title: t("settings.desktop.delete"),
+            message: t("settings.desktop.deleteConfirm", {
+              name: desktop.name,
+            }),
+            okLabel: t("settings.desktop.delete"),
+          })
+          .then((confirmed) => {
+            if (!confirmed) {
+              return;
+            }
+            if (system.deleteDesktop?.(desktop.id)) {
+              setStatus(t("settings.desktop.deleted", { name: desktop.name }));
+            }
+            renderDesktops();
+          });
+      });
+      row.append(renameButton, deleteButton);
+      desktopList.append(row);
+    }
+  };
+  desktopCreateButton.addEventListener("click", () => {
+    const desktop = ctx.system?.createDesktop?.(desktopNameInput.value);
+    desktopNameInput.value = "";
+    if (!desktop) {
+      setStatus(t("settings.desktop.createFailed"));
+    } else {
+      setStatus(t("settings.desktop.created", { name: desktop.name }));
+    }
+    renderDesktops();
+  });
+  const unsubscribeDesktops = ctx.bus.on(DESKTOPS_CHANGED_EVENT, () => {
+    renderDesktops();
+  });
+  renderDesktops();
+  desktopsBody.append(
+    desktopList,
+    createRow(t("settings.desktop.create"), desktopCreateRow),
+    createHelp(t("settings.desktop.help")),
+  );
+
   // --- Data -------------------------------------------------------------
   const { body: data } = createSection("data", t("settings.section.data"));
 
@@ -874,6 +1004,7 @@ function createSettingsView(ctx: AppContext): AppInstance {
       clearInterval(clockTimer);
       unsubscribeInstall();
       unsubscribeSettings();
+      unsubscribeDesktops();
     },
   };
 }

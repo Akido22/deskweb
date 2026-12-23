@@ -442,6 +442,7 @@ describe("Settings app", () => {
       "appearance",
       "system",
       "profiles",
+      "desktops",
       "data",
       "shortcuts",
     ]);

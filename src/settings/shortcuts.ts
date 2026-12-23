@@ -49,6 +49,11 @@ export const SHORTCUTS: readonly ShortcutEntry[] = [
     labelKey: "shortcuts.escape",
   },
   {
+    keys: ["Ctrl+Alt+Left", "Ctrl+Alt+Right", "Ctrl+Alt+1–9"],
+    label: "Switch virtual desktops",
+    labelKey: "shortcuts.desktops",
+  },
+  {
     keys: ["Ctrl+N", "Ctrl+O", "Ctrl+S", "Ctrl+Shift+S"],
     label: "Notepad: New, Open, Save, Save As",
     labelKey: "shortcuts.notepadFile",

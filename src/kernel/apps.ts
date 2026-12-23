@@ -2,6 +2,7 @@ import type { Shell } from "../shell/shell";
 import type { Vfs } from "../vfs";
 import type { EventBus } from "./bus";
 import type { AppDialogs, AppSettingsService, AppStorage } from "./services";
+import type { DesktopRecord } from "../wm/desktops";
 
 export interface AppSize {
   w: number;
@@ -36,6 +37,12 @@ export interface SystemWindow {
 export interface SystemApi {
   listWindows(): SystemWindow[];
   closeWindow(windowId: string): void;
+  listDesktops?(): DesktopRecord[];
+  getActiveDesktopId?(): string;
+  switchDesktop?(desktopId: string): boolean;
+  createDesktop?(name?: string): DesktopRecord | null;
+  renameDesktop?(desktopId: string, name: string): boolean;
+  deleteDesktop?(desktopId: string): boolean;
 }
 
 export interface AppContext {

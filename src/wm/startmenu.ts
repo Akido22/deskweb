@@ -7,6 +7,7 @@ import {
   loadSettings,
 } from "../settings/store";
 import { ContextMenu } from "./contextmenu";
+import type { DesktopRecord } from "./desktops";
 
 export interface StartMenuOptions {
   onOpenApp(appId: string): void;
@@ -19,6 +20,10 @@ export interface StartMenuOptions {
   contextMenu?: ContextMenu;
   /** Runtime application list; built-ins keep their historical order. */
   getApps?(): Array<Pick<AppDefinition, "id" | "title">>;
+  /** Virtual desktops listed above the mode switch. */
+  getDesktops?(): DesktopRecord[];
+  getActiveDesktopId?(): string;
+  onSwitchDesktop?(desktopId: string): void;
 }
 
 const START_APPS = [
@@ -50,6 +55,7 @@ export class StartMenu {
   private readonly emptyState: HTMLDivElement;
   private readonly hint: HTMLDivElement;
   private readonly modeButton: HTMLButtonElement;
+  private readonly desktopsEl: HTMLDivElement;
   private readonly contextMenu: ContextMenu;
   private readonly ownsContextMenu: boolean;
   private readonly entries: StartMenuEntry[] = [];
@@ -114,6 +120,12 @@ export class StartMenu {
       });
       this.element.append(button);
     }
+
+    this.desktopsEl = doc.createElement("div");
+    this.desktopsEl.className = "start-menu-desktops";
+    this.desktopsEl.setAttribute("role", "group");
+    this.desktopsEl.hidden = true;
+    this.element.append(this.desktopsEl);
 
     this.element.append(this.createSeparator());
 
@@ -233,7 +245,38 @@ export class StartMenu {
     for (const entry of this.entries) {
       entry.button.textContent = entry.label();
     }
+    this.refreshDesktops();
     this.applyFilter();
+  }
+
+  /** Redraw the desktop list (called by the WM when desktops change). */
+  refreshDesktops(): void {
+    const desktops = this.options.getDesktops?.() ?? [];
+    const activeId = this.options.getActiveDesktopId?.();
+    this.desktopsEl.replaceChildren();
+    if (desktops.length <= 1) {
+      this.desktopsEl.hidden = true;
+      return;
+    }
+    const label = this.doc.createElement("div");
+    label.className = "start-menu-desktops-label";
+    label.textContent = t("start.desktops");
+    this.desktopsEl.append(label);
+    for (const desktop of desktops) {
+      const button = this.createItem(() => desktop.name);
+      button.classList.add("start-menu-desktop");
+      button.dataset["desktopId"] = desktop.id;
+      const active = desktop.id === activeId;
+      button.classList.toggle("start-menu-desktop-active", active);
+      button.setAttribute("aria-current", active ? "true" : "false");
+      button.textContent = `${active ? "● " : "○ "}${desktop.name}`;
+      button.addEventListener("click", () => {
+        this.options.onSwitchDesktop?.(desktop.id);
+        this.close();
+      });
+      this.desktopsEl.append(button);
+    }
+    this.desktopsEl.hidden = this.searchInput.value.trim() !== "";
   }
 
   dispose(): void {
@@ -386,6 +429,8 @@ export class StartMenu {
         anyVisible = true;
       }
     }
+    this.desktopsEl.hidden =
+      query !== "" || (this.options.getDesktops?.().length ?? 0) <= 1;
     this.emptyState.hidden = anyVisible;
     this.updateSeparators();
   }

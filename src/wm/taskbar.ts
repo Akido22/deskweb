@@ -2,6 +2,7 @@ import { SETTINGS_CHANGED_EVENT, loadSettings } from "../settings/store";
 import { t } from "../i18n";
 import { formatTaskbarClock } from "../settings/time";
 import { createIconElement } from "./window";
+import type { DesktopRecord } from "./desktops";
 
 export interface TaskbarAppInfo {
   title: string;
@@ -18,6 +19,10 @@ export interface TaskbarOptions {
   onOpenApp?(appId: string): void;
   /** Localised title/icon of an application from the registry. */
   getApp?(appId: string): TaskbarAppInfo | undefined;
+  /** Virtual desktops shown as quick-switch buttons. */
+  getDesktops?(): DesktopRecord[];
+  getActiveDesktopId?(): string;
+  onSwitchDesktop?(desktopId: string): void;
 }
 
 /**
@@ -29,6 +34,7 @@ export class Taskbar {
   private readonly startButton: HTMLButtonElement;
   private readonly pinnedEl: HTMLDivElement;
   private readonly windowsEl: HTMLDivElement;
+  private readonly desktopsEl: HTMLDivElement;
   private readonly minimizeAllButton: HTMLButtonElement;
   private readonly clockEl: HTMLDivElement;
   private readonly buttons = new Map<string, HTMLButtonElement>();
@@ -66,6 +72,11 @@ export class Taskbar {
     this.windowsEl.setAttribute("role", "group");
     this.windowsEl.setAttribute("aria-label", t("taskbar.windows.aria"));
 
+    this.desktopsEl = doc.createElement("div");
+    this.desktopsEl.className = "taskbar-desktops";
+    this.desktopsEl.setAttribute("role", "group");
+    this.desktopsEl.setAttribute("aria-label", t("taskbar.desktops.aria"));
+
     this.minimizeAllButton = doc.createElement("button");
     this.minimizeAllButton.type = "button";
     this.minimizeAllButton.className = "taskbar-minimize-all";
@@ -101,10 +112,12 @@ export class Taskbar {
       this.startButton,
       this.pinnedEl,
       this.windowsEl,
+      this.desktopsEl,
       this.minimizeAllButton,
       this.clockEl,
     );
     this.renderPinned();
+    this.renderDesktops();
     this.updateClock();
     this.clockTimer = setInterval(() => {
       this.updateClock();
@@ -132,6 +145,38 @@ export class Taskbar {
       this.minimizeAllButton.classList.contains("taskbar-minimize-all-active"),
     );
     this.renderPinned();
+    this.renderDesktops();
+  }
+
+  /** Redraw the desktop quick-switch buttons. */
+  refreshDesktops(): void {
+    this.renderDesktops();
+  }
+
+  private renderDesktops(): void {
+    const desktops = this.options.getDesktops?.() ?? [];
+    const activeId = this.options.getActiveDesktopId?.();
+    this.desktopsEl.replaceChildren();
+    this.desktopsEl.hidden = desktops.length <= 1;
+    for (const desktop of desktops) {
+      const button = this.doc.createElement("button");
+      button.type = "button";
+      button.className = "taskbar-desktop-button";
+      button.dataset["desktopId"] = desktop.id;
+      button.textContent = desktop.name;
+      button.title = t("taskbar.desktop.title", { name: desktop.name });
+      button.setAttribute(
+        "aria-label",
+        t("taskbar.desktop.switch", { name: desktop.name }),
+      );
+      const active = desktop.id === activeId;
+      button.classList.toggle("taskbar-desktop-active", active);
+      button.setAttribute("aria-pressed", String(active));
+      button.addEventListener("click", () => {
+        this.options.onSwitchDesktop?.(desktop.id);
+      });
+      this.desktopsEl.append(button);
+    }
   }
 
   private renderPinned(): void {

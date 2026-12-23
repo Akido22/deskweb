@@ -1470,3 +1470,54 @@
   flex-wrap: wrap;
   gap: 4px;
 }
+
+/* Profiles and virtual desktops in Settings. */
+.settings-profile-actions,
+.settings-profile-create,
+.settings-profile-rename,
+.settings-desktop-create {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.settings-profile-name,
+.settings-profile-rename-input,
+.settings-desktop-name {
+  box-sizing: border-box;
+  min-width: 140px;
+  flex: 1 1 140px;
+  padding: 4px 6px;
+  font: inherit;
+  color: #000000;
+  background: #ffffff;
+  border: 1px solid #808080;
+}
+
+.settings-desktop-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.settings-desktop-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  padding: 2px 4px;
+  border: 1px solid #808080;
+}
+
+.settings-desktop-row-name {
+  flex: 1 1 120px;
+  font-weight: 700;
+}
+
+.settings-desktop-active {
+  padding: 2px 6px;
+  color: #ffffff;
+  background: var(--color-accent);
+}

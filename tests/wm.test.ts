@@ -672,6 +672,108 @@ describe("WindowManager persistence", () => {
   });
 });
 
+describe("WindowManager virtual desktops", () => {
+  it("keeps windows per desktop and switches from the taskbar", () => {
+    const env = setupEnvironment();
+    const first = env.wm.open("notepad");
+    const second = env.wm.createDesktop("Work");
+    if (!second) {
+      throw new Error("Desktop was not created");
+    }
+    expect(env.wm.listDesktops().map((desktop) => desktop.name)).toEqual([
+      "Desktop 1",
+      "Work",
+    ]);
+
+    expect(env.wm.switchDesktop(second.id)).toBe(true);
+    expect(env.wm.getActiveDesktopId()).toBe(second.id);
+    expect(env.wm.list()).toHaveLength(0);
+    expect(windowElement(env.root, first.id).hidden).toBe(true);
+    expect(env.root.querySelectorAll(".taskbar-window-button")).toHaveLength(0);
+
+    const third = env.wm.open("calc");
+    expect(env.wm.list().map((info) => info.appId)).toEqual(["calc"]);
+    expect(env.root.querySelectorAll(".taskbar-window-button")).toHaveLength(1);
+    expect(
+      env.root
+        .querySelector<HTMLElement>(`[data-desktop-id="${second.id}"]`)
+        ?.classList.contains("taskbar-desktop-active"),
+    ).toBe(true);
+
+    env.root
+      .querySelector<HTMLButtonElement>(
+        `.taskbar-desktop-button[data-desktop-id="desktop-1"]`,
+      )
+      ?.click();
+    expect(env.wm.getActiveDesktopId()).toBe("desktop-1");
+    expect(env.wm.list().map((info) => info.appId)).toEqual(["notepad"]);
+    expect(windowElement(env.root, first.id).hidden).toBe(false);
+    expect(windowElement(env.root, third.id).hidden).toBe(true);
+  });
+
+  it("renames and deletes desktops, keeping at least the default one", () => {
+    const env = setupEnvironment();
+    const extra = env.wm.createDesktop("Second");
+    if (!extra) {
+      throw new Error("Desktop was not created");
+    }
+    expect(env.wm.renameDesktop(extra.id, "Renamed")).toBe(true);
+    expect(env.wm.listDesktops()[1]?.name).toBe("Renamed");
+    expect(env.wm.deleteDesktop("desktop-1")).toBe(false);
+    expect(env.wm.deleteDesktop(extra.id)).toBe(true);
+    expect(env.wm.listDesktops()).toHaveLength(1);
+    expect(env.wm.getActiveDesktopId()).toBe("desktop-1");
+  });
+
+  it("switches desktops with Ctrl+Alt+ArrowRight", () => {
+    const env = setupEnvironment();
+    const extra = env.wm.createDesktop("Second");
+    if (!extra) {
+      throw new Error("Desktop was not created");
+    }
+    pressKey("ArrowRight", { ctrlKey: true, altKey: true });
+    expect(env.wm.getActiveDesktopId()).toBe(extra.id);
+    pressKey("ArrowLeft", { ctrlKey: true, altKey: true });
+    expect(env.wm.getActiveDesktopId()).toBe("desktop-1");
+  });
+
+  it("restores desktops, window arguments and the active desktop", async () => {
+    const env = setupEnvironment();
+    env.wm.open("notepad", { path: "C:\\a.txt" });
+    const extra = env.wm.createDesktop("Second");
+    if (!extra) {
+      throw new Error("Desktop was not created");
+    }
+    env.wm.switchDesktop(extra.id);
+    env.wm.open("calc", { path: "C:\\b.txt" });
+    expect((await env.wm.saveLayout()).ok).toBe(true);
+
+    expect((await env.wm.restoreLayout()).ok).toBe(true);
+    expect(env.wm.getActiveDesktopId()).toBe(extra.id);
+    expect(env.wm.list().map((info) => info.appId)).toEqual(["calc"]);
+    expect(env.wm.listDesktops()).toHaveLength(2);
+    expect(env.wm.list()[0]?.desktopId).toBe(extra.id);
+
+    env.wm.switchDesktop("desktop-1");
+    expect(env.wm.list().map((info) => info.appId)).toEqual(["notepad"]);
+    expect(env.counters.get("notepad")?.args).toContainEqual({
+      path: "C:\\a.txt",
+    });
+    expect(env.counters.get("calc")?.args).toContainEqual({
+      path: "C:\\b.txt",
+    });
+  });
+
+  it("skips restoring windows when session restore is disabled", async () => {
+    const env = setupEnvironment();
+    env.wm.open("notepad");
+    expect((await env.wm.saveLayout()).ok).toBe(true);
+    changeSettings({ restoreSession: false });
+    expect((await env.wm.restoreLayout()).ok).toBe(true);
+    expect(env.wm.list()).toHaveLength(0);
+  });
+});
+
 describe("WindowManager chrome", () => {
   it("Start menu opens and closes; shutdown closes all windows and calls requestExit", () => {
     const env = setupEnvironment();

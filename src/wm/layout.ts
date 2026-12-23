@@ -2,10 +2,13 @@
  * WM layout persistence model and tiled layout computation.
  */
 
+import type { DesktopRecord } from "./desktops";
+
 export type WindowMode = "floating" | "tiled";
 
 export const WM_LAYOUT_STORAGE_KEY = "deskweb.wm.layout";
 export const TASKBAR_HEIGHT = 32;
+export const WM_LAYOUT_VERSION = 2;
 
 export interface LayoutWindow {
   appId: string;
@@ -16,11 +19,18 @@ export interface LayoutWindow {
   minimized: boolean;
   maximized: boolean;
   z: number;
+  /** Desktop that owns the window (missing in legacy v1 layouts). */
+  desktopId?: string;
+  /** Launch arguments restored through `onArgs` (e.g. `{ path }`). */
+  args?: unknown;
 }
 
 export interface WindowLayout {
+  version?: number;
   mode: WindowMode;
   windows: LayoutWindow[];
+  desktops?: DesktopRecord[];
+  activeDesktopId?: string;
 }
 
 export interface WorkArea {
@@ -133,6 +143,8 @@ export function parseLayout(raw: string): WindowLayout | null {
       continue;
     }
 
+    const desktopId = rawWindow["desktopId"];
+    const args = rawWindow["args"];
     windows.push({
       appId,
       x,
@@ -142,18 +154,36 @@ export function parseLayout(raw: string): WindowLayout | null {
       minimized,
       maximized,
       z,
+      desktopId: typeof desktopId === "string" ? desktopId : undefined,
+      args: args === undefined ? undefined : args,
     });
   }
 
-  return { mode, windows };
+  const version = value["version"];
+  const rawDesktops = value["desktops"];
+  const rawActive = value["activeDesktopId"];
+  return {
+    version:
+      typeof version === "number" && Number.isFinite(version)
+        ? version
+        : undefined,
+    mode,
+    windows,
+    desktops: Array.isArray(rawDesktops)
+      ? (rawDesktops as DesktopRecord[])
+      : undefined,
+    activeDesktopId: typeof rawActive === "string" ? rawActive : undefined,
+  };
 }
 
 /** Create the exact JSON payload stored under deskweb.wm.layout. */
 export function serializeLayout(
   mode: WindowMode,
   windows: LayoutWindow[],
+  extras: Pick<WindowLayout, "desktops" | "activeDesktopId"> = {},
 ): WindowLayout {
   return {
+    version: WM_LAYOUT_VERSION,
     mode,
     windows: windows.map((window) => ({
       appId: window.appId,
@@ -164,6 +194,10 @@ export function serializeLayout(
       minimized: window.minimized,
       maximized: window.maximized,
       z: window.z,
+      desktopId: window.desktopId,
+      args: window.args,
     })),
+    desktops: extras.desktops,
+    activeDesktopId: extras.activeDesktopId,
   };
 }
