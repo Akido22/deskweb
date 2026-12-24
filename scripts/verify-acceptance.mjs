@@ -98,7 +98,7 @@ try {
       () =>
         document
           .querySelector("#boot-screen")
-          ?.textContent?.includes("DeskWeb BIOS v1.0.0 «Beige»") ?? false,
+          ?.textContent?.includes("ULS 0.5.3") ?? false,
       undefined,
       { timeout: 10_000 },
     );
@@ -124,7 +124,7 @@ try {
       () =>
         document
           .querySelector("#boot-screen")
-          ?.textContent?.includes("DeskWeb BIOS v1.0.0 «Beige»") ?? false,
+          ?.textContent?.includes("ULS 0.5.3") ?? false,
       undefined,
       { timeout: 10_000 },
     );
@@ -206,13 +206,17 @@ try {
     () =>
       document
         .querySelector("#boot-screen")
-        ?.textContent?.includes("|___/|___|___/_|") ?? false,
+        ?.textContent?.includes("░▀▀▀░▀▀▀░▀▀▀") ?? false,
     undefined,
     { timeout: 10_000 },
   );
-  pass("BIOS logo uses the clean four-line artwork");
+  pass("BIOS logo uses the clean three-line ULS artwork");
   const bootScreenText =
     (await page.locator("#boot-screen").textContent()) ?? "";
+  check(
+    bootScreenText.includes("ULS 0.5.3"),
+    "ULS 0.5.3 BIOS title shown in POST",
+  );
   check(
     bootScreenText.includes("BIOS Version : 0.5.3"),
     "BIOS 0.5.3 version line shown in POST",
@@ -2763,7 +2767,7 @@ try {
       () =>
         document
           .querySelector("#boot-screen")
-          ?.textContent?.includes("DeskWeb BIOS v1.0.0 «Beige»") ?? false,
+          ?.textContent?.includes("ULS 0.5.3") ?? false,
       undefined,
       { timeout: 10_000 },
     );
@@ -2842,7 +2846,7 @@ try {
       () =>
         document
           .querySelector("#boot-screen")
-          ?.textContent?.includes("DeskWeb BIOS v1.0.0 «Beige»") ?? false,
+          ?.textContent?.includes("ULS 0.5.3") ?? false,
       undefined,
       { timeout: 10_000 },
     );
@@ -2907,7 +2911,7 @@ try {
         () =>
           document
             .querySelector("#boot-screen")
-            ?.textContent?.includes("DeskWeb BIOS v") ?? false,
+            ?.textContent?.includes("ULS 0.5.3") ?? false,
         undefined,
         { timeout: 15_000 },
       );
@@ -3038,7 +3042,7 @@ try {
         () =>
           document
             .querySelector("#boot-screen")
-            ?.textContent?.includes("DeskWeb BIOS v") ?? false,
+            ?.textContent?.includes("ULS 0.5.3") ?? false,
         undefined,
         { timeout: 15_000 },
       );
@@ -3068,7 +3072,7 @@ try {
         () =>
           document
             .querySelector("#boot-screen")
-            ?.textContent?.includes("DeskWeb BIOS v") ?? false,
+            ?.textContent?.includes("ULS 0.5.3") ?? false,
         undefined,
         { timeout: 15_000 },
       );
@@ -3188,7 +3192,7 @@ try {
         () =>
           document
             .querySelector("#boot-screen")
-            ?.textContent?.includes("DeskWeb BIOS v") ?? false,
+            ?.textContent?.includes("ULS 0.5.3") ?? false,
         undefined,
         { timeout: 15_000 },
       );
@@ -3746,7 +3750,7 @@ try {
         () =>
           document
             .querySelector("#boot-screen")
-            ?.textContent?.includes("DeskWeb BIOS v") ?? false,
+            ?.textContent?.includes("ULS 0.5.3") ?? false,
         undefined,
         { timeout: 15_000 },
       );
@@ -3769,7 +3773,7 @@ try {
         () =>
           document
             .querySelector("#boot-screen")
-            ?.textContent?.includes("DeskWeb BIOS v") ?? false,
+            ?.textContent?.includes("ULS 0.5.3") ?? false,
         undefined,
         { timeout: 15_000 },
       );

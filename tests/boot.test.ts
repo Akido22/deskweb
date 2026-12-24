@@ -112,8 +112,12 @@ afterEach(async () => {
 });
 
 describe("runBoot", () => {
-  it("uses a four-line ASCII logo within 50 columns", () => {
-    expect(BIOS_LOGO).toHaveLength(4);
+  it("uses the three-line ULS logo within 50 columns", () => {
+    expect(BIOS_LOGO).toEqual([
+      "░█░█░█░░░█▀▀░░░▄▀▄░░░░█▀▀░░░░▀▀█",
+      "░█░█░█░░░█░░░░░█/█░░░░▀▀▄░░░░░▀▄",
+      "░▀▀▀░▀▀▀░▀▀▀░░░░▀░░▀░░▀▀░░▀░░▀▀░",
+    ]);
     expect(
       BIOS_LOGO.every((line) => line.length <= 50 && line.trim().length > 0),
     ).toBe(true);
@@ -290,7 +294,7 @@ describe("runBoot", () => {
       ),
     );
     const screen = root.querySelector("#boot-screen");
-    expect(screen?.textContent ?? "").toContain("DeskWeb BIOS v1.0.0 «Beige»");
+    expect(screen?.textContent ?? "").toContain("ULS 0.5.3");
     expect(screen?.textContent ?? "").toContain("BIOS Version : 0.5.3");
     expect(screen?.textContent ?? "").toContain("Press ENTER to continue...");
 
@@ -309,7 +313,7 @@ describe("runBoot", () => {
     const root = createRoot();
     const text = await screenAtReady(root);
 
-    expect(text).toContain("DeskWeb BIOS v1.0.0 «Beige»");
+    expect(text).toContain("ULS 0.5.3");
     expect(text).toContain("BIOS Version : 0.5.3");
     expect(text).toContain(
       "Main Processor : Web CPU @ 60 Hz (logical cores: 8)",

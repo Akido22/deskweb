@@ -19,7 +19,7 @@ export interface PostLine {
   highlightBeige?: boolean;
 }
 
-export const BIOS_TITLE = "DeskWeb BIOS v1.0.0 «Beige»";
+export const BIOS_TITLE = "ULS 0.5.3";
 export const BIOS_COPYRIGHT = "Copyright (c) 2026 DeskWeb Project";
 export const BIOS_VERSION = "0.5.3";
 export const BIOS_VERSION_LINE = `BIOS Version : ${BIOS_VERSION}`;
@@ -102,10 +102,9 @@ export function memoryPostLine(hardware: HardwareInfo): string {
 }
 
 export const BIOS_LOGO = [
-  "  ___  ___ ___ _  ____      _____ ___",
-  " |   \\| __/ __| |/ /\\ \\    / / __| _ )",
-  " | |) | _|\\__ \\ ' <  \\ \\/\\/ /| _|| _ \\",
-  " |___/|___|___/_|\\_\\  \\_/\\_/ |___|___/",
+  "░█░█░█░░░█▀▀░░░▄▀▄░░░░█▀▀░░░░▀▀█",
+  "░█░█░█░░░█░░░░░█/█░░░░▀▀▄░░░░░▀▄",
+  "░▀▀▀░▀▀▀░▀▀▀░░░░▀░░▀░░▀▀░░▀░░▀▀░",
 ];
 
 export function vfsPostLine(status: VfsPostStatus): {

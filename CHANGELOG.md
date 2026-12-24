@@ -2,6 +2,13 @@
 
 All notable changes to DeskWeb are documented in this file.
 
+## Unreleased
+
+### Changed
+
+- BIOS boot branding is now `ULS 0.5.3` with the three-line ULS artwork logo
+  (previously `DeskWeb BIOS v1.0.0 «Beige»` with four-line ASCII art).
+
 ## 1.0.0 «Beige» — 2026-12-24
 
 Stabilization and public release. The App SDK v1 and the data formats are

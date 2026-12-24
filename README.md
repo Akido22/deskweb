@@ -15,7 +15,7 @@ backend and no account; files and settings stay in the browser.
 
 | BIOS boot | DOS shell |
 | --- | --- |
-| <img src="docs/screenshots/boot.png" alt="DeskWeb BIOS boot screen" width="420"> | <img src="docs/screenshots/shell.png" alt="DeskWeb DOS shell" width="420"> |
+| <img src="docs/screenshots/boot.png" alt="ULS BIOS boot screen" width="420"> | <img src="docs/screenshots/shell.png" alt="DeskWeb DOS shell" width="420"> |
 
 ## Features
 
