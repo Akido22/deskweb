@@ -54,7 +54,7 @@ const STAGE_MS = {
 } as const;
 
 const DEFAULT_AUTO_CONTINUE_MS = 30_000;
-const BEIGE_MARKER = "«Beige»";
+const CODENAME_MARKER = "«Amber»";
 const BOOT_SLOW_MS = 5000;
 
 function describeError(error: unknown): string {
@@ -518,7 +518,7 @@ class BootSession {
       target.append(text);
       return;
     }
-    const markerIndex = text.indexOf(BEIGE_MARKER);
+    const markerIndex = text.indexOf(CODENAME_MARKER);
     if (markerIndex < 0) {
       target.append(text);
       return;
@@ -526,9 +526,9 @@ class BootSession {
     target.append(text.slice(0, markerIndex));
     const span = this.doc.createElement("span");
     span.className = "boot-beige";
-    span.textContent = BEIGE_MARKER;
+    span.textContent = CODENAME_MARKER;
     target.append(span);
-    target.append(text.slice(markerIndex + BEIGE_MARKER.length));
+    target.append(text.slice(markerIndex + CODENAME_MARKER.length));
   }
 
   private centerLine(text: string, center: boolean): string {

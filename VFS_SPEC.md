@@ -1,5 +1,5 @@
 # VFS_SPEC.md — Спецификация виртуальной файловой системы
-# Проект: DeskWeb 1.0.0 «Beige»
+# Проект: DeskWeb 1.0.0 «Amber»
 # Слой: src/vfs/
 
 > **Статус на 1.0.0.** Ниже — актуальные отличия от исходной модели 0.8;
@@ -209,7 +209,7 @@ C:\
       PAINT.EXE        (пустой)
       TERMINAL.EXE     (пустой)
     DOCS\
-      README.TXT       (текст: "Welcome to DeskWeb 1.0.0 «Beige»")
+      README.TXT       (текст: "Welcome to DeskWeb 1.0.0 «Amber»")
     AUTOEXEC.BAT       (текст: "@echo off\n")
 	
 	

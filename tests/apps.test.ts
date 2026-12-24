@@ -177,7 +177,7 @@ describe("Notepad app", () => {
       .querySelector<HTMLButtonElement>(".notepad-dialog-ok")
       ?.click();
     await tick();
-    expect(editor.value).toBe("Welcome to DeskWeb 1.0.0 «Beige»");
+    expect(editor.value).toBe("Welcome to DeskWeb 1.0.0 «Amber»");
     expect(status?.textContent).toContain("Opened");
 
     editor.value = "Changed text";
@@ -2329,7 +2329,7 @@ describe("About app", () => {
   it("shows version, description and README reference", () => {
     const { ctx } = createContext();
     const instance = createInstance(ctx, "about");
-    expect(instance.root.textContent).toContain("DeskWeb 1.0.0 «Beige»");
+    expect(instance.root.textContent).toContain("DeskWeb 1.0.0 «Amber»");
     expect(instance.root.textContent).toContain("README.TXT");
   });
 });
