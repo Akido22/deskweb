@@ -119,20 +119,9 @@ function findFirefox() {
     return explicit;
   }
 
-  const candidates = [
-    "C:\\Program Files\\Mozilla Firefox\\firefox.exe",
-    "C:\\Program Files (x86)\\Mozilla Firefox\\firefox.exe",
-    "/usr/bin/firefox",
-    "/usr/bin/firefox-esr",
-    "/snap/bin/firefox",
-    "/Applications/Firefox.app/Contents/MacOS/firefox",
-  ];
-  for (const candidate of candidates) {
-    if (existsSync(candidate)) {
-      return candidate;
-    }
-  }
-
+  // Playwright drives only its patched Firefox build (the Juggler protocol is
+  // not available in stock Firefox). System-wide firefox binaries must not be
+  // picked up: on Linux CI they exist but exit immediately with -juggler-pipe.
   try {
     const bundled = firefox.executablePath();
     if (bundled && existsSync(bundled)) {

@@ -25,7 +25,9 @@ DESKWEB_BROWSER=firefox pnpm verify:offline
   `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`), иначе поиск по стандартным путям
   Windows/Linux/macOS и в кэше Playwright;
 - Firefox: `FIREFOX_PATH` (или `PLAYWRIGHT_FIREFOX_EXECUTABLE_PATH`), иначе
-  поиск по стандартным путям и в кэше Playwright.
+  Playwright-сборка из кэша. Системный Firefox не используется: Playwright
+  управляет только своей patched-сборкой (протокол Juggler), обычный
+  `/usr/bin/firefox` не запускается с `-juggler-pipe` и в CI падал бы.
 
 Установка браузеров Playwright (нужна для CI и локальных прогонов Firefox):
 
