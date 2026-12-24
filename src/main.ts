@@ -36,6 +36,7 @@ import {
 import { createWindowManager } from "./wm/wm";
 import { ensureDeskWebGlobal, installExternalApps } from "./sdk";
 import { PROFILE_SWITCH_EVENT, setActiveProfileId } from "./profiles/store";
+import { DappRuntime } from "./dapps";
 
 function isAppOpenEvent(payload: unknown): payload is AppOpenEvent {
   return (
@@ -131,6 +132,31 @@ if (root) {
       });
       wm.mount(root);
       initPersistence({ vfs: context.vfs, wm, window });
+      let dappRuntime: DappRuntime | null = null;
+      void DappRuntime.open({
+        apps: context.apps,
+        vfs: context.vfs,
+        document,
+        window,
+        notify: (message) => wm.notify(message),
+        onAppsChanged: () => {
+          wm.refreshApps();
+        },
+      })
+        .then((opened) => {
+          dappRuntime = opened;
+          registerKnownAppIds(
+            context.apps.list().map((definition) => definition.id),
+          );
+          wm.refreshApps();
+        })
+        .catch((error: unknown) => {
+          console.warn(
+            `DeskWeb: .dapp runtime is unavailable: ${
+              error instanceof Error ? error.message : String(error)
+            }`,
+          );
+        });
 
       const shellHost = root.querySelector<HTMLElement>("#shell-host");
       const wmRoot = root.querySelector<HTMLElement>("#wm");
@@ -223,6 +249,8 @@ if (root) {
           // The unload flush would otherwise write the current profile's
           // layout under the newly activated profile id.
           disposePersistence();
+          dappRuntime?.dispose();
+          dappRuntime = null;
           if (setActiveProfileId(id)) {
             window.location.reload();
           }

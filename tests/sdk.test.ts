@@ -151,6 +151,43 @@ describe("external app registration", () => {
     }
   });
 
+  it("rebuilds the Start menu application list after runtime registry changes", () => {
+    const opened: string[] = [];
+    let apps: Array<{ id: string; title: string }> = [
+      { id: "notepad", title: "Notepad" },
+    ];
+    const menu = new StartMenu(document, {
+      onOpenApp: (appId) => {
+        opened.push(appId);
+      },
+      onToggleMode: () => undefined,
+      onShutdown: () => undefined,
+      getModeLabel: () => "Floating",
+      getApps: () => apps,
+    });
+    try {
+      expect(
+        menu.element.querySelector('[data-app-id="sandbox-note"]'),
+      ).toBeNull();
+      apps = [...apps, { id: "sandbox-note", title: "Sandbox Note" }];
+      menu.refreshApps();
+      expect(
+        menu.element.querySelectorAll('[data-app-id="sandbox-note"]'),
+      ).toHaveLength(1);
+      expect(
+        Array.from(menu.element.querySelectorAll(".start-menu-item")).map(
+          (item) => (item as HTMLElement).dataset["appId"],
+        ),
+      ).toContain("sandbox-note");
+      menu.element
+        .querySelector<HTMLButtonElement>('[data-app-id="sandbox-note"]')
+        ?.click();
+      expect(opened).toEqual(["sandbox-note"]);
+    } finally {
+      menu.dispose();
+    }
+  });
+
   it("accepts external apps as file handlers once registered", () => {
     registerKnownAppIds(["hello"]);
     setFileAssociation("sdk", "hello");

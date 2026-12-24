@@ -296,7 +296,7 @@ offline PASS. Ручной Edge/Safari не выполнялся (Edge не ус
 
 ### 1.1 — Каталог приложений и права
 
-Статус: в работе, шаги 1–3 выполнены; шаги 4–7 ждут последовательного
+Статус: в работе, шаги 1–4 выполнены; шаги 5–7 ждут последовательного
 выполнения и отдельного разрешения. Ветка `release/1.1.0-beige`. Оценка 10–15 рабочих
 дней, цель 27.01.2027. Шаги выполнять по порядку, каждый — отдельный коммит.
 
@@ -338,7 +338,7 @@ offline PASS. Ручной Edge/Safari не выполнялся (Edge не ус
 `docs/DAPP_FORMAT.md`. Unit-тесты — `tests/dapp-package.test.ts` (55 тестов:
 валидные/невалидные manifest и JSON/ZIP, boundary-лимиты, повреждённые архивы).
 Парсер только читает данные, не исполняет код и не выдаёт разрешения;
-реестр — шаг 2, права — шаг 3, песочница и UI — шаги 4–7.
+реестр — шаг 2, права — шаг 3, песочница — шаг 4, UI и SDK — шаги 5–7.
 
 **Статус шага 2: реализовано.** `src/dapps/registry.ts` (профильный
 `DappRegistry`: install/update/enable/disable/uninstall, строгий SemVer-
@@ -367,7 +367,26 @@ update с удалённым правом и атомарно при uninstall, 
 проверяет право до делегирования, отзыв действует на уже выданный handle.
 Подробности — `docs/DAPP_PERMISSIONS.md`. Unit-тесты —
 `tests/dapp-permissions.test.ts` (8) и `tests/dapp-service-guards.test.ts`
-(5). Песочница/broker, UI и SDK разрешения пока не используют — шаги 4–7.
+(5). Песочница/broker подключены на шаге 4; UI и SDK разрешения пока не
+используют — шаги 5–7.
+
+**Статус шага 4: реализовано.** `src/dapps/sandbox-document.ts` собирает
+srcdoc с meta CSP (`default-src 'none'`, `connect-src 'none'`, без
+`unsafe-eval`), встраивает локальные classic-скрипты/стили/изображения и
+удаляет внешние и опасные узлы. `src/dapps/sandbox-broker.ts` — протокол
+`deskweb.dapp.rpc` v1, bootstrap `window.deskweb` внутри iframe, whitelist
+из 30 методов, строгая проверка аргументов, `DappSandboxBroker` с проверкой
+`event.source === iframe.contentWindow`, `event.origin === "null"` и
+буферизацией событий до `ready`. `src/dapps/sandbox.ts` — `DappRuntime`:
+регистрирует включённые установленные `.dapp` как `AppDefinition` до
+`wm.mount()`, монтирует iframe с `sandbox="allow-scripts"` (без
+`allow-same-origin`), подключает guarded-сервисы и WM-toast, блокирует
+создание после disable/uninstall. `main.ts` создаёт WM/shell сразу и открывает
+runtime асинхронно; изменения реестра вызывают `wm.refreshApps()` →
+`StartMenu.refreshApps()`, `WindowManager.notify()` показывает toast.
+Подробности — `docs/DAPP_SANDBOX.md`. Unit-тесты — `tests/dapp-sandbox.test.ts`
+(13) и обновление Start menu в `tests/sdk.test.ts` (1). UI, SDK 1.1 и
+E2E-проверка реального Chromium/Firefox остаются на шаги 5–7.
 
 ### 1.2 — VFS 2
 

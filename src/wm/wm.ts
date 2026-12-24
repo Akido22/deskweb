@@ -89,6 +89,10 @@ export interface WindowManager {
   restoreLayout(): Promise<Result<void>>;
   /** Close every window, forget the saved layout and return to floating mode. */
   resetLayout(): void;
+  /** Show a non-interactive host notification toast. */
+  notify(message: string): void;
+  /** Rebuild the Start menu application list after registry changes. */
+  refreshApps(): void;
   /** Virtual desktops managed by the WM. */
   listDesktops(): DesktopRecord[];
   getActiveDesktopId(): string;
@@ -1138,6 +1142,20 @@ export class WindowManagerImpl implements WindowManager {
     } catch (error) {
       console.warn(`[wm] Failed to clear layout: ${describeError(error)}`);
     }
+  }
+
+  notify(message: string): void {
+    if (this.disposed || !this.toasts || typeof message !== "string") {
+      return;
+    }
+    this.toasts.show(message);
+  }
+
+  refreshApps(): void {
+    if (this.disposed) {
+      return;
+    }
+    this.startMenu?.refreshApps();
   }
 
   listDesktops(): DesktopRecord[] {

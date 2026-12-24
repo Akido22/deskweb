@@ -68,3 +68,28 @@ export {
   type DappNetwork,
   type DappNotifications,
 } from "./service-guards";
+export {
+  DAPP_RPC_EVENT_QUEUE_LIMIT,
+  DAPP_RPC_MAX_NETWORK_BODY_BYTES,
+  DAPP_RPC_METHODS,
+  DAPP_RPC_PROTOCOL,
+  DAPP_RPC_VERSION,
+  DappRpcError,
+  DappSandboxBroker,
+  buildDappBootstrap,
+  createDappRpcDispatcher,
+  type DappBootstrapOptions,
+  type DappRpcDispatcher,
+  type DappRpcDispatcherOptions,
+  type DappRpcErrorCode,
+  type DappRpcMethod,
+  type DappRpcResponse,
+  type DappRpcWireError,
+  type DappSandboxBrokerOptions,
+} from "./sandbox-broker";
+export {
+  DAPP_SANDBOX_CSP,
+  buildDappSandboxDocument,
+  type DappSandboxDocumentOptions,
+} from "./sandbox-document";
+export { DappRuntime, type DappRuntimeOpenOptions } from "./sandbox";

@@ -61,6 +61,7 @@ export class StartMenu {
   private readonly contextMenu: ContextMenu;
   private readonly ownsContextMenu: boolean;
   private readonly entries: StartMenuEntry[] = [];
+  private readonly appEntries: StartMenuEntry[] = [];
   private pinnedAppsKey = "";
   private visible = false;
 
@@ -96,46 +97,12 @@ export class StartMenu {
     });
     this.element.append(this.searchInput, this.menuEl);
 
-    const definitions = options.getApps?.();
-    const appItems: Array<{ appId: string; label: () => string }> = [];
-    for (const item of START_APPS) {
-      if (
-        definitions &&
-        !definitions.some((definition) => definition.id === item.appId)
-      ) {
-        continue;
-      }
-      appItems.push({ appId: item.appId, label: () => t(item.labelKey) });
-    }
-    if (definitions) {
-      for (const definition of definitions) {
-        const isBuiltin =
-          definition.id === "about" ||
-          START_APPS.some((item) => item.appId === definition.id);
-        if (isBuiltin) {
-          continue;
-        }
-        appItems.push({
-          appId: definition.id,
-          label: () => definition.title,
-        });
-      }
-    }
-    for (const item of appItems) {
-      const button = this.createItem(item.label);
-      button.dataset["appId"] = item.appId;
-      button.addEventListener("click", () => {
-        this.options.onOpenApp(item.appId);
-        this.close();
-      });
-      this.menuEl.append(button);
-    }
-
     this.desktopsEl = doc.createElement("div");
     this.desktopsEl.className = "start-menu-desktops";
     this.desktopsEl.setAttribute("role", "group");
     this.desktopsEl.hidden = true;
     this.menuEl.append(this.desktopsEl);
+    this.renderAppItems();
 
     this.menuEl.append(this.createSeparator());
 
@@ -289,6 +256,12 @@ export class StartMenu {
     this.desktopsEl.hidden = this.searchInput.value.trim() !== "";
   }
 
+  /** Rebuild the application list after runtime install/update/enable changes. */
+  refreshApps(): void {
+    this.renderAppItems();
+    this.applyFilter();
+  }
+
   dispose(): void {
     this.close();
     this.win?.removeEventListener(
@@ -310,6 +283,57 @@ export class StartMenu {
     }
     this.pinnedAppsKey = pinnedAppsKey;
   };
+
+  private renderAppItems(): void {
+    for (const entry of this.appEntries) {
+      const index = this.entries.indexOf(entry);
+      if (index >= 0) {
+        this.entries.splice(index, 1);
+      }
+      entry.button.remove();
+    }
+    this.appEntries.length = 0;
+
+    const definitions = this.options.getApps?.();
+    const appItems: Array<{ appId: string; label: () => string }> = [];
+    for (const item of START_APPS) {
+      if (
+        definitions &&
+        !definitions.some((definition) => definition.id === item.appId)
+      ) {
+        continue;
+      }
+      appItems.push({ appId: item.appId, label: () => t(item.labelKey) });
+    }
+    if (definitions) {
+      for (const definition of definitions) {
+        const isBuiltin =
+          definition.id === "about" ||
+          START_APPS.some((item) => item.appId === definition.id);
+        if (isBuiltin) {
+          continue;
+        }
+        appItems.push({
+          appId: definition.id,
+          label: () => definition.title,
+        });
+      }
+    }
+    for (const item of appItems) {
+      const before = this.entries.length;
+      const button = this.createItem(item.label);
+      button.dataset["appId"] = item.appId;
+      button.addEventListener("click", () => {
+        this.options.onOpenApp(item.appId);
+        this.close();
+      });
+      this.menuEl.insertBefore(button, this.desktopsEl);
+      const entry = this.entries[before];
+      if (entry) {
+        this.appEntries.push(entry);
+      }
+    }
+  }
 
   private readonly handleDocumentClick = (event: MouseEvent): void => {
     const target = event.target;
