@@ -8,8 +8,10 @@
 файлов, команды и идентификаторы — на английском.
 
 > **Статус на 2026-12-24.** Веха 1.0 завершена: версия 1.0.0, CHANGELOG,
-> тег `v1.0.0`, SDK v1 и форматы данных заморожены. Ветка
-> `release/1.0.0-beige`; релизный коммит — `chore(release): 1.0.0 «Beige»`.
+> SDK v1 и форматы данных заморожены. Релизный коммит — `chore(release):
+> 1.0.0 «Beige»` (3e8651a), сразу за ним `fix(ci): use the Playwright Firefox
+> build` (83a4fab); тег `v1.0.0` указывает на 83a4fab. Ветка
+> `release/1.0.0-beige` и `main` запушены, CI и Deploy Pages зелёные.
 
 ## 0. Прогресс вехи 1.0 (ветка `release/1.0.0-beige`)
 
@@ -89,19 +91,23 @@ pnpm dev
 Проверки:
 
 ```powershell
-pnpm lint
-pnpm format:check
-pnpm typecheck
-pnpm test
+pnpm check              # lint + format:check + typecheck + unit
 pnpm build
+pnpm verify:acceptance  # Chromium по умолчанию
+DESKWEB_BROWSER=firefox pnpm verify:acceptance
+pnpm verify:a11y
+pnpm verify:perf
 pnpm verify:offline
-pnpm verify:acceptance
 ```
 
-Последний известный результат: 347 unit-тестов (17 файлов), 335 браузерных
-проверок в Chromium, `lint`/`format:check`/`typecheck`/`build`/`verify:offline`
-проходят. Браузерные скрипты ищут Chromium/Chrome/Edge в системе и в кэше
-Playwright (Windows/Linux/macOS); путь можно задать через `CHROME_PATH`.
+Последний известный результат на 1.0.0: **365 unit-тестов (19 файлов)**;
+335 браузерных проверок в Chromium и в Firefox; 32 a11y-проверки (7 экранов,
+0 axe-нарушений); 7 perf-проверок в бюджете; offline/PWA проходит.
+CI 1.0.0 зелёный во всех job'ах, включая матрицу acceptance
+Chromium + Firefox; GitHub Pages задеплоен (run 51490382916) и показывает
+1.0.0. Браузерные скрипты выбирают движок через `DESKWEB_BROWSER`
+(`chromium`/`firefox`); для Chromium можно задать `CHROME_PATH`, для Firefox
+используется Playwright-сборка (или `FIREFOX_PATH`).
 
 Production/PWA:
 
