@@ -296,7 +296,7 @@ offline PASS. Ручной Edge/Safari не выполнялся (Edge не ус
 
 ### 1.1 — Каталог приложений и права
 
-Статус: в работе, шаги 1–4 выполнены; шаги 5–7 ждут последовательного
+Статус: в работе, шаги 1–5 выполнены; шаги 6–7 ждут последовательного
 выполнения и отдельного разрешения. Ветка `release/1.1.0-beige`. Оценка 10–15 рабочих
 дней, цель 27.01.2027. Шаги выполнять по порядку, каждый — отдельный коммит.
 
@@ -338,7 +338,7 @@ offline PASS. Ручной Edge/Safari не выполнялся (Edge не ус
 `docs/DAPP_FORMAT.md`. Unit-тесты — `tests/dapp-package.test.ts` (55 тестов:
 валидные/невалидные manifest и JSON/ZIP, boundary-лимиты, повреждённые архивы).
 Парсер только читает данные, не исполняет код и не выдаёт разрешения;
-реестр — шаг 2, права — шаг 3, песочница — шаг 4, UI и SDK — шаги 5–7.
+реестр — шаг 2, права — шаг 3, песочница — шаг 4, UI — шаг 5, SDK и релиз — шаги 6–7.
 
 **Статус шага 2: реализовано.** `src/dapps/registry.ts` (профильный
 `DappRegistry`: install/update/enable/disable/uninstall, строгий SemVer-
@@ -367,8 +367,8 @@ update с удалённым правом и атомарно при uninstall, 
 проверяет право до делегирования, отзыв действует на уже выданный handle.
 Подробности — `docs/DAPP_PERMISSIONS.md`. Unit-тесты —
 `tests/dapp-permissions.test.ts` (8) и `tests/dapp-service-guards.test.ts`
-(5). Песочница/broker подключены на шаге 4; UI и SDK разрешения пока не
-используют — шаги 5–7.
+(5). Песочница/broker подключены на шаге 4, UI прав — на шаге 5; SDK
+разрешения пока не использует — шаг 6.
 
 **Статус шага 4: реализовано.** `src/dapps/sandbox-document.ts` собирает
 srcdoc с meta CSP (`default-src 'none'`, `connect-src 'none'`, без
@@ -385,8 +385,24 @@ srcdoc с meta CSP (`default-src 'none'`, `connect-src 'none'`, без
 runtime асинхронно; изменения реестра вызывают `wm.refreshApps()` →
 `StartMenu.refreshApps()`, `WindowManager.notify()` показывает toast.
 Подробности — `docs/DAPP_SANDBOX.md`. Unit-тесты — `tests/dapp-sandbox.test.ts`
-(13) и обновление Start menu в `tests/sdk.test.ts` (1). UI, SDK 1.1 и
-E2E-проверка реального Chromium/Firefox остаются на шаги 5–7.
+(13) и обновление Start menu в `tests/sdk.test.ts` (1). UI добавлен на шаге 5,
+SDK 1.1 и E2E-проверка реального Chromium/Firefox — шаги 6–7.
+
+**Статус шага 5: реализовано.** В Settings добавлен раздел
+`[data-settings-section="dapps"]` (Applications / Приложения):
+установка/обновление из файла `.dapp` и по URL, список установленных с
+иконкой/id/версией/состоянием, Open, enable/disable, удаление с
+подтверждением, просмотр и выдача/отзыв каждого запрошенного права
+чекбоксами. `src/dapps/runtime-instance.ts` — state hub активного
+`DappRuntime`, через который Settings использует тот же registry и permission
+manager, что sandbox; при switch профиля runtime очищается и закрывается.
+EN/RU-строки (`settings.dapps.*`), нативные label/fieldset/checkbox/button,
+Enter в URL-поле, `role="status"` для результатов. `scripts/verify-acceptance.mjs`
+обновлён на 7 разделов Settings. Подробности и селекторы —
+`docs/DAPP_MANAGEMENT.md`. Компактные UI-тесты — `tests/dapp-ui.test.ts` (2):
+URL-установка + права/enable/delete и файл + русская локализация. На шаге
+оставлены без изменений версия и SDK; шаг 6 — SDK 1.1, шаг 7 — полный E2E и
+релиз.
 
 ### 1.2 — VFS 2
 

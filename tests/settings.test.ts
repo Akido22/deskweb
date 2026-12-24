@@ -441,7 +441,7 @@ describe("Settings app", () => {
     expect(stored["startMode"]).toBe("gui");
   });
 
-  it("shows four sections, the live clock, shortcuts and in-window confirmations", async () => {
+  it("shows the current sections, the live clock, shortcuts and in-window confirmations", async () => {
     const { root, vfs } = openSettings();
 
     const sections = Array.from(
@@ -453,6 +453,7 @@ describe("Settings app", () => {
       "system",
       "profiles",
       "desktops",
+      "dapps",
       "data",
       "shortcuts",
     ]);

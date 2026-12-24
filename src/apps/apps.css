@@ -2242,3 +2242,131 @@
 .dapp-sandbox-error {
   color: #800000;
 }
+
+/* Applications (.dapp) management in Settings. */
+.settings-dapps-label {
+  display: block;
+  margin: 8px 0 2px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.settings-dapps-install-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.settings-dapps-url {
+  box-sizing: border-box;
+  flex: 1 1 220px;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 1px solid #808080;
+  border-radius: 0;
+  background: #ffffff;
+  color: #000000;
+  font: inherit;
+}
+
+.settings-dapps-list-title {
+  margin: 10px 0 4px;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.settings-dapps-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings-dapps-empty {
+  margin: 0;
+  padding: 6px;
+  border: 1px dashed #808080;
+  font-size: 11px;
+}
+
+.settings-dapp {
+  padding: 6px;
+  border: 1px solid #808080;
+  background: #d6d6d6;
+}
+
+.settings-dapp-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.settings-dapp-icon {
+  flex: 0 0 auto;
+  font-size: 18px;
+  line-height: 20px;
+}
+
+.settings-dapp-info {
+  display: flex;
+  flex: 1 1 180px;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.settings-dapp-name {
+  font-size: 13px;
+  line-height: 16px;
+}
+
+.settings-dapp-meta {
+  color: #404040;
+  font-size: 11px;
+  line-height: 14px;
+  overflow-wrap: anywhere;
+}
+
+.settings-dapp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.settings-dapps-disabled-note {
+  margin: 4px 0 0;
+  color: #800000;
+  font-size: 11px;
+}
+
+.settings-dapp-permissions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 6px 0 0;
+  padding: 4px 6px 6px;
+  border: 1px solid #808080;
+}
+
+.settings-dapp-permissions-title {
+  padding: 0 4px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.settings-dapp-permission {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.settings-dapp-permissions-empty {
+  margin: 0;
+  font-size: 11px;
+}

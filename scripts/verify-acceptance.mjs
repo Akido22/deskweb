@@ -2225,16 +2225,17 @@ try {
       sections.map((section) => section.getAttribute("data-settings-section")),
     );
   check(
-    settingsSections.length === 6 &&
+    settingsSections.length === 7 &&
       [
         "appearance",
         "system",
         "profiles",
         "desktops",
+        "dapps",
         "data",
         "shortcuts",
       ].every((id) => settingsSections.includes(id)),
-    "Settings shows Appearance, System, Profiles, Desktops, Data and Shortcuts sections",
+    "Settings shows Appearance, System, Profiles, Desktops, Applications, Data and Shortcuts sections",
     settingsSections.join(", "),
   );
   const settingsShortcutText =

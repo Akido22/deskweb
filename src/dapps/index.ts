@@ -93,3 +93,12 @@ export {
   type DappSandboxDocumentOptions,
 } from "./sandbox-document";
 export { DappRuntime, type DappRuntimeOpenOptions } from "./sandbox";
+export {
+  clearActiveDappRuntime,
+  getActiveDappRuntime,
+  getDappRuntimeState,
+  setActiveDappRuntime,
+  setDappRuntimeUnavailable,
+  subscribeDappRuntime,
+  type DappRuntimeState,
+} from "./runtime-instance";

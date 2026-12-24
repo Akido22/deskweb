@@ -68,7 +68,11 @@ function packageBytes(input: string | ArrayBuffer | Uint8Array): Uint8Array {
   let bytes: Uint8Array;
   if (input instanceof Uint8Array) {
     bytes = input;
-  } else if (input instanceof ArrayBuffer) {
+  } else if (
+    input instanceof ArrayBuffer ||
+    Object.prototype.toString.call(input) === "[object ArrayBuffer]"
+  ) {
+    // Cross-realm ArrayBuffers (iframes, tests) fail instanceof in jsdom.
     bytes = new Uint8Array(input);
   } else {
     fail(

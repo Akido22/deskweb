@@ -21,6 +21,17 @@ import {
 import { SHORTCUTS } from "../settings/shortcuts";
 import { formatSettingsDateTime } from "../settings/time";
 import { installPrompt, type InstallSnapshot } from "../pwa/install";
+import { APP_OPEN_EVENT, kernelBus } from "../kernel/bus";
+import {
+  getActiveDappRuntime,
+  getDappRuntimeState,
+  parseDappPackage,
+  subscribeDappRuntime,
+  type DappPackage,
+  type DappPermission,
+  type DappRuntime,
+  type InstalledDapp,
+} from "../dapps";
 import {
   DEFAULT_PROFILE_ID,
   PROFILE_SWITCH_EVENT,
@@ -70,6 +81,36 @@ function accentLabel(preset: ColorPreset): string {
     default:
       return preset.label;
   }
+}
+
+function dappPermissionLabel(permission: DappPermission): string {
+  return t(`settings.dapps.permission.${permission}`);
+}
+
+function dappErrorText(error: unknown): string {
+  const code =
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    typeof (error as { code?: unknown }).code === "string"
+      ? (error as { code: string }).code
+      : "";
+  if (code === "already-installed") {
+    return t("settings.dapps.error.alreadyInstalled");
+  }
+  if (code === "not-newer") {
+    return t("settings.dapps.error.notNewer");
+  }
+  if (
+    code === "invalid-package" ||
+    (error instanceof Error && error.name === "DappPackageError")
+  ) {
+    return t("settings.dapps.error.invalidPackage");
+  }
+  if (code === "storage-failed" || code === "storage-unavailable") {
+    return t("settings.dapps.error.storage");
+  }
+  return t("settings.dapps.error.generic");
 }
 
 /** Build one full Settings control panel for the current language. */
@@ -689,6 +730,332 @@ function createSettingsView(ctx: AppContext): AppInstance {
     createHelp(t("settings.desktop.help")),
   );
 
+  // --- Applications (.dapp) ---------------------------------------------
+  const { body: dappsBody } = createSection(
+    "dapps",
+    t("settings.section.dapps"),
+  );
+  dappsBody.append(createHelp(t("settings.dapps.help")));
+
+  const fileLabel = make("label", "settings-dapps-label");
+  fileLabel.htmlFor = "settings-dapps-file-input";
+  fileLabel.textContent = t("settings.dapps.installFile");
+  const fileInput = make("input", "settings-dapps-file");
+  fileInput.id = "settings-dapps-file-input";
+  fileInput.type = "file";
+  fileInput.accept = ".dapp,application/json,application/zip";
+  fileInput.hidden = true;
+  fileInput.setAttribute("aria-label", t("settings.dapps.fileAria"));
+  const fileButton = createButton(
+    "app-button settings-dapps-file-button",
+    t("settings.dapps.chooseFile"),
+  );
+  fileButton.addEventListener("click", () => {
+    fileInput.click();
+  });
+  const fileRow = make("div", "settings-dapps-install-row");
+  fileRow.append(fileInput, fileButton);
+
+  const urlLabel = make("label", "settings-dapps-label");
+  urlLabel.htmlFor = "settings-dapps-url-input";
+  urlLabel.textContent = t("settings.dapps.installUrl");
+  const urlInput = make("input", "settings-dapps-url");
+  urlInput.id = "settings-dapps-url-input";
+  urlInput.type = "url";
+  urlInput.placeholder = t("settings.dapps.urlPlaceholder");
+  urlInput.setAttribute("aria-label", t("settings.dapps.urlAria"));
+  const urlButton = createButton(
+    "app-button settings-dapps-url-button",
+    t("settings.dapps.installUrlButton"),
+  );
+  const urlRow = make("div", "settings-dapps-install-row");
+  urlRow.append(urlInput, urlButton);
+
+  const listTitle = make("h3", "settings-dapps-list-title");
+  listTitle.textContent = t("settings.dapps.installed");
+  const dappsList = make("ul", "settings-dapps-list");
+  dappsList.setAttribute("aria-label", t("settings.dapps.installed"));
+  dappsBody.append(fileLabel, fileRow, urlLabel, urlRow, listTitle, dappsList);
+
+  const installParsedDapp = async (pkg: DappPackage): Promise<void> => {
+    const runtime = getActiveDappRuntime();
+    if (!runtime) {
+      setStatus(t("settings.dapps.unavailable"));
+      return;
+    }
+    const title = pkg.manifest.title ?? pkg.manifest.id;
+    const version = pkg.manifest.version;
+    try {
+      if (runtime.registry.get(pkg.manifest.id)) {
+        await runtime.registry.update(pkg);
+        setStatus(t("settings.dapps.status.updated", { title, version }));
+      } else {
+        await runtime.registry.install(pkg);
+        setStatus(t("settings.dapps.status.installed", { title, version }));
+      }
+    } catch (error) {
+      setStatus(dappErrorText(error));
+    }
+  };
+
+  fileInput.addEventListener("change", () => {
+    const file = fileInput.files?.[0];
+    if (!file) {
+      return;
+    }
+    void (async () => {
+      try {
+        const pkg = await parseDappPackage(await file.arrayBuffer());
+        await installParsedDapp(pkg);
+      } catch (error) {
+        setStatus(dappErrorText(error));
+      } finally {
+        fileInput.value = "";
+      }
+    })();
+  });
+
+  const installFromUrl = (): void => {
+    const raw = urlInput.value.trim();
+    let url: URL;
+    try {
+      url = new URL(raw);
+    } catch {
+      setStatus(t("settings.dapps.error.url"));
+      return;
+    }
+    if (url.protocol !== "http:" && url.protocol !== "https:") {
+      setStatus(t("settings.dapps.error.url"));
+      return;
+    }
+    void (async () => {
+      let buffer: ArrayBuffer;
+      try {
+        const response = await fetch(url.href, { credentials: "omit" });
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+        buffer = await response.arrayBuffer();
+      } catch {
+        setStatus(t("settings.dapps.error.network"));
+        return;
+      }
+      try {
+        await installParsedDapp(await parseDappPackage(buffer));
+      } catch (error) {
+        setStatus(dappErrorText(error));
+      }
+    })();
+  };
+  urlButton.addEventListener("click", installFromUrl);
+  urlInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      installFromUrl();
+    }
+  });
+
+  const renderDappItem = (
+    runtime: DappRuntime,
+    app: InstalledDapp,
+  ): HTMLLIElement => {
+    const title = app.manifest.title ?? app.id;
+    const item = make("li", "settings-dapp");
+    item.dataset["appId"] = app.id;
+
+    const top = make("div", "settings-dapp-top");
+    const icon = make("span", "settings-dapp-icon");
+    icon.textContent = app.manifest.icon;
+    icon.setAttribute("aria-hidden", "true");
+    const info = make("div", "settings-dapp-info");
+    const name = make("strong", "settings-dapp-name");
+    name.textContent = title;
+    const meta = make("span", "settings-dapp-meta");
+    meta.textContent = `${app.id} · ${app.manifest.version} · ${t(
+      app.enabled ? "settings.dapps.enabled" : "settings.dapps.disabled",
+    )}`;
+    info.append(name, meta);
+
+    const actions = make("div", "settings-dapp-actions");
+    if (app.enabled) {
+      const openButton = createButton(
+        "app-button settings-dapps-open",
+        t("settings.dapps.open"),
+      );
+      openButton.addEventListener("click", () => {
+        setStatus(t("settings.dapps.status.opening", { title }));
+        kernelBus.emit(APP_OPEN_EVENT, { appId: app.id, args: [] });
+      });
+      actions.append(openButton);
+    }
+    const toggleButton = createButton(
+      "app-button settings-dapps-toggle",
+      t(app.enabled ? "settings.dapps.disable" : "settings.dapps.enable"),
+    );
+    toggleButton.addEventListener("click", () => {
+      void (async () => {
+        try {
+          if (app.enabled) {
+            await runtime.registry.disable(app.id);
+            setStatus(t("settings.dapps.status.disabled", { title }));
+          } else {
+            await runtime.registry.enable(app.id);
+            setStatus(t("settings.dapps.status.enabled", { title }));
+          }
+        } catch (error) {
+          setStatus(dappErrorText(error));
+        }
+      })();
+    });
+    const deleteButton = createButton(
+      "app-button settings-dapps-delete",
+      t("settings.dapps.delete"),
+    );
+    deleteButton.addEventListener("click", () => {
+      void ctx.dialogs
+        .confirm({
+          title: t("settings.dapps.delete"),
+          message: t("settings.dapps.deleteConfirm", { title }),
+          okLabel: t("settings.dapps.delete"),
+          cancelLabel: t("common.cancel"),
+        })
+        .then(async (confirmed) => {
+          if (!confirmed) {
+            return;
+          }
+          try {
+            await runtime.registry.uninstall(app.id);
+            setStatus(t("settings.dapps.status.deleted", { title }));
+          } catch (error) {
+            setStatus(dappErrorText(error));
+          }
+        });
+    });
+    actions.append(toggleButton, deleteButton);
+    top.append(icon, info, actions);
+    item.append(top);
+
+    if (!app.enabled) {
+      const note = make("p", "settings-dapps-disabled-note");
+      note.textContent = t("settings.dapps.disabledHelp");
+      item.append(note);
+    }
+
+    const permissionsFieldset = make("fieldset", "settings-dapp-permissions");
+    const permissionsLegend = make("legend", "settings-dapp-permissions-title");
+    permissionsLegend.textContent = t("settings.dapps.permissions");
+    permissionsFieldset.append(permissionsLegend);
+    if (app.manifest.permissions.length === 0) {
+      const none = make("p", "settings-dapp-permissions-empty");
+      none.textContent = t("settings.dapps.permissionsNone");
+      permissionsFieldset.append(none);
+    }
+    for (const permission of app.manifest.permissions) {
+      const label = make("label", "settings-dapp-permission");
+      const checkbox = make("input", "settings-dapp-permission-checkbox");
+      checkbox.type = "checkbox";
+      checkbox.checked = runtime.permissions.isGranted(app.id, permission);
+      checkbox.dataset["permission"] = permission;
+      checkbox.addEventListener("change", () => {
+        const grant = checkbox.checked;
+        void (async () => {
+          try {
+            if (grant) {
+              await runtime.permissions.grant(app.id, [permission]);
+            } else {
+              await runtime.permissions.revoke(app.id, permission);
+            }
+            setStatus(
+              t(
+                grant
+                  ? "settings.dapps.status.granted"
+                  : "settings.dapps.status.revoked",
+                { title, permission: dappPermissionLabel(permission) },
+              ),
+            );
+          } catch (error) {
+            checkbox.checked = !grant;
+            setStatus(dappErrorText(error));
+          }
+        })();
+      });
+      const permissionName = make("span", "settings-dapp-permission-name");
+      permissionName.textContent = dappPermissionLabel(permission);
+      label.append(checkbox, permissionName);
+      permissionsFieldset.append(label);
+    }
+    item.append(permissionsFieldset);
+    return item;
+  };
+
+  let subscribedRuntime: DappRuntime | null = null;
+  let unsubscribeDappRegistry: () => void = () => undefined;
+  let unsubscribeDappPermissions: () => void = () => undefined;
+
+  const detachDappSubscriptions = (): void => {
+    unsubscribeDappRegistry();
+    unsubscribeDappPermissions();
+    unsubscribeDappRegistry = () => undefined;
+    unsubscribeDappPermissions = () => undefined;
+    subscribedRuntime = null;
+  };
+
+  const renderDapps = (): void => {
+    dappsList.replaceChildren();
+    const runtime = getActiveDappRuntime();
+    if (!runtime) {
+      fileButton.disabled = true;
+      urlButton.disabled = true;
+      urlInput.disabled = true;
+      const state = getDappRuntimeState();
+      dappsList.setAttribute(
+        "aria-busy",
+        state === "loading" ? "true" : "false",
+      );
+      const empty = make("li", "settings-dapps-empty");
+      empty.textContent = t(
+        state === "unavailable"
+          ? "settings.dapps.unavailable"
+          : "settings.dapps.loading",
+      );
+      dappsList.append(empty);
+      return;
+    }
+    fileButton.disabled = false;
+    urlButton.disabled = false;
+    urlInput.disabled = false;
+    dappsList.removeAttribute("aria-busy");
+    const installed = runtime.registry.list();
+    if (installed.length === 0) {
+      const empty = make("li", "settings-dapps-empty");
+      empty.textContent = t("settings.dapps.empty");
+      dappsList.append(empty);
+      return;
+    }
+    for (const app of installed) {
+      dappsList.append(renderDappItem(runtime, app));
+    }
+  };
+
+  const handleDappRuntimeState = (): void => {
+    const runtime = getActiveDappRuntime();
+    if (runtime !== subscribedRuntime) {
+      detachDappSubscriptions();
+      subscribedRuntime = runtime;
+      if (runtime) {
+        unsubscribeDappRegistry = runtime.registry.subscribe(() => {
+          renderDapps();
+        });
+        unsubscribeDappPermissions = runtime.permissions.subscribe(() => {
+          renderDapps();
+        });
+      }
+    }
+    renderDapps();
+  };
+  const unsubscribeDappRuntime = subscribeDappRuntime(handleDappRuntimeState);
+  handleDappRuntimeState();
+
   // --- Data -------------------------------------------------------------
   const { body: data } = createSection("data", t("settings.section.data"));
 
@@ -1005,6 +1372,8 @@ function createSettingsView(ctx: AppContext): AppInstance {
       unsubscribeInstall();
       unsubscribeSettings();
       unsubscribeDesktops();
+      unsubscribeDappRuntime();
+      detachDappSubscriptions();
     },
   };
 }
