@@ -2,6 +2,59 @@
 
 All notable changes to DeskWeb are documented in this file.
 
+## 1.0.0 «Beige» — 2026-12-24
+
+Stabilization and public release. The App SDK v1 and the data formats are
+frozen from this release.
+
+### Added
+
+- App SDK v1: a frozen public contract in `src/sdk` with `SDK_VERSION`
+  (`"1.0.0"`), `window.DeskWeb.version`, stable/experimental surface markers,
+  contract tests in `tests/sdk-contract.test.ts`, and a v1 `docs/APP_SDK.md`.
+- Accessibility: keyboard-only E2E and axe-core audit (`pnpm verify:a11y`)
+  covering the shell, desktop/Start menu, Notepad, Paint, Settings and host
+  dialogs; ARIA roles/labels for windows, taskbar groups, tabs, layers and
+  dialogs; focus moves into the active window; visible focus ring.
+- Performance budgets: `pnpm verify:perf` measures production bundle size,
+  boot → shell and window-open timings against documented budgets
+  (`docs/PERFORMANCE.md`).
+- Reliability: a synchronous `flushSync()` pending VFS snapshot protects the
+  last change on an immediate reload/tab close; IndexedDB/quota failures,
+  damaged data and a failed service-worker registration show a clear,
+  dismissible `SystemNoticeBanner` (EN/RU) without blocking startup
+  (`docs/RELIABILITY.md`).
+- Cross-browser verification: `DESKWEB_BROWSER=chromium|firefox` selects the
+  engine in all browser scripts; CI runs acceptance in Chromium and Firefox
+  (`docs/CROSS_BROWSER.md`).
+- Documentation for 1.0: `docs/ARCHITECTURE.md`, `CONTRIBUTING.md`,
+  `docs/ACCESSIBILITY.md`, `docs/PERFORMANCE.md`, `docs/RELIABILITY.md`,
+  `docs/CROSS_BROWSER.md`, updated README, `HARNESS_PROMPT.md` and the
+  `*_SPEC.md` layers.
+
+### Changed
+
+- Version 1.0.0 across the app, boot/POST, shell, i18n, seed VFS README, tests
+  and verification scripts.
+- `IndexedDbVfs.flush()` now reports persistence failures; backup restore and
+  VFS reset surface them as errors, and pending/migration rewrite failures no
+  longer fail startup.
+- Corrupted IndexedDB VFS manifests are reported and rewritten with a fresh
+  seed tree instead of being logged only.
+- `verify:acceptance` reloads immediately after an SDK app writes a file (no
+  debounce sleep), relying on the new pending snapshot.
+
+### Fixed
+
+- Accessibility audit findings: Start menu container semantics
+  (`dialog` + inner `menu`), keyboard focus after switching from the shell to
+  the GUI, nested interactive controls in Notepad tabs and Paint layers, and
+  WCAG 2.2 target sizes.
+- VFS data loss when a reload or tab close happened within the 200 ms
+  IndexedDB debounce window.
+- Service worker registration errors now produce a user-visible notice while
+  the app keeps starting.
+
 ## 0.13.0 «Beige» — 2026-12-23
 
 ### Added

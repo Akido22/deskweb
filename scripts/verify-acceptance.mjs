@@ -98,7 +98,7 @@ try {
       () =>
         document
           .querySelector("#boot-screen")
-          ?.textContent?.includes("DeskWeb BIOS v0.13.0 «Beige»") ?? false,
+          ?.textContent?.includes("DeskWeb BIOS v1.0.0 «Beige»") ?? false,
       undefined,
       { timeout: 10_000 },
     );
@@ -124,7 +124,7 @@ try {
       () =>
         document
           .querySelector("#boot-screen")
-          ?.textContent?.includes("DeskWeb BIOS v0.13.0 «Beige»") ?? false,
+          ?.textContent?.includes("DeskWeb BIOS v1.0.0 «Beige»") ?? false,
       undefined,
       { timeout: 10_000 },
     );
@@ -200,7 +200,7 @@ try {
   };
 
   await page.goto(BASE_URL, { waitUntil: "load" });
-  check((await page.title()) === "DeskWeb 0.13.0 «Beige»", "browser tab title");
+  check((await page.title()) === "DeskWeb 1.0.0 «Beige»", "browser tab title");
   await page.waitForSelector("#boot-screen");
   await page.waitForFunction(
     () =>
@@ -237,7 +237,7 @@ try {
   );
 
   await runShellCommand("help", "shell commands:");
-  await runShellCommand("ver", "DeskWeb 0.13.0 «Beige»");
+  await runShellCommand("ver", "DeskWeb 1.0.0 «Beige»");
   await runShellCommand("about", "README.TXT");
   await runShellCommand("dir", "Directory of C:\\");
 
@@ -2664,9 +2664,7 @@ try {
   await page.keyboard.press("Enter");
   await waitForMarker("__AFTER_SHUTDOWN__", 2);
   check(
-    ((await shellOutput.textContent()) ?? "").includes(
-      "DeskWeb 0.13.0 «Beige»",
-    ),
+    ((await shellOutput.textContent()) ?? "").includes("DeskWeb 1.0.0 «Beige»"),
     "fullscreen shell works again after Shutdown",
   );
   await page.keyboard.type("exit");
@@ -2765,7 +2763,7 @@ try {
       () =>
         document
           .querySelector("#boot-screen")
-          ?.textContent?.includes("DeskWeb BIOS v0.13.0 «Beige»") ?? false,
+          ?.textContent?.includes("DeskWeb BIOS v1.0.0 «Beige»") ?? false,
       undefined,
       { timeout: 10_000 },
     );
@@ -2844,7 +2842,7 @@ try {
       () =>
         document
           .querySelector("#boot-screen")
-          ?.textContent?.includes("DeskWeb BIOS v0.13.0 «Beige»") ?? false,
+          ?.textContent?.includes("DeskWeb BIOS v1.0.0 «Beige»") ?? false,
       undefined,
       { timeout: 10_000 },
     );

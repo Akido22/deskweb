@@ -39,7 +39,7 @@ async function passBoot(page) {
     () =>
       document
         .querySelector(".terminal-output")
-        ?.textContent?.includes("DeskWeb 0.13.0 «Beige»") ?? false,
+        ?.textContent?.includes("DeskWeb 1.0.0 «Beige»") ?? false,
     undefined,
     { timeout: 5_000 },
   );
