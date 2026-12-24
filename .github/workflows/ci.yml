@@ -45,11 +45,8 @@ jobs:
       - name: Build
         run: pnpm build
 
-      - name: Install Chromium for browser checks
+      - name: Install Chromium for accessibility, performance and offline checks
         run: pnpm exec playwright-core install --with-deps chromium
-
-      - name: Browser acceptance
-        run: pnpm verify:acceptance
 
       - name: Accessibility audit
         run: pnpm verify:a11y
@@ -59,3 +56,36 @@ jobs:
 
       - name: Offline/PWA verification
         run: pnpm verify:offline
+
+  acceptance:
+    name: Browser acceptance (${{ matrix.engine }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox]
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.15.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install ${{ matrix.engine }} for browser checks
+        run: pnpm exec playwright-core install --with-deps ${{ matrix.engine }}
+
+      - name: Browser acceptance (${{ matrix.engine }})
+        run: pnpm verify:acceptance
+        env:
+          DESKWEB_BROWSER: ${{ matrix.engine }}

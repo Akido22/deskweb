@@ -3,8 +3,12 @@ import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
-import { findBrowser, sleep, waitForServer } from "./browser-utils.mjs";
+import {
+  getBrowserEngine,
+  launchBrowser,
+  sleep,
+  waitForServer,
+} from "./browser-utils.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = Number.parseInt(process.env.DESKWEB_A11Y_PORT ?? "5176", 10);
@@ -38,13 +42,7 @@ function check(condition, label, details = "") {
   pass(label);
 }
 
-const browserPath = findBrowser();
-if (!browserPath) {
-  console.error(
-    "No Chromium/Chrome/Edge browser found. Set CHROME_PATH to run accessibility verification.",
-  );
-  process.exit(1);
-}
+const engine = getBrowserEngine();
 
 const server = spawn(
   process.execPath,
@@ -64,11 +62,7 @@ let browser;
 let page;
 try {
   await waitForServer(BASE_URL);
-  browser = await chromium.launch({
-    executablePath: browserPath,
-    headless: true,
-    args: ["--no-sandbox"],
-  });
+  browser = (await launchBrowser(engine)).browser;
   const context = await browser.newContext({ viewport: VIEWPORT });
   page = await context.newPage();
   const pageErrors = [];
@@ -153,6 +147,17 @@ try {
   const pressTabUntil = async (predicate, maxPresses = 90) => {
     for (let index = 0; index < maxPresses; index += 1) {
       await page.keyboard.press("Tab");
+      const info = await activeInfo();
+      if (predicate(info)) {
+        return info;
+      }
+    }
+    return null;
+  };
+
+  const pressShiftTabUntil = async (predicate, maxPresses = 90) => {
+    for (let index = 0; index < maxPresses; index += 1) {
+      await page.keyboard.press("Shift+Tab");
       const info = await activeInfo();
       if (predicate(info)) {
         return info;
@@ -339,7 +344,10 @@ try {
   );
 
   // Notepad tabs are real ARIA tabs with arrow-key navigation.
-  info = await pressTabUntil((current) =>
+  // The tab strip precedes the editor in DOM order, so walk backwards from
+  // the editor; this also works in Firefox, which can move focus out of the
+  // page while cycling forward.
+  info = await pressShiftTabUntil((current) =>
     current?.className.includes("notepad-tab"),
   );
   check(

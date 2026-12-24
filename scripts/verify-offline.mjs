@@ -2,8 +2,11 @@ import { spawn } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
-import { findBrowser, waitForServer } from "./browser-utils.mjs";
+import {
+  getBrowserEngine,
+  launchBrowser,
+  waitForServer,
+} from "./browser-utils.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SW_PATH = join(ROOT, "dist", "sw.js");
@@ -42,13 +45,7 @@ async function passBoot(page) {
   );
 }
 
-const browserPath = findBrowser();
-if (!browserPath) {
-  console.error(
-    "No Chromium/Chrome/Edge browser found. Set CHROME_PATH to run offline verification.",
-  );
-  process.exit(1);
-}
+const engine = getBrowserEngine();
 
 const preview = spawn(
   process.execPath,
@@ -68,11 +65,7 @@ let browser;
 let originalServiceWorker;
 try {
   await waitForServer(BASE_URL);
-  browser = await chromium.launch({
-    executablePath: browserPath,
-    headless: true,
-    args: ["--no-sandbox"],
-  });
+  browser = (await launchBrowser(engine)).browser;
   const context = await browser.newContext();
   const page = await context.newPage();
   const pageErrors = [];

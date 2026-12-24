@@ -4,8 +4,11 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
-import { chromium } from "playwright-core";
-import { findBrowser, waitForServer } from "./browser-utils.mjs";
+import {
+  getBrowserEngine,
+  launchBrowser,
+  waitForServer,
+} from "./browser-utils.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = join(ROOT, "dist");
@@ -97,13 +100,7 @@ function runBuild() {
   }
 }
 
-const browserPath = findBrowser();
-if (!browserPath) {
-  console.error(
-    "No Chromium/Chrome/Edge browser found. Set CHROME_PATH to run performance verification.",
-  );
-  process.exit(1);
-}
+const engine = getBrowserEngine();
 
 console.log("Building production bundle for measurements...");
 runBuild();
@@ -144,11 +141,7 @@ let browser;
 let page;
 try {
   await waitForServer(BASE_URL);
-  browser = await chromium.launch({
-    executablePath: browserPath,
-    headless: true,
-    args: ["--no-sandbox"],
-  });
+  browser = (await launchBrowser(engine)).browser;
 
   const bootTimes = [];
   for (let run = 0; run < RUNS; run += 1) {

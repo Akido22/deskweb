@@ -3,8 +3,12 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
-import { findBrowser, sleep, waitForServer } from "./browser-utils.mjs";
+import {
+  getBrowserEngine,
+  launchBrowser,
+  sleep,
+  waitForServer,
+} from "./browser-utils.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = Number.parseInt(process.env.DESKWEB_ACCEPTANCE_PORT ?? "5175", 10);
@@ -29,13 +33,7 @@ function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-const browserPath = findBrowser();
-if (!browserPath) {
-  console.error(
-    "No Chromium/Chrome/Edge browser found. Set CHROME_PATH to run acceptance verification.",
-  );
-  process.exit(1);
-}
+const engine = getBrowserEngine();
 
 const server = spawn(
   process.execPath,
@@ -55,14 +53,16 @@ let browser;
 let page;
 try {
   await waitForServer(BASE_URL);
-  browser = await chromium.launch({
-    executablePath: browserPath,
-    headless: true,
-    args: ["--no-sandbox"],
-  });
+  const launched = await launchBrowser(engine);
+  browser = launched.browser;
+  console.log(
+    `Acceptance verification: ${launched.engine} (${launched.executablePath})`,
+  );
   const context = await browser.newContext({
     viewport: VIEWPORT,
-    permissions: ["clipboard-read", "clipboard-write"],
+    ...(engine === "chromium"
+      ? { permissions: ["clipboard-read", "clipboard-write"] }
+      : {}),
   });
   page = await context.newPage();
   const consoleErrors = [];

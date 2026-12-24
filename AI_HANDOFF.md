@@ -7,6 +7,10 @@
 Пользователь общается по-русски и предпочитает краткие отчёты. Код, имена
 файлов, команды и идентификаторы — на английском.
 
+> **Статус на 2026-12-24.** Шаги 1–6 закрыты; идёт подготовка релиза 1.0.0
+> (шаг 7): версия ещё 0.13.0, CHANGELOG/тег/push не трогались.
+> Ветка `release/1.0.0-beige`, ahead 6 от origin.
+
 ## 0. Прогресс вехи 1.0 (ветка `release/1.0.0-beige`)
 
 - **Шаг 1 (SDK 1.0) — сделано.** `src/sdk/version.ts` (`SDK_VERSION = "1.0.0"`,
@@ -41,8 +45,17 @@
   структура), `HARNESS_PROMPT.md` переписан под 1.0, в `*_SPEC.md` добавлены
   блоки «Актуализация 1.0» и исправлены версии/устаревшие утверждения.
   `docs/APP_SDK.md` v1 — шаг 1. CHANGELOG и бамп версии — в шаге 7.
-- Следующие шаги: кроссбраузерность, релиз (см. `docs/ROADMAP.md`,
-  раздел 1.0).
+- **Шаг 6 (кроссбраузерность) — сделано.** `scripts/browser-utils.mjs`:
+  `DESKWEB_BROWSER=chromium|firefox` (алиасы chrome/edge/ff), поиск и
+  `launchBrowser()` для обоих движков; `verify-acceptance`, `verify-a11y`,
+  `verify-perf`, `verify-offline`, `capture-screenshots` переведены на него.
+  CI: отдельный job-матрица `acceptance` `[chromium, firefox]`; Chromium-job
+  по-прежнему гоняет a11y/perf/offline. Отчёт — `docs/CROSS_BROWSER.md`.
+  Локально 2026-12-24: Chromium — acceptance 335, a11y 32 (0 axe), offline и
+  perf PASS; Firefox — acceptance 335, a11y 32, offline PASS. Edge на машине
+  не установлен, Safari на Windows недоступен — ручной прогон не выполнялся,
+  это зафиксировано в `docs/CROSS_BROWSER.md`.
+- Дальше: шаг 7 — релиз 1.0.0 (версия, CHANGELOG, тег, push, Pages).
 
 ## 1. Суть проекта
 

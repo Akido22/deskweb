@@ -244,6 +244,14 @@ SW-failure E2E. Отчёт — `docs/RELIABILITY.md`.
 `BOOT_SPEC.md`, `SHELL_SPEC.md`, `VFS_SPEC.md`, `WM_SPEC.md` (блоки
 «Актуализация 1.0»). CHANGELOG и версия — в релизном шаге 7.
 
+**Статус шага 6: реализовано.** `scripts/browser-utils.mjs` выбирает движок
+через `DESKWEB_BROWSER=chromium|firefox`; все браузерные скрипты переведены на
+общий `launchBrowser()`. В `.github/workflows/ci.yml` добавлена матрица
+`acceptance` для Chromium и Firefox. Локально: Chromium — acceptance 335,
+a11y 32 (0 axe), offline/perf PASS; Firefox — acceptance 335, a11y 32,
+offline PASS. Ручной Edge/Safari не выполнялся (Edge не установлен, Safari
+недоступен на Windows) — записано в `docs/CROSS_BROWSER.md`.
+
 ## Организация работы
 
 - Один основной чат (сессия) на этап/веху; этот чат — архив стратегической

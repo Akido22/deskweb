@@ -2,21 +2,18 @@ import { spawn } from "node:child_process";
 import { mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
-import { findBrowser, sleep, waitForServer } from "./browser-utils.mjs";
+import {
+  getBrowserEngine,
+  launchBrowser,
+  sleep,
+  waitForServer,
+} from "./browser-utils.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(ROOT, "docs", "screenshots");
 const PORT = Number.parseInt(process.env.DESKWEB_SCREENSHOT_PORT ?? "5188", 10);
 const BASE_URL = `http://127.0.0.1:${PORT}/`;
-const browserPath = findBrowser();
-
-if (!browserPath) {
-  console.error(
-    "No Chromium/Chrome/Edge browser found. Set CHROME_PATH to capture screenshots.",
-  );
-  process.exit(1);
-}
+const engine = getBrowserEngine();
 
 await mkdir(OUT, { recursive: true });
 const server = spawn(
@@ -35,11 +32,7 @@ const server = spawn(
 let browser;
 try {
   await waitForServer(BASE_URL);
-  browser = await chromium.launch({
-    executablePath: browserPath,
-    headless: true,
-    args: ["--no-sandbox"],
-  });
+  browser = (await launchBrowser(engine)).browser;
   const context = await browser.newContext({
     viewport: { width: 1280, height: 800 },
   });
