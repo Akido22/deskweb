@@ -1,5 +1,5 @@
 /**
- * DeskWeb App SDK v1 — the public entry point for applications that live
+ * DeskWeb App SDK v1.1 — the public entry point for applications that live
  * outside the built-in `src/apps` collection.
  *
  * Use `defineApp` to validate a definition, `registerExternalApp` for bundled
@@ -48,3 +48,22 @@ export {
   registerExternalApp,
 } from "./external";
 export { SDK_MAJOR_VERSION, SDK_VERSION } from "./version";
+export {
+  DAPP_RPC_METHODS,
+  DappSdkError,
+  getDappPermissionBridge,
+  installExternalDappPackages,
+  loadSandboxApp,
+  parseDappManifest,
+  parseDappPackage,
+  type DappManifest,
+  type DappPackage,
+  type DappPackageFormat,
+  type DappPermission,
+  type DappPermissionBridge,
+  type DappRpcMethod,
+  type DappSdkErrorCode,
+  type DeskWebDappBridge,
+  type DeskWebDappEvent,
+  type InstalledDapp,
+} from "./dapps";

@@ -20,8 +20,8 @@ VFS в IndexedDB (fallback — память), настройки/история/
 - Репозиторий: `deskweb`; ветка релиза: `release/1.0.0-beige`.
 - Remote: `https://github.com/Akido22/deskweb.git`; demo GitHub Pages:
   `https://akido22.github.io/deskweb/`.
-- Публичный контракт приложений: App SDK v1 (`src/sdk/index.ts`,
-  `SDK_VERSION = "1.0.0"`), заморожен в 1.0.0.
+- Публичный контракт приложений: App SDK v1.1 (`src/sdk/index.ts`,
+  `SDK_VERSION = "1.1.0"`); v1-часть заморожена, 1.1 только аддитивна.
 
 ## Обязательные документы (читать до кода)
 

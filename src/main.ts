@@ -34,7 +34,11 @@ import {
   shouldStartInGui,
 } from "./settings/store";
 import { createWindowManager } from "./wm/wm";
-import { ensureDeskWebGlobal, installExternalApps } from "./sdk";
+import {
+  ensureDeskWebGlobal,
+  installExternalApps,
+  installExternalDappPackages,
+} from "./sdk";
 import { PROFILE_SWITCH_EVENT, setActiveProfileId } from "./profiles/store";
 import {
   DappRuntime,
@@ -148,9 +152,10 @@ if (root) {
           wm.refreshApps();
         },
       })
-        .then((opened) => {
+        .then(async (opened) => {
           dappRuntime = opened;
           setActiveDappRuntime(opened);
+          await installExternalDappPackages();
           registerKnownAppIds(
             context.apps.list().map((definition) => definition.id),
           );

@@ -1,8 +1,9 @@
-# DeskWeb App SDK v1
+# DeskWeb App SDK v1.1
 
 Публичный контракт для приложений, которые не входят во встроенный набор
-`src/apps/`. SDK v1 заморожен вместе с DeskWeb 1.0: `SDK_VERSION = "1.0.0"`,
-код возврата — `src/sdk/index.ts` (он же публичный вход), контрактные тесты —
+`src/apps/`. SDK v1 заморожен вместе с DeskWeb 1.0; версия 1.1.0 только
+добавляет `.dapp`-расширения: `SDK_VERSION = "1.1.0"`, код возврата —
+`src/sdk/index.ts` (он же публичный вход), контрактные тесты —
 `tests/sdk-contract.test.ts`.
 
 ## Статус и совместимость
@@ -10,6 +11,11 @@
 - **SDK 1.0.0 — стабильно с DeskWeb 1.0.0.** Всё, что экспортируется из
   `src/sdk/index.ts`, входит в стабильный контракт v1, кроме явно помеченного
   `@experimental`.
+- **SDK 1.1.0 — additive-расширение к v1.** Восемь runtime-экспортов 1.0.0
+  (`SDK_VERSION`, `SDK_MAJOR_VERSION`, `defineApp`, `registerExternalApp`,
+  `listExternalApps`, `clearExternalApps`, `installExternalApps`,
+  `ensureDeskWebGlobal`) сохранены без изменений сигнатур; добавлены только
+  новые экспорты и необязательные поля. `SDK_MAJOR_VERSION` остаётся `1`.
 - В пределах major-версии 1.x допустимы только совместимые (аддитивные)
   изменения: новые необязательные поля, новые методы сервисов, новые
   экспорты. Удаление или несовместимое изменение публичного поля/метода
@@ -25,6 +31,103 @@
   реестр профилей `deskweb.profiles.v1`. Существующие ключи и БД Default-профиля
   сохраняются; миграции выполняются автоматически (подробности —
   `docs/ARCHITECTURE.md`).
+
+## Что добавлено в 1.1
+
+Все новые значения и типы доступны из `src/sdk`:
+
+| Экспорт | Назначение |
+| --- | --- |
+| `parseDappManifest(value)` | валидировать manifest `.dapp`, вернуть защитную копию |
+| `parseDappPackage(input)` | разобрать JSON/ZIP `.dapp` (строка, `ArrayBuffer`, `Uint8Array`) |
+| `loadSandboxApp(pkg)` | установить пакет или обновить установленный до строго более новой версии через активный `DappRuntime` |
+| `installExternalDappPackages(scope?)` | забрать очередь `window.DeskWeb.packages`/`registerPackage` и установить пакеты |
+| `getDappPermissionBridge(appId)` | получить мост разрешений приложения или `null`, если runtime/приложение ещё недоступны |
+| `DappSdkError` | ошибка SDK с кодом `runtime-unavailable` (операция вызвана до готовности runtime) |
+| `DAPP_RPC_METHODS` | замороженный whitelist RPC-методов sandbox-моста |
+| типы `DappManifest`, `DappPackage`, `DappPackageFormat`, `DappPermission`, `InstalledDapp`, `DappPermissionBridge`, `DeskWebDappBridge`, `DeskWebDappEvent`, `DappRpcMethod`, `DappSdkErrorCode` | публичные типы для `.dapp` и моста |
+
+### `.dapp` как приложение SDK
+
+```ts
+import {
+  getDappPermissionBridge,
+  loadSandboxApp,
+  parseDappPackage,
+} from "../src/sdk";
+
+const pkg = await parseDappPackage(untrustedJsonOrBytes);
+const installed = await loadSandboxApp(pkg); // после boot, когда runtime готов
+const bridge = getDappPermissionBridge(installed.id);
+
+const pending = bridge?.request() ?? []; // НЕ выдаёт права
+// Только после явного согласия пользователя:
+await bridge?.grant(pending);
+```
+
+`loadSandboxApp` использует тот же профильный реестр, песочницу и проверки,
+что Settings: повторная загрузка того же id идёт через `update` и требует
+более новую SemVer-версию. Ошибки валидации/реестра пробрасываются с их
+`code` (`DappPackageError`, `DappRegistryError`); если runtime ещё не
+опубликован, это `DappSdkError` с `code: "runtime-unavailable"`.
+
+Пакет можно поставить в очередь до завершения boot — как и v1-приложения:
+
+```js
+window.DeskWeb = {
+  packages: [parsedPackageObject],
+  // или: window.DeskWeb.registerPackage(parsedPackageObject)
+};
+```
+
+`ensureDeskWebGlobal()` (идемпотентно) добавляет `packages` и
+`registerPackage`, не перетирая существующие `apps`/`registerApp`. После
+открытия runtime main вызывает `installExternalDappPackages()`; валидные
+пакеты устанавливаются, ошибки логируются и не ломают запуск. Очередь
+опустошается, как `apps` у v1.
+
+Готовый пакет-пример — [`examples/sandbox-hello.dapp.json`](../examples/sandbox-hello.dapp.json)
+(JSON-контейнер, entry читает `README.TXT` через `window.deskweb.request`),
+хост-загрузчик — [`examples/load-sandbox-app.ts`](../examples/load-sandbox-app.ts).
+Оба используют только публичный вход; формат описан в `docs/DAPP_FORMAT.md`,
+изоляция и RPC — в `docs/DAPP_SANDBOX.md`.
+
+### Мост разрешений
+
+`getDappPermissionBridge(appId)` возвращает объект с `appId` и методами:
+
+- `request(permissions?)` / `pending()` — только список ожидающих разрешений,
+  без выдачи;
+- `granted()`, `isGranted(permission)`;
+- `grant(permissions)` — явное согласие; можно выдать только запрошенное
+  manifest право; ошибка записи не оставляет грант;
+- `deny(permissions)`, `revoke(permission)`, `revokeAll()`;
+- `subscribe(listener)` — изменения `{ appId, reason, granted, revoked, current }`
+  только для этого приложения.
+
+Мост вызывает тот же `DappPermissionManager`, что и RPC-broker; выдача или
+отзыв сразу действуют на следующий вызов из iframe. `network` не выводится из
+других прав и требует явного `grant(["network"])` после запроса manifest.
+
+### `window.deskweb` внутри sandbox-приложения
+
+Для кода внутри `.dapp` SDK экспортирует типы `DeskWebDappBridge` и
+`DeskWebDappEvent` и описывает глобальный `window.deskweb` (только в iframe):
+
+```js
+const result = await window.deskweb.request("vfs.readFile", {
+  path: "C:\\DOCS\\README.TXT",
+});
+const off = window.deskweb.on(({ name, payload }) => {
+  if (name === "args") console.log(payload);
+});
+console.log(window.deskweb.appId, window.deskweb.protocolVersion);
+```
+
+Методы — из `DAPP_RPC_METHODS`; аргументы и события описаны в
+`docs/DAPP_SANDBOX.md`. Объект заморожен хостом; прямые DOM/`localStorage`/
+`fetch` хоста из iframe недоступны, а сеть идёт только через разрешённый
+`network.fetch`.
 
 ## Публичный вход
 
@@ -215,12 +318,16 @@ associations. Открытие файла передаёт `{ path }` в `onArgs
 `tests/sdk-contract.test.ts` фиксирует:
 
 - точный список runtime-экспортов `src/sdk/index.ts`;
+- сохранение всех восьми runtime-экспортов v1 и additive-список 1.1;
 - семантическую версию SDK и её публикацию в `window.DeskWeb.version`;
 - хук `window.DeskWeb.registerApp`/очередь `apps` и установку внешних
   приложений после встроенных;
 - работу файловых ассоциаций для внешнего приложения;
 - что `examples/hello-sdk-app.ts` импортирует только публичный вход,
   регистрируется и создаёт рабочий экземпляр через `AppContext`.
+- разбор `examples/sandbox-hello.dapp.json`, `loadSandboxApp`, мост
+  разрешений (`request` → `grant` → `revoke`) и очередь
+  `window.DeskWeb.registerPackage`/`installExternalDappPackages`;
 
 При намеренном изменении публичного контракта обновляйте и тест, и этот
 документ, и `CHANGELOG.md`; для несовместимого изменения — поднимайте

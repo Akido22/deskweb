@@ -34,12 +34,14 @@ backend and no account; files and settings stay in the browser.
   restore that reopens windows with their file/path arguments.
 - **Global search**: one window searches VFS files, shell commands and
   applications; choosing a command inserts it into Terminal.
-- **App SDK 1.0**: a frozen public entry (`src/sdk`) for external applications
-  — `defineApp`, `registerExternalApp`, `window.DeskWeb.registerApp`,
-  `AppContext` services (storage, settings, dialogs, bus), host-page
-  registration, file associations/file handlers and a versioned contract
-  (`SDK_VERSION = "1.0.0"`). See [docs/APP_SDK.md](docs/APP_SDK.md) and the
-  runnable [examples/hello-sdk-app.ts](examples/hello-sdk-app.ts).
+- **App SDK 1.1 (additive to v1)**: the frozen public entry (`src/sdk`) for
+  external applications — `defineApp`, `registerExternalApp`,
+  `window.DeskWeb.registerApp`, `AppContext` services (storage, settings,
+  dialogs, bus), host-page registration, file associations/file handlers and
+  `.dapp` helpers (`parseDappPackage`, `loadSandboxApp`,
+  `getDappPermissionBridge`, `window.DeskWeb.registerPackage`). See
+  [docs/APP_SDK.md](docs/APP_SDK.md), [examples/hello-sdk-app.ts](examples/hello-sdk-app.ts)
+  and [examples/sandbox-hello.dapp.json](examples/sandbox-hello.dapp.json).
 - **Files between apps**: a shared file clipboard (File Manager and shell
   `clip`/`paste`) and drag-and-drop from File Manager into Notepad or Paint.
 - **Host dialogs**: Notepad, Paint and File Manager use the same VFS-aware
@@ -125,7 +127,8 @@ src/
   wm/            windows, taskbar, Start menu, snapping, toasts
   vfs/           memory and IndexedDB virtual file systems
   apps/          Notepad, Paint, Calculator, File Manager and system apps
-  sdk/           public App SDK v1 (define/register, window.DeskWeb)
+  sdk/           public App SDK v1.1 (define/register, .dapp, window.DeskWeb)
+  dapps/         .dapp packages, profile registry, permissions and sandbox
   settings/      themes, startup mode, backups, vocabulary
   profiles/      local profiles, key/database namespaces
   persistence/   pagehide flush coordination for VFS and window layout
@@ -137,7 +140,7 @@ docs/            screenshots and architecture/quality reports
 ```
 
 Documentation: [architecture](docs/ARCHITECTURE.md),
-[App SDK v1](docs/APP_SDK.md), [accessibility](docs/ACCESSIBILITY.md),
+[App SDK v1.1](docs/APP_SDK.md), [accessibility](docs/ACCESSIBILITY.md),
 [performance](docs/PERFORMANCE.md), [reliability](docs/RELIABILITY.md),
 [cross-browser matrix](docs/CROSS_BROWSER.md),
 [contributing](CONTRIBUTING.md), [roadmap](docs/ROADMAP.md).
@@ -154,4 +157,4 @@ Browser UI shortcuts are listed in Settings.
 ## Status
 
 Current version: **1.0.0 «Amber»** — stabilization and public release. The App
-SDK v1 and data formats are frozen.
+SDK v1 contract and data formats are frozen; SDK 1.1 adds `.dapp` extensions.

@@ -15,7 +15,8 @@ DeskWeb — локальное веб-приложение без бэкенда
 | Shell | `src/shell/` | Парсер (`;`, `&&`, `|`, `>`), команды, история, env/aliases, дополнение, `TerminalIO` |
 | WM | `src/wm/` | Окна, фокус/z-order, drag/resize/snap, taskbar, Start menu, desktops, layout, toasts, switcher |
 | Apps | `src/apps/` | 12 встроенных приложений; `index.ts` — `registerBuiltinApps` |
-| SDK | `src/sdk/` | Публичный контракт v1: `defineApp`, external registry, `window.DeskWeb`, `SDK_VERSION` |
+| SDK | `src/sdk/` | Публичный контракт v1 и additive 1.1: `defineApp`, external registry, `.dapp`-загрузка, permission bridge, `window.DeskWeb`, `SDK_VERSION` |
+| Dapps | `src/dapps/` | `.dapp` manifest/контейнеры, профильный реестр, per-app storage, разрешения, iframe-песочница и RPC-broker |
 | Settings | `src/settings/` | Схема настроек v3 и миграции, темы, время, file associations, backup/restore, reset, события |
 | Profiles | `src/profiles/` | Реестр профилей, активный профиль, namespaces ключей и имена БД |
 | Persistence | `src/persistence/` | Координация `pagehide`/`visibilitychange`: pending-снапшот VFS, flush, layout |
@@ -148,4 +149,5 @@ fallback — английские строки.
 модули (`src/wm`, `src/kernel/services`, `src/vfs` и т.д.) могут меняться без
 изменения SDK; типы, которые приложение получает через `AppContext`,
 зафиксированы в `docs/APP_SDK.md`. Изменение публичного контракта требует
-обновления `SDK_VERSION`, контрактных тестов и `CHANGELOG.md`.
+обновления `SDK_VERSION`, контрактных тестов и `CHANGELOG.md`; в пределах 1.x —
+только additive-изменения (см. `docs/APP_SDK.md`).

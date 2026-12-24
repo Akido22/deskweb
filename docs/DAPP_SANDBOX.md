@@ -1,9 +1,10 @@
 # Песочница `.dapp` и RPC-broker
 
-Статус: шаг 4 вехи 1.1 (UI добавлен на шаге 5). `DappRuntime` подключает
-установленные `.dapp` к оконному менеджеру; код пакета исполняется только в
-iframe с opaque origin. Установка и выдача прав — Settings → Applications
-(`docs/DAPP_MANAGEMENT.md`), публичный SDK 1.1 — шаг 6.
+Статус: шаг 4 вехи 1.1 (UI добавлен на шаге 5, публичный SDK 1.1 — на шаге 6).
+`DappRuntime` подключает установленные `.dapp` к оконному менеджеру; код
+пакета исполняется только в iframe с opaque origin. Установка и выдача прав —
+Settings → Applications (`docs/DAPP_MANAGEMENT.md`), загрузка и мост
+разрешений из кода — `docs/APP_SDK.md`.
 
 ## Изоляция
 

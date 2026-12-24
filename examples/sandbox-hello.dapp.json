@@ -1,0 +1,15 @@
+{
+  "schema": "deskweb.dapp",
+  "version": 1,
+  "manifest": {
+    "id": "sandbox-hello",
+    "title": "Sandbox Hello",
+    "version": "1.0.0",
+    "icon": "📦",
+    "permissions": ["vfs.read"],
+    "entry": "app/index.html"
+  },
+  "files": {
+    "app/index.html": "<!doctype html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>Sandbox Hello</title></head>\n<body>\n<h1>Sandbox Hello</h1>\n<button id=\"read\" type=\"button\">Read README.TXT</button>\n<pre id=\"out\" role=\"status\">Grant VFS read in Settings, then press the button.</pre>\n<script>\n(() => {\n  const out = document.getElementById(\"out\");\n  document.getElementById(\"read\").addEventListener(\"click\", async () => {\n    try {\n      const result = await window.deskweb.request(\"vfs.readFile\", { path: \"C:\\\\DESKWEB\\\\DOCS\\\\README.TXT\" });\n      out.textContent = result.ok ? result.value : \"VFS error: \" + result.error.code;\n    } catch (error) {\n      out.textContent = \"Denied: \" + (error.code || error.message);\n    }\n  });\n})();\n</script>\n</body>\n</html>"
+  }
+}

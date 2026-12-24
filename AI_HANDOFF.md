@@ -16,13 +16,13 @@
 > локальные аккаунты, Server Edition, синхронизация, редакции
 > Home/Station/Server) — в `docs/ROADMAP.md`.
 
-> **1.1 «Каталог приложений и права» — шаги 1–5 выполнены (2026-12-24).**
+> **1.1 «Каталог приложений и права» — шаги 1–6 выполнены (2026-12-24).**
 > Формат `.dapp` и парсер JSON/ZIP-контейнеров лежат в `src/dapps/`
 > (`docs/DAPP_FORMAT.md`), профильный реестр и версионированное per-app
 > storage — там же (`docs/DAPP_REGISTRY.md`), модель разрешений и guard-обёртки
 > сервисов — `docs/DAPP_PERMISSIONS.md`, песочница и RPC-broker —
 > `docs/DAPP_SANDBOX.md`, управление приложениями в Settings —
-> `docs/DAPP_MANAGEMENT.md`. Шаги 6–7 ещё не начаты;
+> `docs/DAPP_MANAGEMENT.md`, SDK 1.1 — `docs/APP_SDK.md`. Шаг 7 ещё не начат;
 > каждый выполняется только после явного разрешения пользователя.
 > Кодовое имя текущей линии — **Amber** (ранее Beige); цветовая тема Beige
 > и её ключ `beige` остаются без изменений.
@@ -129,7 +129,7 @@
   существующее меню после install/update/enable. Документация —
   `docs/DAPP_SANDBOX.md`, 13 тестов — `tests/dapp-sandbox.test.ts` и тест
   обновления Start menu в `tests/sdk.test.ts`. UI добавлен на шаге 5,
-  SDK 1.1 — шаг 6, реальная браузерная sandbox-проверка — шаг 7.
+  SDK 1.1 — на шаге 6, реальная браузерная sandbox-проверка — шаг 7.
 - **Шаг 5 (UI управления `.dapp`) — сделан.** Settings → Applications
   (`[data-settings-section="dapps"]`): установка/обновление из файла и по
   URL (`fetch` с `credentials: "omit"`, только http/https), список с
@@ -144,6 +144,17 @@
   Документация — `docs/DAPP_MANAGEMENT.md`; компактные тесты —
   `tests/dapp-ui.test.ts` (2) и обновления expected-разделов/i18n. Версия,
   SDK и CHANGELOG не менялись; шаги 6–7 впереди.
+- **Шаг 6 (SDK 1.1) — сделан.** `SDK_VERSION = "1.1.0"`, major остался `1`;
+  все восемь runtime-экспортов v1 сохранены. `src/sdk/dapps.ts` +
+  `src/sdk/index.ts`: `parseDappManifest`, `parseDappPackage`,
+  `loadSandboxApp`, `installExternalDappPackages`, `getDappPermissionBridge`,
+  `DappSdkError`, `DAPP_RPC_METHODS` и типы `.dapp`/`DeskWebDappBridge`/
+  `DappPermissionBridge`/`InstalledDapp`. `window.DeskWeb` аддитивно получил
+  `packages`/`registerPackage`; `main.ts` выгружает очередь после открытия
+  runtime. `docs/APP_SDK.md` обновлён под v1.1; добавлены
+  `examples/sandbox-hello.dapp.json` и `examples/load-sandbox-app.ts`;
+  контрактные тесты проверяют v1+1.1 surface, пример, загрузку, bridge и
+  очередь. Версия продукта/CHANGELOG/тег не менялись — шаг 7.
 
 ## 1. Суть проекта
 
@@ -154,7 +165,7 @@ DeskWeb — локальное ретро-«ОС» в браузере: BIOS-з�
 
 - Репозиторий: `D:\ProgramFiles\ProjectDir\LLMProjectDir\deskweb-os\deskweb`
 - Текущая ветка: `release/1.1.0-beige` (от `main`; релиз 1.0.0 выпущен,
-  веха 1.1 в работе: выполнены шаги 1–5 — см. `docs/ROADMAP.md`)
+  веха 1.1 в работе: выполнены шаги 1–6 — см. `docs/ROADMAP.md`)
 - Последний релиз: тег `v1.0.0` (предыдущий — `v0.13.0`)
 - Версия: `1.0.0`; кодовое имя: `«Amber»`; App SDK v1 заморожен
 - Ветка `main`: релиз 1.0.0 + GitHub Pages деплой + актуальный ROADMAP;
@@ -185,7 +196,7 @@ pnpm verify:perf
 pnpm verify:offline
 ```
 
-Последний известный результат на 1.1, шаг 5: **481 unit-тест (26 файлов)**
+Последний известный результат на 1.1, шаг 6: **482 unit-теста (26 файлов)**
 (на 1.0.0 было 365 в 19 файлах); `pnpm check` зелёный.
 335 браузерных проверок в Chromium и в Firefox; 32 a11y-проверки (7 экранов,
 0 axe-нарушений); 7 perf-проверок в бюджете; offline/PWA проходит.
@@ -357,7 +368,9 @@ service worker; offline-режим после первой загрузки по
   toasts, переключение окон, snapping.
 - `src/apps/` — реализации приложений; `index.ts` регистрирует их.
 - `src/sdk/` — публичный App SDK: типы, `defineApp`, реестр внешних
-  приложений, `installExternalApps`; `docs/APP_SDK.md` и `examples/` — шаблон.
+  приложений, `installExternalApps`, additive 1.1 `.dapp`-загрузка/мост
+  разрешений; `docs/APP_SDK.md`, `examples/hello-sdk-app.ts`,
+  `examples/sandbox-hello.dapp.json`, `examples/load-sandbox-app.ts`.
 - `src/dapps/` — формат `.dapp` для 1.1: валидация manifest, JSON/ZIP-парсер
   (`docs/DAPP_FORMAT.md`), профильный реестр и версионированное per-app
   storage (`docs/DAPP_REGISTRY.md`), менеджер разрешений и guard-обёртки
@@ -529,9 +542,9 @@ Snapshot VFS имеет версию 2; при будущей схеме зар�
 5. **После 1.0 — 1.1 → 2.3:** подробный план, оценки и сроки —
    `docs/ROADMAP.md`. Ближайшая веха — 1.1 «каталог приложений и права»
    (`.dapp`, permissions, песочница, SDK 1.1 additive); она разбита на
-   7 шагов (раздел 1.1 ROADMAP); выполнены шаги 1–5 (формат `.dapp`, реестр
-   и per-app storage, модель разрешений, песочница/broker, UI управления),
-   шаги 6–7 ждут отдельных разрешений. Далее 1.2 VFS 2, 1.4
+   7 шагов (раздел 1.1 ROADMAP); выполнены шаги 1–6 (формат `.dapp`, реестр
+   и per-app storage, модель разрешений, песочница/broker, UI управления,
+   SDK 1.1), шаг 7 ждёт отдельного разрешения. Далее 1.2 VFS 2, 1.4
    Terminal 2.0, 1.5 скин Windows 3.11, 1.7 локальные аккаунты и
    шифрование, 2.1–2.3 Server Edition и синхронизация. Ветка
    `release/1.1.0-beige` создана от `main`.

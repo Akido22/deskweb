@@ -296,7 +296,7 @@ offline PASS. Ручной Edge/Safari не выполнялся (Edge не ус
 
 ### 1.1 — Каталог приложений и права
 
-Статус: в работе, шаги 1–5 выполнены; шаги 6–7 ждут последовательного
+Статус: в работе, шаги 1–6 выполнены; шаг 7 ждёт последовательного
 выполнения и отдельного разрешения. Ветка `release/1.1.0-beige`. Оценка 10–15 рабочих
 дней, цель 27.01.2027. Шаги выполнять по порядку, каждый — отдельный коммит.
 
@@ -338,7 +338,8 @@ offline PASS. Ручной Edge/Safari не выполнялся (Edge не ус
 `docs/DAPP_FORMAT.md`. Unit-тесты — `tests/dapp-package.test.ts` (55 тестов:
 валидные/невалидные manifest и JSON/ZIP, boundary-лимиты, повреждённые архивы).
 Парсер только читает данные, не исполняет код и не выдаёт разрешения;
-реестр — шаг 2, права — шаг 3, песочница — шаг 4, UI — шаг 5, SDK и релиз — шаги 6–7.
+реестр — шаг 2, права — шаг 3, песочница — шаг 4, UI — шаг 5, SDK — шаг 6,
+релиз и E2E — шаг 7.
 
 **Статус шага 2: реализовано.** `src/dapps/registry.ts` (профильный
 `DappRegistry`: install/update/enable/disable/uninstall, строгий SemVer-
@@ -386,7 +387,7 @@ runtime асинхронно; изменения реестра вызывают
 `StartMenu.refreshApps()`, `WindowManager.notify()` показывает toast.
 Подробности — `docs/DAPP_SANDBOX.md`. Unit-тесты — `tests/dapp-sandbox.test.ts`
 (13) и обновление Start menu в `tests/sdk.test.ts` (1). UI добавлен на шаге 5,
-SDK 1.1 и E2E-проверка реального Chromium/Firefox — шаги 6–7.
+SDK 1.1 — на шаге 6, E2E-проверка реального Chromium/Firefox — шаг 7.
 
 **Статус шага 5: реализовано.** В Settings добавлен раздел
 `[data-settings-section="dapps"]` (Applications / Приложения):
@@ -403,6 +404,20 @@ Enter в URL-поле, `role="status"` для результатов. `scripts/v
 URL-установка + права/enable/delete и файл + русская локализация. На шаге
 оставлены без изменений версия и SDK; шаг 6 — SDK 1.1, шаг 7 — полный E2E и
 релиз.
+
+**Статус шага 6: реализовано.** `SDK_VERSION` поднят до `1.1.0`
+(`SDK_MAJOR_VERSION` остался `1`); все восемь runtime-экспортов v1 сохранены.
+`src/sdk/dapps.ts` и `src/sdk/index.ts` добавляют `parseDappManifest`,
+`parseDappPackage`, `loadSandboxApp`, `installExternalDappPackages`,
+`getDappPermissionBridge`, `DappSdkError`, `DAPP_RPC_METHODS` и публичные типы
+`.dapp`/моста. `window.DeskWeb` аддитивно получил `packages`/`registerPackage`;
+`main.ts` после открытия runtime выгружает очередь через
+`installExternalDappPackages`. `docs/APP_SDK.md` описывает v1.1 и мост;
+добавлены `examples/sandbox-hello.dapp.json` и
+`examples/load-sandbox-app.ts`. Контрактные тесты проверяют неизменность v1,
+точный additive-список, `.dapp`-пример, загрузку, permission bridge и очередь.
+Версия продукта и CHANGELOG не менялись; шаг 7 — E2E, полный quality gate,
+версия 1.1.0, CHANGELOG, тег и Pages.
 
 ### 1.2 — VFS 2
 

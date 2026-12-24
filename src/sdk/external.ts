@@ -8,6 +8,7 @@
  * `registerExternalApp` directly.
  */
 import type { AppDefinition, AppRegistry } from "../kernel/apps";
+import type { DappPackage } from "../dapps";
 import { defineApp } from "./define";
 import { SDK_VERSION } from "./version";
 
@@ -21,7 +22,10 @@ export interface DeskWebGlobal {
   /** Definitions queued before the host consumes them at boot. */
   apps?: unknown[];
   registerApp?(definition: AppDefinition): AppDefinition;
-  /** SDK contract version published by DeskWeb, e.g. `"1.0.0"`. */
+  /** `.dapp` packages queued before the sandbox runtime is ready (SDK 1.1). */
+  packages?: unknown[];
+  registerPackage?(pkg: DappPackage): DappPackage;
+  /** SDK contract version published by DeskWeb, e.g. `"1.1.0"`. */
   version?: string;
 }
 
@@ -54,6 +58,15 @@ export function ensureDeskWebGlobal(scope: Window | undefined): void {
     api.registerApp = (definition: AppDefinition): AppDefinition => {
       api.apps?.push(definition);
       return definition;
+    };
+  }
+  if (!Array.isArray(api.packages)) {
+    api.packages = [];
+  }
+  if (typeof api.registerPackage !== "function") {
+    api.registerPackage = (pkg: DappPackage): DappPackage => {
+      api.packages?.push(pkg);
+      return pkg;
     };
   }
 }
