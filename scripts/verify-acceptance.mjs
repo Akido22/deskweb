@@ -2893,6 +2893,356 @@ try {
     await sdkContext.close();
   }
 
+  // --- 1.1 applications: .dapp install/launch, permissions, sandbox, reload,
+  //     URL install and profile isolation ---
+  {
+    const dappContext = await browser.newContext({ viewport: VIEWPORT });
+    const dappPage = await dappContext.newPage();
+    const dappErrors = [];
+    dappPage.on("console", (message) => {
+      if (message.type() === "error") {
+        dappErrors.push(`console: ${message.text()}`);
+      }
+    });
+    dappPage.on("pageerror", (error) => {
+      dappErrors.push(`pageerror: ${error.message}`);
+    });
+
+    const makeDappJson = (id, title, version, permissions, html) =>
+      JSON.stringify({
+        schema: "deskweb.dapp",
+        version: 1,
+        manifest: {
+          id,
+          title,
+          version,
+          icon: "📦",
+          permissions,
+          entry: "app/index.html",
+        },
+        files: { "app/index.html": html },
+      });
+    const fileAppHtml = [
+      "<!doctype html><html><body>",
+      "<h1>Sandbox E2E</h1>",
+      '<button id="read-test" type="button">Read</button>',
+      '<pre id="read-out">starting</pre>',
+      '<button id="storage-test" type="button">Storage</button>',
+      '<pre id="storage-out">idle</pre>',
+      "<script>",
+      "(() => {",
+      'const out = document.getElementById("read-out");',
+      "const sep = String.fromCharCode(92);",
+      'const path = ["C:", "DESKWEB", "DOCS", "README.TXT"].join(sep);',
+      "async function read() {",
+      'try { const r = await window.deskweb.request("vfs.readFile", { path });',
+      'out.textContent = r.ok && r.value.includes("DeskWeb") ? "vfs:ok" : "vfs:error";',
+      '} catch (error) { out.textContent = "vfs:" + (error.code || "error"); }',
+      "}",
+      'document.getElementById("read-test").addEventListener("click", read);',
+      'document.getElementById("storage-test").addEventListener("click", async () => {',
+      'try { await window.deskweb.request("storage.get", { key: "x", fallback: null });',
+      'document.getElementById("storage-out").textContent = "storage:allowed";',
+      '} catch (error) { document.getElementById("storage-out").textContent = "storage:" + (error.code || "error"); }',
+      "});",
+      "read();",
+      "})();",
+      "</script></body></html>",
+    ].join("");
+    const fileAppJson = makeDappJson(
+      "sandbox-e2e",
+      "Sandbox E2E",
+      "1.0.0",
+      ["vfs.read", "storage", "network"],
+      fileAppHtml,
+    );
+    const urlAppJson = makeDappJson(
+      "sandbox-url",
+      "Sandbox URL",
+      "1.0.0",
+      [],
+      '<!doctype html><html><body><h1 id="url-heading">URL App</h1><script>document.body.dataset.ready="1";</script></body></html>',
+    );
+    const urlDapp = new URL("fixtures/sandbox-url.dapp", BASE_URL).href;
+    let urlDappRequests = 0;
+    await dappPage.route("**/fixtures/sandbox-url.dapp", async (route) => {
+      urlDappRequests += 1;
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: urlAppJson,
+      });
+    });
+
+    const dappWindowByTitle = (title) => {
+      const pattern = new RegExp(`^${escapeRegExp(title)}$`);
+      return dappPage.locator(".wm-window").filter({
+        has: dappPage.locator(".wm-title", { hasText: pattern }),
+      });
+    };
+    const dappWindowButton = (title) =>
+      dappPage.locator(".taskbar-window-button").filter({ hasText: title });
+    const bootToDappGui = async () => {
+      await dappPage.waitForFunction(
+        () =>
+          document
+            .querySelector("#boot-screen")
+            ?.textContent?.includes("ULS 0.5.3") ?? false,
+        undefined,
+        { timeout: 15_000 },
+      );
+      await dappPage.keyboard.press("x");
+      await dappPage.waitForFunction(
+        () =>
+          document
+            .querySelector("#boot-screen")
+            ?.textContent?.includes("Press ENTER to continue...") ?? false,
+        undefined,
+        { timeout: 15_000 },
+      );
+      await dappPage.keyboard.press("Enter");
+      await dappPage.waitForFunction(() => {
+        const host = document.querySelector("#shell-host");
+        return host instanceof HTMLElement && !host.hidden;
+      });
+      await dappPage.locator("#shell-host .terminal-input").fill("win");
+      await dappPage.keyboard.press("Enter");
+      await dappPage.waitForFunction(() => {
+        const wm = document.querySelector("#wm");
+        return wm instanceof HTMLElement && !wm.hidden;
+      });
+    };
+    const openDappSettings = async () => {
+      await dappPage.locator(".taskbar-start").click();
+      await dappPage
+        .locator('.start-menu-item[data-app-id="settings"]')
+        .click();
+      await dappPage.waitForSelector(".wm-window .app-settings");
+      await dappPage.waitForFunction(() => {
+        const button = document.querySelector(".settings-dapps-file-button");
+        return button instanceof HTMLButtonElement && !button.disabled;
+      });
+    };
+    const switchDappWindow = async (title) => {
+      await dappWindowButton(title).click();
+      await sleep(80);
+    };
+
+    try {
+      await dappPage.goto(BASE_URL, { waitUntil: "load" });
+      await bootToDappGui();
+      await openDappSettings();
+      check(
+        (await dappPage.locator('[data-settings-section="dapps"]').count()) ===
+          1,
+        "Settings exposes the .dapp applications section",
+      );
+
+      await dappPage.locator(".settings-dapps-file").setInputFiles({
+        name: "sandbox-e2e.dapp",
+        mimeType: "application/json",
+        buffer: Buffer.from(fileAppJson),
+      });
+      const fileCard = dappPage.locator(
+        '.settings-dapp[data-app-id="sandbox-e2e"]',
+      );
+      await fileCard.waitFor({ timeout: 8_000 });
+      check(
+        (await fileCard.locator(".settings-dapp-name").textContent()) ===
+          "Sandbox E2E",
+        "Settings installs a .dapp package from a local file",
+      );
+      const permissionBoxes = fileCard.locator(
+        ".settings-dapp-permission-checkbox",
+      );
+      check(
+        (await permissionBoxes.count()) === 3 &&
+          (await permissionBoxes.evaluateAll((boxes) =>
+            boxes.every(
+              (box) => box instanceof HTMLInputElement && !box.checked,
+            ),
+          )),
+        ".dapp permissions start ungranted and are listed in Settings",
+      );
+
+      await fileCard.locator(".settings-dapps-open").click();
+      const sandboxFrame = dappPage
+        .frameLocator("iframe.dapp-sandbox-frame")
+        .first();
+      const readOut = sandboxFrame.locator("#read-out");
+      await readOut.waitFor({ timeout: 8_000 });
+      await sandboxFrame
+        .locator("#read-out", { hasText: "vfs:permission-denied" })
+        .waitFor({ timeout: 8_000 });
+      pass(".dapp RPC read is denied before a permission is granted");
+
+      await sandboxFrame.locator("#storage-test").click();
+      await sandboxFrame
+        .locator("#storage-out", { hasText: "storage:permission-denied" })
+        .waitFor({ timeout: 8_000 });
+      pass(".dapp storage service is denied without its permission");
+
+      const frameHandle = await dappPage
+        .locator("iframe.dapp-sandbox-frame")
+        .first()
+        .elementHandle();
+      const sandbox = await frameHandle?.contentFrame();
+      check(Boolean(sandbox), ".dapp iframe exposes a Playwright frame");
+      const isolation = await sandbox.evaluate(() => {
+        let parentDocumentReachable = true;
+        try {
+          void parent.document.body;
+        } catch {
+          parentDocumentReachable = false;
+        }
+        let hostLocalStorageReachable = true;
+        try {
+          localStorage.getItem("deskweb.settings.v3");
+        } catch {
+          hostLocalStorageReachable = false;
+        }
+        return {
+          origin: location.origin,
+          parentDocumentReachable,
+          hostLocalStorageReachable,
+        };
+      });
+      check(
+        isolation.origin === "null" &&
+          isolation.parentDocumentReachable === false &&
+          isolation.hostLocalStorageReachable === false,
+        ".dapp iframe has an opaque origin and no host DOM/localStorage access",
+        JSON.stringify(isolation),
+      );
+      check(
+        (await dappPage
+          .locator("iframe.dapp-sandbox-frame")
+          .first()
+          .getAttribute("sandbox")) === "allow-scripts",
+        ".dapp iframe uses sandbox=allow-scripts without allow-same-origin",
+      );
+
+      await switchDappWindow("Settings");
+      const vfsBox = dappPage.locator(
+        '.settings-dapp[data-app-id="sandbox-e2e"] .settings-dapp-permission-checkbox[data-permission="vfs.read"]',
+      );
+      await vfsBox.check();
+      await dappPage.waitForFunction(() => {
+        const box = document.querySelector(
+          '.settings-dapp[data-app-id="sandbox-e2e"] .settings-dapp-permission-checkbox[data-permission="vfs.read"]',
+        );
+        return box instanceof HTMLInputElement && box.checked;
+      });
+      await switchDappWindow("Sandbox E2E");
+      await sandboxFrame.locator("#read-test").click();
+      await sandboxFrame
+        .locator("#read-out", { hasText: "vfs:ok" })
+        .waitFor({ timeout: 8_000 });
+      pass("granting vfs.read in Settings enables the next sandbox RPC call");
+
+      await switchDappWindow("Settings");
+      await dappPage
+        .locator(
+          '.settings-dapp[data-app-id="sandbox-e2e"] .settings-dapp-permission-checkbox[data-permission="vfs.read"]',
+        )
+        .uncheck();
+      await switchDappWindow("Sandbox E2E");
+      await sandboxFrame.locator("#read-test").click();
+      await sandboxFrame
+        .locator("#read-out", { hasText: "vfs:permission-denied" })
+        .waitFor({ timeout: 8_000 });
+      pass("revoking vfs.read immediately denies the next RPC call");
+
+      await switchDappWindow("Settings");
+      await dappPage
+        .locator(
+          '.settings-dapp[data-app-id="sandbox-e2e"] .settings-dapp-permission-checkbox[data-permission="vfs.read"]',
+        )
+        .check();
+      await dappPage.locator(".settings-dapps-url").fill(urlDapp);
+      await dappPage.locator(".settings-dapps-url-button").click();
+      await dappPage
+        .locator('.settings-dapp[data-app-id="sandbox-url"]')
+        .waitFor({ timeout: 8_000 });
+      check(
+        urlDappRequests === 1,
+        "Settings installs a .dapp package from a URL",
+      );
+
+      await dappPage.reload({ waitUntil: "load" });
+      await bootToDappGui();
+      await dappPage.locator(".taskbar-start").click();
+      const startSandbox = dappPage.locator(
+        '.start-menu-item[data-app-id="sandbox-e2e"]',
+      );
+      const startUrl = dappPage.locator(
+        '.start-menu-item[data-app-id="sandbox-url"]',
+      );
+      check(
+        (await startSandbox.count()) === 1 && (await startUrl.count()) === 1,
+        "installed .dapp applications remain in the Start menu after reload",
+      );
+      await startSandbox.click();
+      const reloadedFrame = dappPage
+        .frameLocator("iframe.dapp-sandbox-frame")
+        .first();
+      await reloadedFrame.locator("#read-out").waitFor({ timeout: 8_000 });
+      await reloadedFrame.locator("#read-test").click();
+      await reloadedFrame
+        .locator("#read-out", { hasText: "vfs:ok" })
+        .waitFor({ timeout: 8_000 });
+      pass("sandbox app, package and granted permission survive a reload");
+
+      await openDappSettings();
+      const profileSettings = dappWindowByTitle("Settings");
+      await profileSettings
+        .locator(".settings-profile-name")
+        .fill("Apps Second");
+      await profileSettings.locator(".settings-profile-create-button").click();
+      const profileSelect2 = profileSettings.locator(
+        ".settings-profile-select",
+      );
+      const secondProfile = await profileSelect2
+        .locator("option")
+        .filter({ hasText: "Apps Second" })
+        .getAttribute("value");
+      await profileSelect2.selectOption(secondProfile);
+      await bootToDappGui();
+      await openDappSettings();
+      check(
+        (await dappPage.locator(".settings-dapp").count()) === 0 &&
+          (
+            (await dappPage.locator(".settings-dapps-empty").textContent()) ??
+            ""
+          ).includes("No applications installed yet"),
+        "another profile does not see installed .dapp applications",
+      );
+      await dappWindowByTitle("Settings")
+        .locator(".settings-profile-select")
+        .selectOption("default");
+      await bootToDappGui();
+      await openDappSettings();
+      check(
+        (await dappPage
+          .locator('.settings-dapp[data-app-id="sandbox-e2e"]')
+          .count()) === 1 &&
+          (await dappPage
+            .locator(
+              '.settings-dapp[data-app-id="sandbox-e2e"] .settings-dapp-permission-checkbox[data-permission="vfs.read"]',
+            )
+            .isChecked()),
+        "switching back restores the first profile's app and permission grant",
+      );
+      check(
+        dappErrors.length === 0,
+        "The 1.1 .dapp scenario produces no console errors",
+        dappErrors.join(" | "),
+      );
+    } finally {
+      await dappContext.close();
+    }
+  }
+
   // --- 0.12 workspace: profiles, session restore, search, drag-and-drop ---
   {
     const workspaceContext = await browser.newContext({ viewport: VIEWPORT });

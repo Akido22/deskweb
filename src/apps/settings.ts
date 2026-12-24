@@ -882,7 +882,10 @@ function createSettingsView(ctx: AppContext): AppInstance {
         "app-button settings-dapps-open",
         t("settings.dapps.open"),
       );
-      openButton.addEventListener("click", () => {
+      openButton.addEventListener("click", (event) => {
+        // Do not let the click bubble to the Settings window and refocus it
+        // after the sandbox window has just been opened.
+        event.stopPropagation();
         setStatus(t("settings.dapps.status.opening", { title }));
         kernelBus.emit(APP_OPEN_EVENT, { appId: app.id, args: [] });
       });
