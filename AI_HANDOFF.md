@@ -16,10 +16,11 @@
 > локальные аккаунты, Server Edition, синхронизация, редакции
 > Home/Station/Server) — в `docs/ROADMAP.md`.
 
-> **1.1 «Каталог приложений и права» — шаги 1–2 выполнены (2026-12-24).**
+> **1.1 «Каталог приложений и права» — шаги 1–3 выполнены (2026-12-24).**
 > Формат `.dapp` и парсер JSON/ZIP-контейнеров лежат в `src/dapps/`
 > (`docs/DAPP_FORMAT.md`), профильный реестр и версионированное per-app
-> storage — там же (`docs/DAPP_REGISTRY.md`). Шаги 3–7 ещё не начаты;
+> storage — там же (`docs/DAPP_REGISTRY.md`), модель разрешений и guard-обёртки
+> сервисов — `docs/DAPP_PERMISSIONS.md`. Шаги 4–7 ещё не начаты;
 > каждый выполняется только после явного разрешения пользователя.
 > Кодовое имя текущей линии — **Amber** (ранее Beige); цветовая тема Beige
 > и её ключ `beige` остаются без изменений.
@@ -94,7 +95,21 @@
   `profileDappDbName()` и удаление базы при удалении профиля добавлены в
   `src/profiles/store.ts`. Документация — `docs/DAPP_REGISTRY.md`, 32 теста —
   `tests/dapp-registry.test.ts`, `tests/dapp-storage.test.ts`. WM/UI/SDK
-  реестр пока не используют; права, песочница, UI и SDK — шаги 3–7.
+  реестр пока не используют; песочница, UI и SDK — шаги 4–7.
+- **Шаг 3 (модель разрешений) — сделан.** `src/dapps/permissions.ts` —
+  `DappPermissionManager`: гранты по умолчанию пусты, `request()` только
+  возвращает ожидающие разрешения, `grant()`/`deny()`/`revoke()`/`revokeAll()`
+  явно меняют их, `assert()` сверяет текущий manifest и грант на каждом
+  вызове; `network` не следует из других прав. Гранты лежат в store
+  `permissions` профильной IndexedDB (`DAPP_DB_VERSION = 2`), переживают
+  reload, изолированы профилями, очищаются при update с удалённым правом и
+  атомарно удаляются вместе с приложением. `src/dapps/service-guards.ts` —
+  `guardVfs`/`guardStorage`/`guardDialogs`/`guardClipboard`/
+  `guardNotifications`/`guardNetwork`/`guardDappServices`; проверка идёт на
+  каждом вызове до делегирования, поэтому отзыв действует на уже выданный
+  handle. Документация — `docs/DAPP_PERMISSIONS.md`, 13 тестов —
+  `tests/dapp-permissions.test.ts`, `tests/dapp-service-guards.test.ts`.
+  Песочница/broker, UI и SDK разрешения пока не используют — шаги 4–7.
 
 ## 1. Суть проекта
 
@@ -105,7 +120,7 @@ DeskWeb — локальное ретро-«ОС» в браузере: BIOS-з�
 
 - Репозиторий: `D:\ProgramFiles\ProjectDir\LLMProjectDir\deskweb-os\deskweb`
 - Текущая ветка: `release/1.1.0-beige` (от `main`; релиз 1.0.0 выпущен,
-  веха 1.1 в работе: выполнены шаги 1–2 — см. `docs/ROADMAP.md`)
+  веха 1.1 в работе: выполнены шаги 1–3 — см. `docs/ROADMAP.md`)
 - Последний релиз: тег `v1.0.0` (предыдущий — `v0.13.0`)
 - Версия: `1.0.0`; кодовое имя: `«Amber»`; App SDK v1 заморожен
 - Ветка `main`: релиз 1.0.0 + GitHub Pages деплой + актуальный ROADMAP;
@@ -136,7 +151,7 @@ pnpm verify:perf
 pnpm verify:offline
 ```
 
-Последний известный результат на 1.1, шаг 2: **452 unit-теста (22 файла)**
+Последний известный результат на 1.1, шаг 3: **465 unit-тестов (24 файла)**
 (на 1.0.0 было 365 в 19 файлах); `pnpm check` зелёный.
 335 браузерных проверок в Chromium и в Firefox; 32 a11y-проверки (7 экранов,
 0 axe-нарушений); 7 perf-проверок в бюджете; offline/PWA проходит.
@@ -311,7 +326,8 @@ service worker; offline-режим после первой загрузки по
   приложений, `installExternalApps`; `docs/APP_SDK.md` и `examples/` — шаблон.
 - `src/dapps/` — формат `.dapp` для 1.1: валидация manifest, JSON/ZIP-парсер
   (`docs/DAPP_FORMAT.md`), профильный реестр и версионированное per-app
-  storage (`docs/DAPP_REGISTRY.md`); права, песочница и UI — шаги 3–5.
+  storage (`docs/DAPP_REGISTRY.md`), менеджер разрешений и guard-обёртки
+  сервисов (`docs/DAPP_PERMISSIONS.md`); песочница и UI — шаги 4–5.
 - `src/settings/` — настройки v2 + миграция v1, темы, время, backup, reset,
   календарь.
 - `src/kernel/` — `AppRegistry`, типы `AppContext`, event bus и host-сервисы
@@ -476,8 +492,9 @@ Snapshot VFS имеет версию 2; при будущей схеме зар�
 5. **После 1.0 — 1.1 → 2.3:** подробный план, оценки и сроки —
    `docs/ROADMAP.md`. Ближайшая веха — 1.1 «каталог приложений и права»
    (`.dapp`, permissions, песочница, SDK 1.1 additive); она разбита на
-   7 шагов (раздел 1.1 ROADMAP); выполнены шаги 1–2 (формат `.dapp`, реестр
-   и per-app storage), шаги 3–7 ждут отдельных разрешений. Далее 1.2 VFS 2, 1.4
+   7 шагов (раздел 1.1 ROADMAP); выполнены шаги 1–3 (формат `.dapp`, реестр
+   и per-app storage, модель разрешений), шаги 4–7 ждут отдельных разрешений.
+   Далее 1.2 VFS 2, 1.4
    Terminal 2.0, 1.5 скин Windows 3.11, 1.7 локальные аккаунты и
    шифрование, 2.1–2.3 Server Edition и синхронизация. Ветка
    `release/1.1.0-beige` создана от `main`.

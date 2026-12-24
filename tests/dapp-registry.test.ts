@@ -2,6 +2,7 @@ import "fake-indexeddb/auto";
 import { openDB } from "idb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  DAPP_DB_VERSION,
   DappRegistry,
   DappRegistryError,
   compareDappVersions,
@@ -381,7 +382,7 @@ describe("DappRegistry lifecycle", () => {
     await seed.install(makePackage("good-app"));
     seed.dispose();
 
-    const db = await openDB(dbName, 1);
+    const db = await openDB(dbName, DAPP_DB_VERSION);
     await db.put(
       "apps",
       {
@@ -412,7 +413,7 @@ describe("DappRegistry lifecycle", () => {
       "storage-unavailable",
     );
 
-    const db = await openDB(dbName, 1);
+    const db = await openDB(dbName, DAPP_DB_VERSION);
     await db.delete("files", "notes-plus");
     db.close();
     const reopened = await DappRegistry.create({ dbName });

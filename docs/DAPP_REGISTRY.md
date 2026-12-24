@@ -1,9 +1,10 @@
 # Реестр установленных `.dapp` и хранилище приложений
 
-Статус: шаг 2 вехи 1.1. Модули `src/dapps/registry.ts` и
+Статус: шаг 2 вехи 1.1 (расширен на шаге 3). Модули `src/dapps/registry.ts` и
 `src/dapps/app-storage.ts` реализуют профильный реестр и версионированное
 хранилище. Реестр пока не подключён к WM/UI и не исполняет код пакета:
-запуск в песочнице, модель разрешений и интерфейс — шаги 3–7.
+модель разрешений — `docs/DAPP_PERMISSIONS.md`, запуск в песочнице и
+интерфейс — шаги 4–7.
 
 ## Где хранится
 
@@ -15,14 +16,15 @@
 | Именованный `<id>` | `deskweb-dapps-profile-<id>` |
 
 Имена возвращает `profileDappDbName()` из `src/profiles/store.ts`. При
-удалении профиля `removeProfileData()` удаляет и эту базу. Хранилища
-`objectStore`:
+удалении профиля `removeProfileData()` удаляет и эту базу. Текущая версия
+схемы — `DAPP_DB_VERSION = 2`. Хранилища `objectStore`:
 
 | Store | Ключ | Значение |
 | --- | --- | --- |
 | `apps` | `appId` | `InstalledDapp`: manifest, format, enabled, installedAt, updatedAt |
 | `files` | `appId` | массив `[path, Uint8Array]` payload-файлов (без `manifest.json`) |
 | `storage` | `deskweb.dapp.<appId>` | `{ version, values }` — JSON-данные приложения |
+| `permissions` | `appId` | `{ version: 1, granted }` — выданные права (шаг 3) |
 
 Установка, обновление, переключение enabled и удаление выполняются одной
 IndexedDB-транзакцией. Кэш в памяти обновляется только после её завершения;
@@ -58,8 +60,8 @@ registry.dispose();
   manifest заменяются атомарно.
 - `enable(id)` / `disable(id)` / `setEnabled(id, boolean)` — меняют только
   состояние и `updatedAt`; пакет и storage остаются.
-- `uninstall(id)` — удаляет метаданные, payload и storage одной транзакцией;
-  для отсутствующего id возвращает `false`.
+- `uninstall(id)` — удаляет метаданные, payload, storage и гранты прав одной
+  транзакцией; для отсутствующего id возвращает `false`.
 - `get(id)`/`list()` возвращают защитные копии (без payload). `list()`
   включает и отключённые приложения, сортировка — по `installedAt`, затем id.
 - `subscribe(listener)` уведомляет после успешных install/update/
@@ -68,6 +70,8 @@ registry.dispose();
   проверяется на пути, лимиты, дубликаты и наличие `entry`.
 - `storage(id)` выдаёт handle версионированного хранилища; каждая операция
   handle повторно проверяет, что приложение всё ещё установлено.
+- `profileId` и `dbName` доступны только для чтения — по ним менеджер прав
+  открывает то же профильное хранилище.
 
 Ошибки реестра — `DappRegistryError` с `code`: `already-installed`,
 `not-installed`, `not-newer`, `reserved-id`, `invalid-package`,

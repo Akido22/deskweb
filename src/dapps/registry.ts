@@ -17,6 +17,7 @@ import {
 import {
   DAPP_APPS_STORE,
   DAPP_FILES_STORE,
+  DAPP_PERMISSIONS_STORE,
   DAPP_STORAGE_STORE,
   openDappDatabase,
 } from "./db";
@@ -318,6 +319,8 @@ export class DappRegistry {
 
   private constructor(
     private readonly db: IDBPDatabase,
+    readonly profileId: string,
+    readonly dbName: string,
     private readonly now: () => number,
   ) {}
 
@@ -337,7 +340,12 @@ export class DappRegistry {
         { cause: error },
       );
     }
-    const registry = new DappRegistry(db, options.now ?? Date.now);
+    const registry = new DappRegistry(
+      db,
+      profileId,
+      dbName,
+      options.now ?? Date.now,
+    );
     try {
       const records = (await db.getAll(DAPP_APPS_STORE)) as unknown[];
       for (const raw of records) {
@@ -545,13 +553,19 @@ export class DappRegistry {
     }
     const namespace = dappStorageNamespace(appId);
     const tx = this.db.transaction(
-      [DAPP_APPS_STORE, DAPP_FILES_STORE, DAPP_STORAGE_STORE],
+      [
+        DAPP_APPS_STORE,
+        DAPP_FILES_STORE,
+        DAPP_STORAGE_STORE,
+        DAPP_PERMISSIONS_STORE,
+      ],
       "readwrite",
     );
     try {
       await tx.objectStore(DAPP_APPS_STORE).delete(appId);
       await tx.objectStore(DAPP_FILES_STORE).delete(appId);
       await tx.objectStore(DAPP_STORAGE_STORE).delete(namespace);
+      await tx.objectStore(DAPP_PERMISSIONS_STORE).delete(appId);
       await tx.done;
     } catch (error) {
       try {

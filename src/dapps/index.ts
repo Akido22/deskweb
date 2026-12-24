@@ -20,6 +20,14 @@ export {
 } from "./package";
 export { compareDappVersions } from "./semver";
 export {
+  DAPP_APPS_STORE,
+  DAPP_DB_VERSION,
+  DAPP_FILES_STORE,
+  DAPP_PERMISSIONS_STORE,
+  DAPP_STORAGE_STORE,
+  openDappDatabase,
+} from "./db";
+export {
   DAPP_STORAGE_MAX_KEYS,
   DAPP_STORAGE_NAMESPACE_PREFIX,
   DAPP_STORAGE_VERSION,
@@ -37,3 +45,26 @@ export {
   type DappRegistryOptions,
   type InstalledDapp,
 } from "./registry";
+export {
+  DAPP_PERMISSION_RECORD_VERSION,
+  DappPermissionError,
+  DappPermissionManager,
+  type DappPermissionChange,
+  type DappPermissionChangeReason,
+  type DappPermissionErrorCode,
+  type DappPermissionListener,
+} from "./permissions";
+export {
+  guardClipboard,
+  guardDappServices,
+  guardDialogs,
+  guardNetwork,
+  guardNotifications,
+  guardStorage,
+  guardVfs,
+  type DappClipboard,
+  type DappGuardedServices,
+  type DappHostServices,
+  type DappNetwork,
+  type DappNotifications,
+} from "./service-guards";

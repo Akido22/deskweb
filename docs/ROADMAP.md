@@ -296,7 +296,7 @@ offline PASS. Ручной Edge/Safari не выполнялся (Edge не ус
 
 ### 1.1 — Каталог приложений и права
 
-Статус: в работе, шаги 1–2 выполнены; шаги 3–7 ждут последовательного
+Статус: в работе, шаги 1–3 выполнены; шаги 4–7 ждут последовательного
 выполнения и отдельного разрешения. Ветка `release/1.1.0-beige`. Оценка 10–15 рабочих
 дней, цель 27.01.2027. Шаги выполнять по порядку, каждый — отдельный коммит.
 
@@ -338,7 +338,7 @@ offline PASS. Ручной Edge/Safari не выполнялся (Edge не ус
 `docs/DAPP_FORMAT.md`. Unit-тесты — `tests/dapp-package.test.ts` (55 тестов:
 валидные/невалидные manifest и JSON/ZIP, boundary-лимиты, повреждённые архивы).
 Парсер только читает данные, не исполняет код и не выдаёт разрешения;
-реестр — шаг 2, права, песочница и UI — шаги 3–7.
+реестр — шаг 2, права — шаг 3, песочница и UI — шаги 4–7.
 
 **Статус шага 2: реализовано.** `src/dapps/registry.ts` (профильный
 `DappRegistry`: install/update/enable/disable/uninstall, строгий SemVer-
@@ -352,7 +352,22 @@ offline PASS. Ручной Edge/Safari не выполнялся (Edge не ус
 `docs/DAPP_REGISTRY.md`. Unit-тесты — `tests/dapp-registry.test.ts` и
 `tests/dapp-storage.test.ts` (32 теста: жизненный цикл, reload, изоляция
 профилей/приложений, повреждённые данные, миграции и откат). WM/UI/SDK пока
-не подключают реестр; исполнение пакетов и права — шаги 3–7.
+не подключают реестр; исполнение пакетов — шаги 4–7.
+
+**Статус шага 3: реализовано.** `src/dapps/permissions.ts` —
+`DappPermissionManager`: гранты по умолчанию пусты, `request()` только
+показывает ожидающие разрешения, `grant()`/`deny()`/`revoke()`/`revokeAll()`
+явно меняют их, `assert()` проверяет текущий manifest и грант на каждом
+вызове; сеть не следует из других прав. Гранты хранятся в store
+`permissions` профильной IndexedDB (схема базы поднята до v2), очищаются при
+update с удалённым правом и атомарно при uninstall, переживают reload и
+изолированы профилями; `dispose()` закрывает доступ. `src/dapps/service-guards.ts`
+— обёртки `guardVfs`, `guardStorage`, `guardDialogs`, `guardClipboard`,
+`guardNotifications`, `guardNetwork`, `guardDappServices`: каждый метод
+проверяет право до делегирования, отзыв действует на уже выданный handle.
+Подробности — `docs/DAPP_PERMISSIONS.md`. Unit-тесты —
+`tests/dapp-permissions.test.ts` (8) и `tests/dapp-service-guards.test.ts`
+(5). Песочница/broker, UI и SDK разрешения пока не используют — шаги 4–7.
 
 ### 1.2 — VFS 2
 
