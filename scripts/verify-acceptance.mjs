@@ -200,7 +200,7 @@ try {
   };
 
   await page.goto(BASE_URL, { waitUntil: "load" });
-  check((await page.title()) === "DeskWeb 1.0.0 «Amber»", "browser tab title");
+  check((await page.title()) === "DeskWeb 1.1.0 «Amber»", "browser tab title");
   await page.waitForSelector("#boot-screen");
   await page.waitForFunction(
     () =>
@@ -241,7 +241,7 @@ try {
   );
 
   await runShellCommand("help", "shell commands:");
-  await runShellCommand("ver", "DeskWeb 1.0.0 «Amber»");
+  await runShellCommand("ver", "DeskWeb 1.1.0 «Amber»");
   await runShellCommand("about", "README.TXT");
   await runShellCommand("dir", "Directory of C:\\");
 
@@ -2669,7 +2669,7 @@ try {
   await page.keyboard.press("Enter");
   await waitForMarker("__AFTER_SHUTDOWN__", 2);
   check(
-    ((await shellOutput.textContent()) ?? "").includes("DeskWeb 1.0.0 «Amber»"),
+    ((await shellOutput.textContent()) ?? "").includes("DeskWeb 1.1.0 «Amber»"),
     "fullscreen shell works again after Shutdown",
   );
   await page.keyboard.type("exit");

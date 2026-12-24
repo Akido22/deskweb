@@ -2,12 +2,66 @@
 
 All notable changes to DeskWeb are documented in this file.
 
-## Unreleased
+## 1.1.0 «Amber» — 2026-12-24
+
+Applications catalog and permissions: external `.dapp` packages become
+installable, profile-scoped applications that run in an opaque-origin sandbox.
+The release codename changed from Beige to Amber; the colour theme `beige` and
+its stored key remain unchanged. App SDK 1.1 is additive to the frozen v1
+contract, and existing 1.0 data formats remain compatible.
+
+### Added
+
+- `.dapp` package format: validated manifest (`id`, SemVer `version`, `icon`,
+  whitelisted `permissions`, safe `entry`), JSON and dependency-free ZIP
+  containers (stored/deflate, CRC-32, pre-extraction limits, traversal/ZIP64/
+  symlink/encryption rejection).
+- Per-profile `.dapp` registry in its own IndexedDB database
+  (`deskweb-dapps` / `deskweb-dapps-profile-<id>`): install, strict-semver
+  update, enable/disable, uninstall, payload integrity checks and a subscriber
+  API.
+- Versioned per-app storage (`deskweb.dapp.<id>`) with JSON-only values, a key
+  limit, explicit schema versions and atomic synchronous migrations.
+- Permission model: every requested permission starts denied; explicit
+  request/grant/deny/revoke/revokeAll; `network` is never implied and requires
+  its own grant. Grants persist per profile and are pruned on update/uninstall.
+- Guarded host-service facades for VFS, storage, dialogs, clipboard,
+  notifications and network: permission is re-checked on every call, so
+  revocation affects already-issued handles.
+- Opaque-origin iframe sandbox (`sandbox="allow-scripts"` without
+  `allow-same-origin`), strict meta CSP, local-script/style/image inlining,
+  `window.deskweb` bootstrap, source/origin-checked `postMessage` broker with
+  a 30-method whitelist and argument validation, and a WM toast for host
+  notifications.
+- Settings → Applications: install/update from a `.dapp` file or `http(s)`
+  URL, installed list, Open, enable/disable, confirmed uninstall, and
+  per-permission Allow checkboxes; English/Russian strings, keyboard support
+  and ARIA semantics.
+- App SDK 1.1.0 (additive): `parseDappManifest`, `parseDappPackage`,
+  `loadSandboxApp`, `installExternalDappPackages`, `getDappPermissionBridge`,
+  `DappSdkError`, `DAPP_RPC_METHODS`, `.dapp`/bridge types and the
+  `window.DeskWeb.packages`/`registerPackage` host queue. Examples:
+  `examples/sandbox-hello.dapp.json`, `examples/load-sandbox-app.ts`.
+- Acceptance block and tests for install/launch/permission denial, opaque
+  origin without host DOM/`localStorage`, grant/revoke, reload, URL install
+  and profile isolation (352 checks in Chromium and Firefox).
 
 ### Changed
 
-- BIOS boot branding is now `ULS 0.5.3` with the three-line ULS artwork logo
+- Product version 1.1.0 throughout boot/POST, shell, About, i18n, seed files,
+  tests, scripts and current documentation.
+- Codename `Amber` replaces `Beige` for the current release line; the Beige
+  colour theme and its persisted `beige` key are unchanged.
+- BIOS boot branding is `ULS 0.5.3` with the three-line ULS artwork logo
   (previously `DeskWeb BIOS v1.0.0 «Beige»` with four-line ASCII art).
+- The Start menu rebuilds its application list when the dapp registry changes;
+  Settings uses the same active `DappRuntime` as the sandbox.
+
+### Fixed
+
+- Opening a `.dapp` from Settings no longer lets the click bubble back and
+  refocus the Settings window over the new app window.
+- `.dapp` JSON parsing accepts ArrayBuffers from another realm (iframes/tests).
 
 ## 1.0.0 «Beige» — 2026-12-24
 

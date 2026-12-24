@@ -1,4 +1,4 @@
-# HARNESS PROMPT — DeskWeb 1.0.0 «Amber»
+# HARNESS PROMPT — DeskWeb 1.1.0 «Amber»
 
 ## Роль
 
@@ -15,9 +15,9 @@ DOS-shell, оконный менеджер в стиле Windows, виртуал
 VFS в IndexedDB (fallback — память), настройки/история/раскладка в
 `localStorage`.
 
-- Отображаемое имя: `DeskWeb`; кодовое имя: `Amber`; версия 1.0.0.
-- Полная строка: `DeskWeb 1.0.0 «Amber»`.
-- Репозиторий: `deskweb`; ветка релиза: `release/1.0.0-beige`.
+- Отображаемое имя: `DeskWeb`; кодовое имя: `Amber`; версия 1.1.0.
+- Полная строка: `DeskWeb 1.1.0 «Amber»`.
+- Репозиторий: `deskweb`; ветка релиза: `release/1.1.0-beige`.
 - Remote: `https://github.com/Akido22/deskweb.git`; demo GitHub Pages:
   `https://akido22.github.io/deskweb/`.
 - Публичный контракт приложений: App SDK v1.1 (`src/sdk/index.ts`,

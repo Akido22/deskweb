@@ -1,4 +1,4 @@
-# AI Handoff — DeskWeb 1.0.0 «Amber»
+# AI Handoff — DeskWeb 1.1.0 «Amber»
 
 Ты — ИИ-разработчик, который продолжает проект DeskWeb. Этот файл можно
 использовать как готовый промт: он описывает, что уже сделано, как устроен
@@ -7,25 +7,17 @@
 Пользователь общается по-русски и предпочитает краткие отчёты. Код, имена
 файлов, команды и идентификаторы — на английском.
 
-> **Статус на 2026-12-24.** Веха 1.0 завершена: версия 1.0.0, CHANGELOG,
-> SDK v1 и форматы данных заморожены. Релизный коммит — `chore(release):
-> 1.0.0 «Beige»` (3e8651a), сразу за ним `fix(ci): use the Playwright Firefox
-> build` (83a4fab); тег `v1.0.0` указывает на 83a4fab. Ветка
-> `release/1.0.0-beige` и `main` запушены, CI и Deploy Pages зелёные.
-> План 1.1–2.3 (каталог приложений, VFS 2, Terminal 2.0, скин Windows 3.11,
-> локальные аккаунты, Server Edition, синхронизация, редакции
-> Home/Station/Server) — в `docs/ROADMAP.md`.
+> **Статус на 2026-12-24.** DeskWeb **1.1.0 «Amber»** выпущен: каталог
+> `.dapp`, права, песочница/RPC, Settings UI и additive SDK 1.1. Все 7 шагов
+> вехи 1.1 выполнены; тег `v1.1.0`, ветка `release/1.1.0-beige` и `main`
+> запушены, GitHub Pages показывает 1.1.0. История 1.0 «Beige» и план 1.2–2.3
+> сохранены ниже и в `docs/ROADMAP.md`.
 
-> **1.1 «Каталог приложений и права» — шаги 1–6 выполнены (2026-12-24).**
-> Формат `.dapp` и парсер JSON/ZIP-контейнеров лежат в `src/dapps/`
-> (`docs/DAPP_FORMAT.md`), профильный реестр и версионированное per-app
-> storage — там же (`docs/DAPP_REGISTRY.md`), модель разрешений и guard-обёртки
-> сервисов — `docs/DAPP_PERMISSIONS.md`, песочница и RPC-broker —
-> `docs/DAPP_SANDBOX.md`, управление приложениями в Settings —
-> `docs/DAPP_MANAGEMENT.md`, SDK 1.1 — `docs/APP_SDK.md`. Шаг 7 ещё не начат;
-> каждый выполняется только после явного разрешения пользователя.
-> Кодовое имя текущей линии — **Amber** (ранее Beige); цветовая тема Beige
-> и её ключ `beige` остаются без изменений.
+> Детали 1.1: формат/парсер — `docs/DAPP_FORMAT.md`, реестр и storage —
+> `docs/DAPP_REGISTRY.md`, права — `docs/DAPP_PERMISSIONS.md`, песочница и
+> broker — `docs/DAPP_SANDBOX.md`, Settings UI — `docs/DAPP_MANAGEMENT.md`,
+> SDK 1.1 — `docs/APP_SDK.md`. Кодовое имя текущей линии — **Amber** (ранее
+> Beige); цветовая тема Beige и её ключ `beige` остаются без изменений.
 
 ## 0. Прогресс вехи 1.0 (ветка `release/1.0.0-beige`)
 
@@ -155,6 +147,16 @@
   `examples/sandbox-hello.dapp.json` и `examples/load-sandbox-app.ts`;
   контрактные тесты проверяют v1+1.1 surface, пример, загрузку, bridge и
   очередь. Версия продукта/CHANGELOG/тег не менялись — шаг 7.
+- **Шаг 7 (E2E и релиз 1.1.0) — сделан.** В `scripts/verify-acceptance.mjs`
+  добавлен `.dapp`-сценарий (установка из файла и URL, отказ/выдача/отзыв
+  прав, opaque-origin sandbox без DOM/`localStorage` хоста, Start menu,
+  reload, изоляция профилей); `verify:acceptance` — **352 проверки** в
+  Chromium и Firefox. `pnpm check` — 482 unit-теста (26 файлов), `pnpm build`
+  — успешно, `verify:a11y` — 32 проверки/7 экранов/0 axe, `verify:perf` — 7
+  проверок в бюджете (entry 106.5 kB gzip, total JS 108.6 kB, boot 481 ms),
+  `verify:offline` — PASS. Версия продукта 1.1.0 проставлена в текущих
+  surface-строках, `CHANGELOG.md` получил раздел 1.1.0 «Amber», создан тег
+  `v1.1.0`; ветка и тег запушены, GitHub Pages проверен на 1.1.0.
 
 ## 1. Суть проекта
 
@@ -165,9 +167,9 @@ DeskWeb — локальное ретро-«ОС» в браузере: BIOS-з�
 
 - Репозиторий: `D:\ProgramFiles\ProjectDir\LLMProjectDir\deskweb-os\deskweb`
 - Текущая ветка: `release/1.1.0-beige` (от `main`; релиз 1.0.0 выпущен,
-  веха 1.1 в работе: выполнены шаги 1–6 — см. `docs/ROADMAP.md`)
-- Последний релиз: тег `v1.0.0` (предыдущий — `v0.13.0`)
-- Версия: `1.0.0`; кодовое имя: `«Amber»`; App SDK v1 заморожен
+  веха 1.1 завершена: 7/7 шагов, релиз 1.1.0 — см. `docs/ROADMAP.md`)
+- Последний релиз: тег `v1.1.0` (предыдущий — `v1.0.0`)
+- Версия: `1.1.0`; кодовое имя: `«Amber»`; App SDK 1.1.0 (additive к v1)
 - Ветка `main`: релиз 1.0.0 + GitHub Pages деплой + актуальный ROADMAP;
 - Remote: `origin` = `https://github.com/Akido22/deskweb.git`; ветки и теги
   запушены. Демо: `https://akido22.github.io/deskweb/` (GitHub Pages,
@@ -196,13 +198,11 @@ pnpm verify:perf
 pnpm verify:offline
 ```
 
-Последний известный результат на 1.1, шаг 6: **482 unit-теста (26 файлов)**
-(на 1.0.0 было 365 в 19 файлах); `pnpm check` зелёный.
-335 браузерных проверок в Chromium и в Firefox; 32 a11y-проверки (7 экранов,
-0 axe-нарушений); 7 perf-проверок в бюджете; offline/PWA проходит.
-CI 1.0.0 зелёный во всех job'ах, включая матрицу acceptance
-Chromium + Firefox; GitHub Pages задеплоен (run 51490382916) и показывает
-1.0.0. Браузерные скрипты выбирают движок через `DESKWEB_BROWSER`
+Результат релиза 1.1.0: **482 unit-теста (26 файлов)**; `pnpm check` и
+`pnpm build` зелёные; **352 acceptance-проверки** в Chromium и столько же в
+Firefox; 32 a11y-проверки (7 экранов, 0 axe-нарушений); 7 perf-проверок в
+бюджете (entry 106.5 kB gzip, total JS 108.6 kB, boot 481 ms); offline/PWA
+проходит. GitHub Pages задеплоен и показывает строку версии 1.1.0. Браузерные скрипты выбирают движок через `DESKWEB_BROWSER`
 (`chromium`/`firefox`); для Chromium можно задать `CHROME_PATH`, для Firefox
 используется Playwright-сборка (или `FIREFOX_PATH`).
 
@@ -398,7 +398,7 @@ service worker; offline-режим после первой загрузки по
 ## 5. Важные решения и ловушки
 
 - Спецификации (`HARNESS_PROMPT.md`, `*_SPEC.md`) описывают исходные 0.8.0.
-Не переписывай их при обычных изменениях; текущий продукт уже 1.0.0.
+Не переписывай их при обычных изменениях; текущий продукт уже 1.1.0.
 - Версия в коде размазана по многим файлам. При следующем бампе проверяй
   `rg "0\\.8\\.0|DeskWeb 0\\.8|v0\\.8"` (и аналогично для новой версии);
   обновляй `package.json`, `index.html`, `src/boot/post.ts`, `src/i18n/`,
@@ -542,9 +542,8 @@ Snapshot VFS имеет версию 2; при будущей схеме зар�
 5. **После 1.0 — 1.1 → 2.3:** подробный план, оценки и сроки —
    `docs/ROADMAP.md`. Ближайшая веха — 1.1 «каталог приложений и права»
    (`.dapp`, permissions, песочница, SDK 1.1 additive); она разбита на
-   7 шагов (раздел 1.1 ROADMAP); выполнены шаги 1–6 (формат `.dapp`, реестр
-   и per-app storage, модель разрешений, песочница/broker, UI управления,
-   SDK 1.1), шаг 7 ждёт отдельного разрешения. Далее 1.2 VFS 2, 1.4
+   7 шагов (раздел 1.1 ROADMAP); все 7 выполнены, релиз 1.1.0 «Amber»
+   выпущен (тег `v1.1.0`, Pages проверен). Далее 1.2 VFS 2, 1.4
    Terminal 2.0, 1.5 скин Windows 3.11, 1.7 локальные аккаунты и
    шифрование, 2.1–2.3 Server Edition и синхронизация. Ветка
    `release/1.1.0-beige` создана от `main`.

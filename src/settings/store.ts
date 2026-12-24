@@ -2,7 +2,7 @@
  * Persisted DeskWeb settings: appearance and start-up behaviour.
  *
  * All values are validated on read so that a damaged localStorage entry can
- * never break the desktop. Defaults reproduce the stock DeskWeb 1.0.0 «Amber»
+ * never break the desktop. Defaults reproduce the stock DeskWeb 1.1.0 «Amber»
  * look and the classic DOS start-up.
  */
 

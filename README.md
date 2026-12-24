@@ -1,4 +1,4 @@
-# DeskWeb 1.0.0 «Amber»
+# DeskWeb 1.1.0 «Amber»
 
 DeskWeb is a local-first retro operating system that runs entirely in the
 browser: a BIOS-style boot screen, a DOS shell, a Windows-like window manager,
@@ -42,6 +42,10 @@ backend and no account; files and settings stay in the browser.
   `getDappPermissionBridge`, `window.DeskWeb.registerPackage`). See
   [docs/APP_SDK.md](docs/APP_SDK.md), [examples/hello-sdk-app.ts](examples/hello-sdk-app.ts)
   and [examples/sandbox-hello.dapp.json](examples/sandbox-hello.dapp.json).
+- **Installable `.dapp` applications**: validated JSON/ZIP packages, a
+  per-profile registry with versioned app storage, explicit permissions,
+  opaque-origin iframe sandbox with CSP and RPC broker, Settings
+  installation/permission management, and additive SDK 1.1 loaders.
 - **Files between apps**: a shared file clipboard (File Manager and shell
   `clip`/`paste`) and drag-and-drop from File Manager into Notepad or Paint.
 - **Host dialogs**: Notepad, Paint and File Manager use the same VFS-aware
@@ -156,5 +160,8 @@ Browser UI shortcuts are listed in Settings.
 
 ## Status
 
-Current version: **1.0.0 «Amber»** — stabilization and public release. The App
-SDK v1 contract and data formats are frozen; SDK 1.1 adds `.dapp` extensions.
+Current version: **1.1.0 «Amber»** — applications catalog and permissions.
+The `.dapp` package format, profile registry, explicit permission model,
+opaque-origin sandbox and Settings management UI are available. The App SDK v1
+contract and 1.0 data formats remain compatible; SDK 1.1 adds `.dapp`
+extensions.

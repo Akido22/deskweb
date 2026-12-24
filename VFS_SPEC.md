@@ -1,5 +1,5 @@
 # VFS_SPEC.md — Спецификация виртуальной файловой системы
-# Проект: DeskWeb 1.0.0 «Amber»
+# Проект: DeskWeb 1.1.0 «Amber»
 # Слой: src/vfs/
 
 > **Статус на 1.0.0.** Ниже — актуальные отличия от исходной модели 0.8;
@@ -35,7 +35,7 @@
 - **Импорт/экспорт:** `exportJson`/`importJson` — снапшот v2; File Manager
   импортирует файлы с хоста в VFS; Settings делает backup/restore JSON.
 - Seed-дерево: `C:\DESKWEB\SYSTEM\{NOTEPAD,CALC,FM,PAINT,TERMINAL}.EXE`,
-  `C:\DESKWEB\DOCS\README.TXT` (версия 1.0.0), `C:\AUTOEXEC.BAT`.
+  `C:\DESKWEB\DOCS\README.TXT` (версия 1.1.0), `C:\AUTOEXEC.BAT`.
 - Тесты — `tests/vfs.test.ts` (включая персистентность, миграцию, pending-
   снапшот, квоту и повреждённые данные), `tests/reliability.test.ts`.
 
@@ -209,7 +209,7 @@ C:\
       PAINT.EXE        (пустой)
       TERMINAL.EXE     (пустой)
     DOCS\
-      README.TXT       (текст: "Welcome to DeskWeb 1.0.0 «Amber»")
+      README.TXT       (текст: "Welcome to DeskWeb 1.1.0 «Amber»")
     AUTOEXEC.BAT       (текст: "@echo off\n")
 	
 	

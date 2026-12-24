@@ -119,7 +119,7 @@ describe.each(backends)("$name", ({ create }) => {
       "AUTOEXEC.BAT",
     ]);
     expect(valueOf(await vfs.readFile("C:\\DESKWEB\\DOCS\\README.TXT"))).toBe(
-      "Welcome to DeskWeb 1.0.0 «Amber»",
+      "Welcome to DeskWeb 1.1.0 «Amber»",
     );
     expect(valueOf(await vfs.readFile("C:\\AUTOEXEC.BAT"))).toBe("@echo off\n");
 

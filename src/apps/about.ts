@@ -18,7 +18,7 @@ export const aboutApp: AppDefinition = {
 
     const heading = document.createElement("h1");
     heading.className = "about-heading";
-    heading.textContent = "DeskWeb 1.0.0 «Amber»";
+    heading.textContent = "DeskWeb 1.1.0 «Amber»";
 
     const description = document.createElement("p");
     description.className = "about-text";

@@ -63,6 +63,22 @@ permissions в его context не нужны.
 `verify:offline` и `verify:perf` в CI идут на Chromium; Firefox-прогоны
 offline/a11y выполнялись локально (см. ниже).
 
+## Локальные результаты на 1.1.0
+
+Прогоны 2026-12-24, Windows, Node 24, headless Playwright:
+
+| Проверка | Chromium | Firefox |
+| --- | --- | --- |
+| `verify:acceptance` | 352 checks PASS | 352 checks PASS |
+| `verify:a11y` | 32 checks PASS, 7 экранов, 0 axe-нарушений | не перепроверялось в этом цикле |
+| `verify:offline` | PASS | не перепроверялось в этом цикле |
+| `verify:perf` | 7 checks PASS | не входит в CI-бюджеты |
+
+Новый acceptance-блок 1.1 устанавливает `.dapp` из файла и по URL, проверяет
+отказ/выдачу/отзыв прав, `sandbox="allow-scripts"`/opaque origin и отсутствие
+доступа к DOM/`localStorage` хоста, reload и изоляцию профилей в обоих
+движках.
+
 ## Локальные результаты на 1.0.0
 
 Прогоны 2026-12-24, Windows, Node 24, headless Playwright:
