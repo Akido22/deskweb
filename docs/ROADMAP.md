@@ -296,8 +296,8 @@ offline PASS. Ручной Edge/Safari не выполнялся (Edge не ус
 
 ### 1.1 — Каталог приложений и права
 
-Статус: в работе, шаг 1 выполнен; шаги 2–7 ждут последовательного выполнения
-и отдельного разрешения. Ветка `release/1.1.0-beige`. Оценка 10–15 рабочих
+Статус: в работе, шаги 1–2 выполнены; шаги 3–7 ждут последовательного
+выполнения и отдельного разрешения. Ветка `release/1.1.0-beige`. Оценка 10–15 рабочих
 дней, цель 27.01.2027. Шаги выполнять по порядку, каждый — отдельный коммит.
 
 1. **Формат `.dapp`.** Manifest: `id`, `version`, `icon`, `permissions`,
@@ -338,7 +338,21 @@ offline PASS. Ручной Edge/Safari не выполнялся (Edge не ус
 `docs/DAPP_FORMAT.md`. Unit-тесты — `tests/dapp-package.test.ts` (55 тестов:
 валидные/невалидные manifest и JSON/ZIP, boundary-лимиты, повреждённые архивы).
 Парсер только читает данные, не исполняет код и не выдаёт разрешения;
-установка, реестр, права, песочница и UI — шаги 2–7.
+реестр — шаг 2, права, песочница и UI — шаги 3–7.
+
+**Статус шага 2: реализовано.** `src/dapps/registry.ts` (профильный
+`DappRegistry`: install/update/enable/disable/uninstall, строгий SemVer-
+порядок обновлений, атомарные IndexedDB-транзакции, подписка, защитные
+копии, проверка payload при чтении) и `src/dapps/app-storage.ts`
+(`DappStorage` с namespace `deskweb.dapp.<id>`, JSON-значениями, версией
+схемы и атомарными явными миграциями). Метаданные, пакеты и storage лежат в
+отдельной IndexedDB-базе профиля: `deskweb-dapps` для Default,
+`deskweb-dapps-profile-<id>` для остальных; `removeProfileData()` удаляет её.
+`profileDappDbName()` добавлен в `src/profiles/store.ts`. Подробности —
+`docs/DAPP_REGISTRY.md`. Unit-тесты — `tests/dapp-registry.test.ts` и
+`tests/dapp-storage.test.ts` (32 теста: жизненный цикл, reload, изоляция
+профилей/приложений, повреждённые данные, миграции и откат). WM/UI/SDK пока
+не подключают реестр; исполнение пакетов и права — шаги 3–7.
 
 ### 1.2 — VFS 2
 

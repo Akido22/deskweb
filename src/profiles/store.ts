@@ -14,6 +14,8 @@ export const PROFILES_SCHEMA_VERSION = 1;
 export const DEFAULT_PROFILE_ID = "default";
 export const DEFAULT_PROFILE_NAME = "Default";
 export const MAX_PROFILE_NAME_LENGTH = 32;
+/** IndexedDB database for installed .dapp packages and their storage. */
+export const DAPP_DB_NAME = "deskweb-dapps";
 
 /** Dispatched on `window` with `{ id }` after the user requests a switch. */
 export const PROFILE_SWITCH_EVENT = "deskweb:profile-switch";
@@ -237,6 +239,15 @@ export function profileVfsDbName(
     : `deskweb-profile-${profileId}`;
 }
 
+/** IndexedDB database name used by installed .dapp applications. */
+export function profileDappDbName(
+  profileId: string = getActiveProfileId(),
+): string {
+  return profileId === DEFAULT_PROFILE_ID
+    ? DAPP_DB_NAME
+    : `deskweb-dapps-profile-${profileId}`;
+}
+
 /** Prefix under which every key of a profile lives (empty for default). */
 export function profileKeyPrefix(
   profileId: string = getActiveProfileId(),
@@ -338,6 +349,11 @@ export function removeProfileData(id: string, storage?: Storage): void {
       : undefined;
   try {
     indexedDb?.deleteDatabase(profileVfsDbNameFromId(id));
+  } catch {
+    // Best effort cleanup only.
+  }
+  try {
+    indexedDb?.deleteDatabase(`deskweb-dapps-profile-${id}`);
   } catch {
     // Best effort cleanup only.
   }

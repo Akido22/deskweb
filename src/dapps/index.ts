@@ -18,3 +18,22 @@ export {
   type DappPackage,
   type DappPackageFormat,
 } from "./package";
+export { compareDappVersions } from "./semver";
+export {
+  DAPP_STORAGE_MAX_KEYS,
+  DAPP_STORAGE_NAMESPACE_PREFIX,
+  DAPP_STORAGE_VERSION,
+  DappStorageError,
+  dappStorageNamespace,
+  type DappStorage,
+  type DappStorageErrorCode,
+  type DappStorageMigration,
+} from "./app-storage";
+export {
+  DappRegistry,
+  DappRegistryError,
+  type DappRegistryErrorCode,
+  type DappRegistryListener,
+  type DappRegistryOptions,
+  type InstalledDapp,
+} from "./registry";

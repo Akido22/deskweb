@@ -16,11 +16,11 @@
 > локальные аккаунты, Server Edition, синхронизация, редакции
 > Home/Station/Server) — в `docs/ROADMAP.md`.
 
-> **1.1 «Каталог приложений и права» — шаг 1 выполнен (2026-12-24).**
-> Формат `.dapp` и парсер JSON/ZIP-контейнеров лежат в `src/dapps/`;
-> описание — `docs/DAPP_FORMAT.md`, тесты — `tests/dapp-package.test.ts`.
-> Шаги 2–7 ещё не начаты; каждый выполняется только после явного разрешения
-> пользователя.
+> **1.1 «Каталог приложений и права» — шаги 1–2 выполнены (2026-12-24).**
+> Формат `.dapp` и парсер JSON/ZIP-контейнеров лежат в `src/dapps/`
+> (`docs/DAPP_FORMAT.md`), профильный реестр и версионированное per-app
+> storage — там же (`docs/DAPP_REGISTRY.md`). Шаги 3–7 ещё не начаты;
+> каждый выполняется только после явного разрешения пользователя.
 
 ## 0. Прогресс вехи 1.0 (ветка `release/1.0.0-beige`)
 
@@ -81,7 +81,18 @@
   ZIP64, symlink/спецфайлы, дубликаты и multi-disk. Новых зависимостей нет.
   `permissions` — только запрос; парсер не исполняет код и ничего не разрешает.
   Документация — `docs/DAPP_FORMAT.md`, 55 unit-тестов —
-  `tests/dapp-package.test.ts`. Шаги 2–7 не начаты.
+  `tests/dapp-package.test.ts`.
+- **Шаг 2 (реестр установленных и per-app storage) — сделан.**
+  `src/dapps/registry.ts` (`DappRegistry`: install/update/enable/disable/
+  uninstall, SemVer-порядок, подписка, защитные копии, атомарные транзакции)
+  и `src/dapps/app-storage.ts` (`DappStorage`: namespace
+  `deskweb.dapp.<id>`, JSON-only, версия схемы, явные синхронные миграции с
+  атомарным откатом). Метаданные, payload и storage — в отдельной IndexedDB
+  на профиль: `deskweb-dapps` (Default) / `deskweb-dapps-profile-<id>`;
+  `profileDappDbName()` и удаление базы при удалении профиля добавлены в
+  `src/profiles/store.ts`. Документация — `docs/DAPP_REGISTRY.md`, 32 теста —
+  `tests/dapp-registry.test.ts`, `tests/dapp-storage.test.ts`. WM/UI/SDK
+  реестр пока не используют; права, песочница, UI и SDK — шаги 3–7.
 
 ## 1. Суть проекта
 
@@ -92,7 +103,7 @@ DeskWeb — локальное ретро-«ОС» в браузере: BIOS-з�
 
 - Репозиторий: `D:\ProgramFiles\ProjectDir\LLMProjectDir\deskweb-os\deskweb`
 - Текущая ветка: `release/1.1.0-beige` (от `main`; релиз 1.0.0 выпущен,
-  веха 1.1 в работе: выполнен только шаг 1 — см. `docs/ROADMAP.md`)
+  веха 1.1 в работе: выполнены шаги 1–2 — см. `docs/ROADMAP.md`)
 - Последний релиз: тег `v1.0.0` (предыдущий — `v0.13.0`)
 - Версия: `1.0.0`; кодовое имя: `«Beige»`; App SDK v1 заморожен
 - Ветка `main`: релиз 1.0.0 + GitHub Pages деплой + актуальный ROADMAP;
@@ -123,7 +134,7 @@ pnpm verify:perf
 pnpm verify:offline
 ```
 
-Последний известный результат на 1.1, шаг 1: **420 unit-тестов (20 файлов)**
+Последний известный результат на 1.1, шаг 2: **452 unit-теста (22 файла)**
 (на 1.0.0 было 365 в 19 файлах); `pnpm check` зелёный.
 335 браузерных проверок в Chromium и в Firefox; 32 a11y-проверки (7 экранов,
 0 axe-нарушений); 7 perf-проверок в бюджете; offline/PWA проходит.
@@ -297,14 +308,15 @@ service worker; offline-режим после первой загрузки по
 - `src/sdk/` — публичный App SDK: типы, `defineApp`, реестр внешних
   приложений, `installExternalApps`; `docs/APP_SDK.md` и `examples/` — шаблон.
 - `src/dapps/` — формат `.dapp` для 1.1: валидация manifest, JSON/ZIP-парсер
-  (шаг 1; `docs/DAPP_FORMAT.md`), затем реестр, права и песочница.
+  (`docs/DAPP_FORMAT.md`), профильный реестр и версионированное per-app
+  storage (`docs/DAPP_REGISTRY.md`); права, песочница и UI — шаги 3–5.
 - `src/settings/` — настройки v2 + миграция v1, темы, время, backup, reset,
   календарь.
 - `src/kernel/` — `AppRegistry`, типы `AppContext`, event bus и host-сервисы
   (`services.ts`: storage/settings/dialogs/bus, файловые диалоги VFS,
   фабрика `createAppServices`), `file-clipboard.ts` и `file-drag.ts`.
 - `src/profiles/` — реестр локальных профилей, активный профиль, namespace
-  ключей и имена IndexedDB.
+  ключей и имена IndexedDB (включая `profileDappDbName()` для `.dapp`).
 - `src/i18n/` — неймспейсы словарей EN/RU и `t()`.
 - `src/pwa/` — install prompt и update/offline баннеры.
 - `scripts/verify-acceptance.mjs` — большой сквозной сценарий в Chromium.
@@ -462,8 +474,8 @@ Snapshot VFS имеет версию 2; при будущей схеме зар�
 5. **После 1.0 — 1.1 → 2.3:** подробный план, оценки и сроки —
    `docs/ROADMAP.md`. Ближайшая веха — 1.1 «каталог приложений и права»
    (`.dapp`, permissions, песочница, SDK 1.1 additive); она разбита на
-   7 шагов (раздел 1.1 ROADMAP); выполнен только шаг 1 (формат `.dapp`),
-   шаги 2–7 ждут отдельных разрешений. Далее 1.2 VFS 2, 1.4
+   7 шагов (раздел 1.1 ROADMAP); выполнены шаги 1–2 (формат `.dapp`, реестр
+   и per-app storage), шаги 3–7 ждут отдельных разрешений. Далее 1.2 VFS 2, 1.4
    Terminal 2.0, 1.5 скин Windows 3.11, 1.7 локальные аккаунты и
    шифрование, 2.1–2.3 Server Edition и синхронизация. Ветка
    `release/1.1.0-beige` создана от `main`.
