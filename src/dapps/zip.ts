@@ -26,7 +26,7 @@ const CRC_TABLE = (() => {
   return table;
 })();
 
-function crc32(bytes: Uint8Array): number {
+export function crc32(bytes: Uint8Array): number {
   let crc = 0xffffffff;
   for (const byte of bytes) {
     crc = (CRC_TABLE[(crc ^ byte) & 0xff] ?? 0) ^ (crc >>> 8);
@@ -62,6 +62,7 @@ function equalBytes(left: Uint8Array, right: Uint8Array): boolean {
 async function inflateRaw(
   compressed: Uint8Array,
   expectedSize: number,
+  maxFileBytes: number,
 ): Promise<Uint8Array> {
   if (typeof DecompressionStream !== "function") {
     fail(
@@ -105,7 +106,7 @@ async function inflateRaw(
         break;
       }
       total += part.value.byteLength;
-      if (total > expectedSize || total > DAPP_LIMITS.fileBytes) {
+      if (total > expectedSize || total > maxFileBytes) {
         await reader.cancel().catch(() => undefined);
         throw new DappPackageError(
           "invalid-archive",
@@ -145,13 +146,30 @@ interface CentralRecord {
   dataStart: number;
 }
 
+export interface ZipReadOptions {
+  /** Maximum number of file entries (defaults to .dapp payload + manifest). */
+  maxFiles?: number;
+  /** Maximum uncompressed bytes of one entry. */
+  maxFileBytes?: number;
+  /** Maximum uncompressed bytes across the archive. */
+  maxUnpackedBytes?: number;
+  /** Path validator; defaults to the strict .dapp POSIX path rules. */
+  isSafePath?: (path: string) => boolean;
+}
+
 /**
  * Read a .dapp ZIP into an in-memory map. Directory entries are validated and
  * ignored; all returned values are fresh Uint8Array copies.
  */
 export async function readDappZip(
   bytes: Uint8Array,
+  options: ZipReadOptions = {},
 ): Promise<Map<string, Uint8Array>> {
+  const maxFiles = options.maxFiles ?? DAPP_LIMITS.payloadFiles + 1;
+  const maxFileBytes = options.maxFileBytes ?? DAPP_LIMITS.fileBytes;
+  const maxUnpackedBytes =
+    options.maxUnpackedBytes ?? DAPP_LIMITS.unpackedBytes;
+  const isSafePath = options.isSafePath ?? isSafeDappPath;
   const length = bytes.byteLength;
   if (length < 22) {
     fail("invalid-archive", "ZIP archive is truncated");
@@ -258,7 +276,7 @@ export async function readDappZip(
     const isDirectory = name.endsWith("/");
     if (isDirectory) {
       const directoryPath = name.slice(0, -1);
-      if (directoryPath.length === 0 || !isSafeDappPath(directoryPath)) {
+      if (directoryPath.length === 0 || !isSafePath(directoryPath)) {
         fail("invalid-path", `unsafe ZIP directory path "${name}"`);
       }
       if (uncompressedSize !== 0 || compressedSize !== 0) {
@@ -268,7 +286,7 @@ export async function readDappZip(
       continue;
     }
 
-    if (!isSafeDappPath(name)) {
+    if (!isSafePath(name)) {
       fail("invalid-path", `unsafe ZIP entry path "${name}"`);
     }
     if (seen.has(name)) {
@@ -276,28 +294,25 @@ export async function readDappZip(
     }
     seen.add(name);
     fileEntries += 1;
-    if (fileEntries > DAPP_LIMITS.payloadFiles + 1) {
-      fail(
-        "limit-exceeded",
-        `ZIP contains more than ${DAPP_LIMITS.payloadFiles + 1} files`,
-      );
+    if (fileEntries > maxFiles) {
+      fail("limit-exceeded", `ZIP contains more than ${maxFiles} files`);
     }
 
     const fileType = (externalAttributes >>> 16) & 0o170000;
     if (fileType !== 0 && fileType !== 0o100000) {
       fail("invalid-archive", `ZIP entry "${name}" is not a regular file`);
     }
-    if (uncompressedSize > DAPP_LIMITS.fileBytes) {
+    if (uncompressedSize > maxFileBytes) {
       fail(
         "limit-exceeded",
-        `ZIP entry "${name}" exceeds ${DAPP_LIMITS.fileBytes} bytes`,
+        `ZIP entry "${name}" exceeds ${maxFileBytes} bytes`,
       );
     }
     unpackedTotal += uncompressedSize;
-    if (unpackedTotal > DAPP_LIMITS.unpackedBytes) {
+    if (unpackedTotal > maxUnpackedBytes) {
       fail(
         "limit-exceeded",
-        `ZIP contents exceed ${DAPP_LIMITS.unpackedBytes} unpacked bytes`,
+        `ZIP contents exceed ${maxUnpackedBytes} unpacked bytes`,
       );
     }
     if (compressedSize > length) {
@@ -360,7 +375,11 @@ export async function readDappZip(
       }
       content = compressed.slice();
     } else {
-      content = await inflateRaw(compressed, record.uncompressedSize);
+      content = await inflateRaw(
+        compressed,
+        record.uncompressedSize,
+        maxFileBytes,
+      );
     }
     if (crc32(content) !== record.crc) {
       fail(

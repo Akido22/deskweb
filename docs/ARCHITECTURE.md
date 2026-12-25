@@ -1,4 +1,4 @@
-# Архитектура DeskWeb — 1.1 и шаги 1–3 вехи 1.2
+# Архитектура DeskWeb — 1.1 и шаги 1–4 вехи 1.2
 
 DeskWeb — локальное веб-приложение без бэкенда. Обычный рантайм не использует
 сеть, кроме загрузки статики и service worker; установка пакета по URL и
@@ -14,7 +14,7 @@ App SDK (`src/sdk/`, см. `docs/APP_SDK.md`).
 | --- | --- | --- |
 | Boot | `src/boot/` | BIOS/POST, логотип, инициализация VFS/shell/apps, `Press ENTER`, передача в shell |
 | Kernel | `src/kernel/` | `AppRegistry`, `AppContext`, типы `AppDefinition`/`AppInstance`, event bus, host-сервисы (`services.ts`), файловый буфер и drag |
-| VFS | `src/vfs/` | Пути, лимиты, `BaseVfs`, `MemoryVfs`, `IndexedDbVfs`, recycle, миграции снапшотов, `BlobStore`/`OpfsBlobStore`/`IndexedDbBlobStore`, `host-folder` (File System Access), бинарные хелперы |
+| VFS | `src/vfs/` | Пути, лимиты, `BaseVfs`, `MemoryVfs`, `IndexedDbVfs`, recycle, миграции снапшотов, `BlobStore`/`OpfsBlobStore`/`IndexedDbBlobStore`, `host-folder` (File System Access), `archive` (ZIP/TAR), бинарные хелперы |
 | Shell | `src/shell/` | Парсер (`;`, `&&`, `|`, `>`), команды, история, env/aliases, дополнение, `TerminalIO` |
 | WM | `src/wm/` | Окна, фокус/z-order, drag/resize/snap, taskbar, Start menu, desktops, layout, toasts, switcher |
 | Apps | `src/apps/` | 12 встроенных приложений; `index.ts` — `registerBuiltinApps` |
@@ -114,6 +114,11 @@ geometry, создаёт `WindowView`, собирает `AppContext` (`vfs`, `sh
   над VFS: пути `Host: <имя>\...` отображаются в File Manager, доступ
   проверяется через `queryPermission`/`requestPermission`, запись разрешена
   только в режиме `readwrite`. Без API панель остаётся disabled.
+- Архивы: `src/vfs/archive.ts` собирает выбранный файл/папку VFS в stored
+  ZIP, а для импорта использует `readDappZip` (общий парсер с `.dapp`) с
+  лимитами File Manager и отдельным TAR-парсером (USTAR/GNU long name/PAX).
+  Пути проверяются как относительные VFS-имена; импорт делает preflight без
+  перезаписи и откатывает созданное при ошибке записи.
 
 ## Настройки, профили и раскладка
 

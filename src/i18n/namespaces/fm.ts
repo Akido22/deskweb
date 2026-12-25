@@ -84,6 +84,11 @@ export const fmNamespace: TranslationNamespace = {
     "fm.host.uploadFailed": "No files were copied to the real folder",
     "fm.host.readFailed": "Real folder error: {message}",
     "fm.host.mountFailed": "Could not mount the real folder",
+    "fm.exportZip": "Export ZIP",
+    "fm.importArchive": "Import archive",
+    "fm.status.archiveExported": "Exported {name}",
+    "fm.status.archiveImported": "Imported {count} file(s) from the archive",
+    "fm.status.archiveFailed": "Archive error: {message}",
   },
   ru: {
     "app.fm.title": "Проводник",
@@ -169,5 +174,10 @@ export const fmNamespace: TranslationNamespace = {
     "fm.host.uploadFailed": "Файлы не скопированы в реальную папку",
     "fm.host.readFailed": "Ошибка реальной папки: {message}",
     "fm.host.mountFailed": "Не удалось подключить реальную папку",
+    "fm.exportZip": "Экспорт ZIP",
+    "fm.importArchive": "Импорт архива",
+    "fm.status.archiveExported": "Экспортировано: {name}",
+    "fm.status.archiveImported": "Импортировано файлов из архива: {count}",
+    "fm.status.archiveFailed": "Ошибка архива: {message}",
   },
 };

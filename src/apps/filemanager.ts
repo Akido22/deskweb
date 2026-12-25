@@ -5,6 +5,11 @@ import { fileExtension, resolveFileApp } from "../settings/store";
 import { formatVfsError } from "../shell/format";
 import type { DirEntry } from "../vfs";
 import { detectImageKind, encodeDataUrl, type ImageKind } from "../vfs/binary";
+import {
+  collectVfsArchive,
+  createZip,
+  importArchiveToVfs,
+} from "../vfs/archive";
 import { moveToRecycle } from "../vfs/recycle";
 import { MAX_NAME_LENGTH, validateName } from "../vfs/types";
 import {
@@ -211,6 +216,24 @@ export const fileManagerApp: AppDefinition = {
     importInput.hidden = true;
     importInput.setAttribute("aria-label", t("fm.import"));
 
+    const exportButton = document.createElement("button");
+    exportButton.type = "button";
+    exportButton.className = "app-button fm-export";
+    exportButton.disabled = true;
+    exportButton.textContent = t("fm.exportZip");
+
+    const archiveImportButton = document.createElement("button");
+    archiveImportButton.type = "button";
+    archiveImportButton.className = "app-button fm-archive-import";
+    archiveImportButton.textContent = t("fm.importArchive");
+
+    const archiveInput = document.createElement("input");
+    archiveInput.type = "file";
+    archiveInput.accept = ".zip,.tar,application/zip,application/x-tar";
+    archiveInput.className = "fm-archive-input";
+    archiveInput.hidden = true;
+    archiveInput.setAttribute("aria-label", t("fm.importArchive"));
+
     actionRow.append(
       nameInput,
       newFileButton,
@@ -221,8 +244,16 @@ export const fileManagerApp: AppDefinition = {
       pasteButton,
       deleteButton,
       importButton,
+      exportButton,
+      archiveImportButton,
     );
-    toolbar.append(navigationRow, pathLabel, actionRow, importInput);
+    toolbar.append(
+      navigationRow,
+      pathLabel,
+      actionRow,
+      importInput,
+      archiveInput,
+    );
 
     const hostPanel = document.createElement("div");
     hostPanel.className = "fm-host";
@@ -552,6 +583,7 @@ export const fileManagerApp: AppDefinition = {
       selectedRow?.classList.remove("fm-entry-selected");
       selectedRow = null;
       selected = null;
+      exportButton.disabled = true;
     };
 
     const selectEntry = (entry: DirEntry, row: HTMLButtonElement): void => {
@@ -561,6 +593,7 @@ export const fileManagerApp: AppDefinition = {
       }
       row.classList.add("fm-entry-selected");
       selected = entry;
+      exportButton.disabled = false;
       void showPreview(entry);
     };
 
@@ -1161,6 +1194,83 @@ export const fileManagerApp: AppDefinition = {
           : t("fm.status.imported", { count: imported });
       setStatus(statusRender);
       await refresh({ selectName: firstImported, status: statusRender });
+    };
+
+    const downloadArchive = (name: string, bytes: Uint8Array): void => {
+      const blob = new Blob([bytes as unknown as BlobPart], {
+        type: "application/zip",
+      });
+      const canUseObjectUrl =
+        typeof URL !== "undefined" && typeof URL.createObjectURL === "function";
+      let objectUrl: string | null = null;
+      const href = canUseObjectUrl
+        ? (objectUrl = URL.createObjectURL(blob))
+        : encodeDataUrl(bytes, "application/zip");
+      const anchor = document.createElement("a");
+      anchor.href = href;
+      anchor.download = name;
+      anchor.style.display = "none";
+      document.body.append(anchor);
+      try {
+        anchor.click();
+      } finally {
+        anchor.remove();
+        if (objectUrl !== null) {
+          const url = objectUrl;
+          setTimeout(() => URL.revokeObjectURL(url), 0);
+        }
+      }
+    };
+
+    const exportSelectedArchive = async (): Promise<void> => {
+      if (!selected) {
+        return;
+      }
+      const source = resolveEntry(selected);
+      const selectedName = selected.name;
+      const collected = await collectVfsArchive(ctx.vfs, source);
+      if (!collected.ok) {
+        const message = collected.error.message;
+        setStatus(() => t("fm.status.archiveFailed", { message }));
+        return;
+      }
+      let bytes: Uint8Array;
+      try {
+        bytes = createZip(collected.value);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        setStatus(() => t("fm.status.archiveFailed", { message }));
+        return;
+      }
+      const fileName = `${selectedName}.zip`;
+      downloadArchive(fileName, bytes);
+      setStatus(() => t("fm.status.archiveExported", { name: fileName }));
+    };
+
+    const importArchiveFile = async (file: File): Promise<void> => {
+      let bytes: Uint8Array;
+      try {
+        bytes = new Uint8Array(await file.arrayBuffer());
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        setStatus(() => t("fm.status.archiveFailed", { message }));
+        return;
+      }
+      const result = await importArchiveToVfs(
+        ctx.vfs,
+        currentPath,
+        bytes,
+        file.name,
+      );
+      if (!result.ok) {
+        const message = result.error.message;
+        setStatus(() => t("fm.status.archiveFailed", { message }));
+        return;
+      }
+      const statusRender = () =>
+        t("fm.status.archiveImported", { count: result.value.files });
+      setStatus(statusRender);
+      await refresh({ status: statusRender });
     };
 
     const createFile = async (): Promise<void> => {
@@ -1787,6 +1897,19 @@ export const fileManagerApp: AppDefinition = {
         void importFiles(files);
       }
     });
+    exportButton.addEventListener("click", () => {
+      void exportSelectedArchive();
+    });
+    archiveImportButton.addEventListener("click", () => {
+      archiveInput.click();
+    });
+    archiveInput.addEventListener("change", () => {
+      const file = archiveInput.files?.[0];
+      archiveInput.value = "";
+      if (file) {
+        void importArchiveFile(file);
+      }
+    });
 
     hostMountButton.addEventListener("click", () => {
       void (async () => {
@@ -1943,6 +2066,9 @@ export const fileManagerApp: AppDefinition = {
         deleteButton.textContent = t("fm.delete");
         importButton.textContent = t("fm.import");
         importInput.setAttribute("aria-label", t("fm.import"));
+        exportButton.textContent = t("fm.exportZip");
+        archiveImportButton.textContent = t("fm.importArchive");
+        archiveInput.setAttribute("aria-label", t("fm.importArchive"));
         tree.setAttribute("aria-label", t("fm.folders"));
         dialogAppSelect.setAttribute("aria-label", t("fm.openWith"));
         for (const option of dialogAppSelect.options) {
