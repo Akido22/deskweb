@@ -11,9 +11,9 @@
 > `.dapp`, права, песочница/RPC, Settings UI и additive SDK 1.1. Все 7 шагов
 > вехи 1.1 выполнены; тег `v1.1.0`, ветка `release/1.1.0-beige` и `main`
 > запушены, GitHub Pages показывает 1.1.0. В ветке `release/1.2.0-amber`
-> выполнен шаг 1/7 вехи 1.2 (OPFS blob-store); версия, CHANGELOG и тег пока
-> остаются от 1.1.0, шаги 2–7 не начаты. История 1.0 «Beige» и план 1.2–2.3
-> сохранены ниже и в `docs/ROADMAP.md`.
+> выполнены шаги 1–2/7 вехи 1.2 (OPFS blob-store; VFS v3 и миграция); версия,
+> CHANGELOG и тег пока остаются от 1.1.0, шаги 3–7 не начаты. История 1.0
+> «Beige» и план 1.2–2.3 сохранены ниже и в `docs/ROADMAP.md`.
 
 > Детали 1.1: формат/парсер — `docs/DAPP_FORMAT.md`, реестр и storage —
 > `docs/DAPP_REGISTRY.md`, права — `docs/DAPP_PERMISSIONS.md`, песочница и
@@ -168,8 +168,9 @@
   `navigator.storage.getDirectory()/deskweb/vfs-<scope>/<blobId>`, где scope
   свой для каждой VFS-БД (профиля); есть feature detection
   (`isOpfsSupported`) и fallback на IndexedDB при отсутствии или отказе OPFS.
-  `IndexedDbVfs` остаётся владельцем манифеста в `fs/root` (версия 2) и теперь
-  пишет в него `blobStore: "opfs" | "indexeddb"`. Старые манифесты без поля
+  `IndexedDbVfs` остаётся владельцем манифеста в `fs/root` (на момент шага 1 —
+  версия 2; шаг 2 поднял её до v3) и теперь пишет в него
+  `blobStore: "opfs" | "indexeddb"`. Старые манифесты без поля
   читаются из IDB и при доступном OPFS один раз переносятся; новые blobs
   пишутся до публикации манифеста, старые удаляются после успешной фиксации.
   Если манифест уже указывает на OPFS, а OPFS недоступен, `create()` бросает
@@ -178,8 +179,25 @@
   контракт OPFS, reload, fallback, миграция legacy-манифеста и защита
   недоступной OPFS-ФС. `pnpm check` — 484 unit-теста (27 файлов), `pnpm build`
   — зелёный; дополнительно `pnpm verify:acceptance` (Chromium) — 352/352
-  проверок на реальном OPFS-пути. Версия, CHANGELOG и тег не менялись; шаги
-  2–7 не начаты.
+  проверок на реальном OPFS-пути. Версия, CHANGELOG и тег не менялись.
+
+- **Шаг 2 (VFS v3 и миграция) — сделан.** `VFS_SNAPSHOT_VERSION = 3`;
+  v3-снапшот содержит `format: "deskweb.vfs"` и `encoding: "base64"` у
+  файлов, размеры пересчитываются из декодированных байтов.
+  `migrateVfsV1ToV2` теперь возвращает именно v2, добавлен
+  `migrateVfsV2ToV3`; `deserializeVfs` принимает цепочку v1→v2→v3 и проверяет
+  формат текущей версии. IndexedDB-манифест и БД подняты до версии 3;
+  добавлен store `backups`. Перед автоматической миграцией (raw snapshot
+  v1/v2, pending старой версии, manifest v2 или смена blob-store) пишется
+  `VfsMigrationBackup` (`kind: "deskweb.vfs.migration-backup"`, `source`,
+  `fromVersion`, `snapshot`); при ошибке записи копии `create()` не
+  перезаписывает данные. После успешной миграции повторное открытие v3 не
+  создаёт новых backup. Тесты: 2 новых unit-теста (v2→v3 с текстом,
+  бинарным файлом и вложенностью; backup + идемпотентный повтор),
+  существующие migration-тесты обновлены под v3. `pnpm check` — 486
+  unit-тестов (27 файлов), `pnpm build` — зелёный; дополнительно
+  `pnpm verify:acceptance` (Chromium) — 352/352 проверок. Версия, CHANGELOG и
+  тег не менялись; шаги 3–7 не начаты.
 
 ## 1. Суть проекта
 
@@ -191,7 +209,7 @@ DeskWeb — локальное ретро-«ОС» в браузере: BIOS-з�
 
 - Репозиторий: `D:\ProgramFiles\ProjectDir\LLMProjectDir\deskweb-os\deskweb`
 - Текущая ветка: `release/1.2.0-amber` (от `v1.1.0`; 1.1.0 выпущен;
-  1.2 «VFS 2» — шаг 1/7 выполнен, шаги 2–7 не начаты; шаги и тестовая
+  1.2 «VFS 2» — шаги 1–2/7 выполнены, шаги 3–7 не начаты; шаги и тестовая
   политика в `docs/ROADMAP.md`)
 - Последний релиз: тег `v1.1.0` (предыдущий — `v1.0.0`)
 - Версия: `1.1.0`; кодовое имя: `«Amber»`; App SDK 1.1.0 (additive к v1)
@@ -231,7 +249,7 @@ Firefox; 32 a11y-проверки (7 экранов, 0 axe-нарушений); 
 (`chromium`/`firefox`); для Chromium можно задать `CHROME_PATH`, для Firefox
 используется Playwright-сборка (или `FIREFOX_PATH`).
 
-Текущая ветка после шага 1 вехи 1.2: `pnpm check` — **484 unit-теста
+Текущая ветка после шагов 1–2 вехи 1.2: `pnpm check` — **486 unit-тестов
 (27 файлов)**, `pnpm build` — зелёный; `pnpm verify:acceptance` (Chromium) —
 352 проверки. Firefox, a11y/perf/offline — шаг 7.
 
@@ -254,11 +272,13 @@ service worker; offline-режим после первой загрузки по
 - VFS: DOS-пути, регистронезависимость, seed-дерево, JSON export/import,
   лимиты: имя 64 символа, глубина 16, 1000 узлов; размер файла не ограничен.
   Снапшоты версионированы, есть реестр миграций для будущих версий схемы.
-  Файлы хранятся как байты (`Uint8Array`), снапшот v2 — JSON с base64.
-  `MemoryVfs` и `IndexedDbVfs` (БД `deskweb` v2: manifest в store `fs`/`root`,
-  байты — OPFS `deskweb/vfs-<scope>` через `OpfsBlobStore` при поддержке,
-  иначе store `blobs` через `IndexedDbBlobStore`; маркер `blobStore` в
-  манифесте; debounce 200 мс).
+  Файлы хранятся как байты (`Uint8Array`), снапшот v3 — JSON с
+  `format: "deskweb.vfs"` и `encoding: "base64"`.
+  `MemoryVfs` и `IndexedDbVfs` (БД `deskweb` v3: manifest v3 в store
+  `fs`/`root`, store `backups` для копий миграции, байты — OPFS
+  `deskweb/vfs-<scope>` через `OpfsBlobStore` при поддержке, иначе store
+  `blobs` через `IndexedDbBlobStore`; маркер `blobStore` в манифесте;
+  debounce 200 мс).
 - Shell: `;`, `&&`, `|`, `>`, кавычки, история (100 записей), Tab-дополнение,
   `help`, `cls`, `ver`, `about`, `exit`, `dir`, `cd`, `mkdir`, `type`, `echo`,
   `del`, `copy`, `move`, `run`, `win`, `exportfs`, `importfs`, `ren`, `tree`,
@@ -392,8 +412,9 @@ service worker; offline-режим после первой загрузки по
   (с учётом file associations), PWA-регистрация.
 - `src/boot/` — загрузка, BIOS POST, логотип, skip/auto-continue.
 - `src/vfs/` — VFS-типы/лимиты, бинарные хелперы, `MemoryVfs`, `IndexedDbVfs`
-  (manifest в IndexedDB + `BlobStore`: `OpfsBlobStore`/`IndexedDbBlobStore`),
-  recycle-хранилище, реестр миграций снапшотов.
+  (manifest v3 в IndexedDB + `BlobStore`: `OpfsBlobStore`/`IndexedDbBlobStore`,
+  store `backups` для копий миграции), recycle-хранилище, реестр миграций
+  снапшотов.
 - `src/shell/` — парсер, команды, история, `TerminalIO`, completion, clipboard,
   `state.ts` (сохранённые env/aliases).
 - `src/wm/` — окна, desktop, taskbar, Start menu, layout, контекстные меню,
@@ -456,10 +477,14 @@ service worker; offline-режим после первой загрузки по
   сохранил бы layout старого профиля под новым ключом.
 - File associations лежат в `settings.fileAssociations` (`txt`→notepad,
   `png`→paint по умолчанию), pin-приложения — в `settings.pinnedApps`.
-Snapshot VFS имеет версию 2 (шаг 1 вехи 1.2 её не менял). Манифест
-IndexedDB v2 содержит `blobStore: "opfs" | "indexeddb"`; у манифестов 1.1
-поля нет — они читаются из IDB. При схеме v3 (шаг 2) зарегистрируй миграцию
-через `registerVfsMigration` и подними `VFS_SNAPSHOT_VERSION`.
+Snapshot VFS и IndexedDB-манифест имеют версию 3. Snapshot содержит
+`format: "deskweb.vfs"` и `encoding: "base64"`; цепочка
+`registerVfsMigration(1→2→3)` сохраняет v1/v2-бэкапы. Манифест v3 содержит
+`blobStore: "opfs" | "indexeddb"`; manifest v2 (в том числе 1.1 без поля
+`blobStore`) читается и мигрирует в v3 после записи `VfsMigrationBackup` в
+store `backups`. При будущей схеме v4 зарегистрируй миграцию
+`registerVfsMigration(3, ...)`, верни в ней фиксированный `version: 4` (не
+текущую константу) и подними `VFS_SNAPSHOT_VERSION`/`MANIFEST_VERSION`.
 - `exit` в полноэкранном shell показывает power-off экран; `exit` в Terminal
   закрывает окно Terminal. GUI `Shutdown` возвращает в DOS-shell.
 - `Alt+Tab`, `Alt+F4`, `Meta` в Windows обычно перехватываются ОС/браузером.
@@ -528,6 +553,10 @@ IndexedDB v2 содержит `blobStore: "opfs" | "indexeddb"`; у манифе
   через IDB-fallback и не перезаписывает: boot уходит в `MemoryVfs`, данные
   остаются в OPFS до восстановления доступа. Fallback на IDB применяется для
   новых БД и ранее IDB-хранимых blobs.
+- Копии миграции VFS лежат в IndexedDB store `backups` (у каждой профильной
+  БД свой); UI для их просмотра пока нет. Raw snapshot старой версии или
+  inline-v3 снимок из manifest/backup можно восстановить через импорт
+  backup-файла (`restoreVfsFromBackup`/`importJson`).
 - Виртуальных столов не больше 9; удаление стола закрывает его окна. При
   выключенном `restoreSession` окна не создаются, но сохранённая раскладка не
   стирается.
@@ -582,12 +611,12 @@ IndexedDB v2 содержит `blobStore: "opfs" | "indexeddb"`; у манифе
 5. **После 1.0 — 1.1 → 2.3:** подробный план, оценки и сроки —
    `docs/ROADMAP.md`. Веха 1.1 (`.dapp`, permissions, песочница, SDK 1.1)
    завершена: 7/7 шагов, релиз 1.1.0 «Amber», тег `v1.1.0`, Pages проверен.
-   Следующая веха — 1.2 «VFS 2»: шаг 1/7 выполнен (OPFS blob-store,
-   `BlobStore` и fallback), шаги 2–7 не начаты; ветка `release/1.2.0-amber`
-   создана от `v1.1.0`. Тестовая политика 1.2 — минимальная (1–2 unit-теста
-   на шаг + один E2E в шаге 7). Далее 1.3 Workspace UX, 1.4 Terminal 2.0,
-   1.5 скин Windows 3.11, 1.7 локальные аккаунты и шифрование, 2.1–2.3
-   Server Edition и синхронизация.
+   Следующая веха — 1.2 «VFS 2»: шаги 1–2/7 выполнены (OPFS blob-store;
+   VFS v3, цепочка миграций и backup), шаги 3–7 не начаты; ветка
+   `release/1.2.0-amber` создана от `v1.1.0`. Тестовая политика 1.2 —
+   минимальная (1–2 unit-теста на шаг + один E2E в шаге 7). Далее 1.3
+   Workspace UX, 1.4 Terminal 2.0, 1.5 скин Windows 3.11, 1.7 локальные
+   аккаунты и шифрование, 2.1–2.3 Server Edition и синхронизация.
 
 ## 9. Полезные команды
 

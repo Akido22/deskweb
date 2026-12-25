@@ -7,6 +7,8 @@ import {
   RECYCLE_DIR_NAME,
   ROOT_PATH,
   validateName,
+  VFS_SNAPSHOT_ENCODING,
+  VFS_SNAPSHOT_FORMAT,
   VFS_SNAPSHOT_VERSION,
   type DirEntry,
   type Result,
@@ -139,6 +141,7 @@ function serializeNode(node: VfsNode): SerializedNode {
       type: "file",
       name: node.name,
       data: encodeBase64(node.data),
+      encoding: VFS_SNAPSHOT_ENCODING,
       mime: node.mime,
       size: node.size,
       mtime: node.mtime,
@@ -156,6 +159,7 @@ function serializeNode(node: VfsNode): SerializedNode {
 /** Convert the live tree to the JSON-safe snapshot format. */
 export function serializeVfs(root: VfsDirNode): SerializedVfs {
   return {
+    format: VFS_SNAPSHOT_FORMAT,
     version: VFS_SNAPSHOT_VERSION,
     root: serializeNode(root) as SerializedDirNode,
   };
@@ -208,6 +212,10 @@ function parseSerializedNode(
     const data = value["data"];
     if (typeof data !== "string") {
       return fail("E_IO", "Invalid VFS snapshot: bad file data");
+    }
+    const encoding = value["encoding"];
+    if (encoding !== VFS_SNAPSHOT_ENCODING) {
+      return fail("E_IO", "Invalid VFS snapshot: unsupported file encoding");
     }
     const bytes = decodeBase64(data);
     if (!bytes) {
@@ -382,18 +390,90 @@ export function migrateVfsV1ToV2(
   snapshot: Record<string, unknown>,
 ): Record<string, unknown> {
   return {
-    version: VFS_SNAPSHOT_VERSION,
+    version: 2,
     root: migrateV1Node(snapshot["root"]),
   };
 }
 
 registerVfsMigration(1, migrateVfsV1ToV2);
 
+function migrateV2Node(node: unknown): Record<string, unknown> {
+  if (!isRecord(node)) {
+    throw new Error("Invalid VFS snapshot: node is not an object");
+  }
+  const type = node["type"];
+  const name = node["name"];
+  const mtime = node["mtime"];
+  if (
+    typeof name !== "string" ||
+    typeof mtime !== "number" ||
+    !Number.isFinite(mtime)
+  ) {
+    throw new Error("Invalid VFS snapshot: bad node metadata");
+  }
+  if (type === "file") {
+    const data = node["data"];
+    if (typeof data !== "string") {
+      throw new Error("Invalid VFS snapshot: bad v2 file data");
+    }
+    const bytes = decodeBase64(data);
+    if (!bytes) {
+      throw new Error("Invalid VFS snapshot: bad v2 file data");
+    }
+    const rawMime = node["mime"];
+    const mime =
+      typeof rawMime === "string" && rawMime.trim() !== ""
+        ? rawMime
+        : inferMimeType(name);
+    return {
+      type: "file",
+      name,
+      encoding: VFS_SNAPSHOT_ENCODING,
+      data: encodeBase64(bytes),
+      mime,
+      size: bytes.byteLength,
+      mtime,
+    };
+  }
+  if (type === "dir") {
+    const children = node["children"];
+    if (!Array.isArray(children)) {
+      throw new Error("Invalid VFS snapshot: bad v2 children");
+    }
+    return {
+      type: "dir",
+      name,
+      mtime,
+      children: children.map(migrateV2Node),
+    };
+  }
+  throw new Error("Invalid VFS snapshot: unknown v2 node type");
+}
+
+/**
+ * Schema v2 → v3: the snapshot becomes self-describing (format + explicit
+ * base64 encoding) and byte sizes are recalculated from the decoded data.
+ */
+export function migrateVfsV2ToV3(
+  snapshot: Record<string, unknown>,
+): Record<string, unknown> {
+  return {
+    format: VFS_SNAPSHOT_FORMAT,
+    version: 3,
+    root: migrateV2Node(snapshot["root"]),
+  };
+}
+
+registerVfsMigration(2, migrateVfsV2ToV3);
+
 /** Validate and revive a serialized snapshot, migrating older schemas. */
 export function deserializeVfs(value: unknown): Result<VfsDirNode> {
   const migrated = migrateVfsSnapshot(value, VFS_SNAPSHOT_VERSION);
   if (!migrated.ok) {
     return migrated;
+  }
+  if (migrated.value["format"] !== VFS_SNAPSHOT_FORMAT) {
+    return fail("E_IO", "Invalid VFS snapshot: unsupported format");
   }
   const root = parseSerializedNode(migrated.value["root"], 0, true, {
     value: 0,

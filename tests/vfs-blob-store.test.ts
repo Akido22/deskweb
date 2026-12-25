@@ -200,7 +200,7 @@ describe("OPFS blob store", () => {
 
     const scope = await vfsScope(root);
     expect(scope.files.size).toBeGreaterThan(0);
-    const db = await openDB(dbName, 2);
+    const db = await openDB(dbName, 3);
     try {
       const manifest = (await db.get("fs", "root")) as {
         blobStore?: string;
@@ -270,13 +270,13 @@ describe("OPFS blob store", () => {
     );
     warn.mockRestore();
 
-    const db = await openDB(dbName, 2);
+    const db = await openDB(dbName, 3);
     try {
       const manifest = (await db.get("fs", "root")) as Record<string, unknown>;
       expect(manifest["blobStore"]).toBe("indexeddb");
       expect((await db.getAllKeys("blobs")).length).toBeGreaterThan(0);
       // Simulate a pre-1.2 manifest, which had no blobStore marker at all.
-      const legacy = { ...manifest };
+      const legacy: Record<string, unknown> = { ...manifest, version: 2 };
       delete legacy["blobStore"];
       await db.put("fs", legacy, "root");
     } finally {
@@ -294,7 +294,7 @@ describe("OPFS blob store", () => {
       ),
     ).toEqual(Array.from(bytes));
 
-    const after = await openDB(dbName, 2);
+    const after = await openDB(dbName, 3);
     try {
       const manifest = (await after.get("fs", "root")) as {
         blobStore?: string;

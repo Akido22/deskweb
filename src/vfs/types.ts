@@ -91,10 +91,15 @@ export type VfsNode = VfsFileNode | VfsDirNode;
  * Current serialized snapshot version. Bump it together with a migration
  * registered via `registerVfsMigration` so older snapshots keep loading.
  */
-export const VFS_SNAPSHOT_VERSION = 2;
+export const VFS_SNAPSHOT_VERSION = 3;
+/** Identifies a self-contained VFS backup/export document. */
+export const VFS_SNAPSHOT_FORMAT = "deskweb.vfs";
+/** Encoding of serialized file bytes in v3 snapshots. */
+export const VFS_SNAPSHOT_ENCODING = "base64";
 
 /** Serialized representation used by exportJson/importJson and IndexedDB. */
 export interface SerializedVfs {
+  format: typeof VFS_SNAPSHOT_FORMAT;
   version: typeof VFS_SNAPSHOT_VERSION;
   root: SerializedDirNode;
 }
@@ -111,6 +116,7 @@ export interface SerializedFileNode {
   name: string;
   /** Base64-encoded bytes. */
   data: string;
+  encoding: typeof VFS_SNAPSHOT_ENCODING;
   mime: string;
   size: number;
   mtime: number;

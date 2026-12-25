@@ -15,15 +15,17 @@ import {
   type BlobStoreKind,
 } from "./blob-store";
 import { createOpfsBlobStore } from "./opfs-blob-store";
-import type { VfsDirNode, VfsNode } from "./types";
+import { VFS_SNAPSHOT_VERSION, type VfsDirNode, type VfsNode } from "./types";
 
 const DEFAULT_DB_NAME = "deskweb";
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const STORE_NAME = "fs";
 const BLOB_STORE_NAME = "blobs";
+const BACKUP_STORE_NAME = "backups";
 const ROOT_KEY = "root";
 const MANIFEST_KIND = "deskweb.vfs.idb";
-const MANIFEST_VERSION = 2;
+const MANIFEST_VERSION = 3;
+export const VFS_MIGRATION_BACKUP_KIND = "deskweb.vfs.migration-backup";
 const DEFAULT_DEBOUNCE_MS = 200;
 const PENDING_KEY_PREFIX = "deskweb.vfs.pending.";
 const MAX_PENDING_SNAPSHOT_CHARS = 2_000_000;
@@ -48,10 +50,22 @@ type StoredNode = StoredFileNode | StoredDirNode;
 
 interface StoredManifest {
   kind: typeof MANIFEST_KIND;
-  version: typeof MANIFEST_VERSION;
+  /** v2 is the pre-v3 manifest layout; it is rewritten after a backup. */
+  version: 2 | 3;
   /** Missing on pre-1.2 manifests: those blobs always live in IndexedDB. */
   blobStore?: BlobStoreKind;
   root: StoredDirNode;
+}
+
+/** Self-contained copy written before an automatic VFS migration/rewrite. */
+export interface VfsMigrationBackup {
+  id?: number;
+  kind: typeof VFS_MIGRATION_BACKUP_KIND;
+  createdAt: number;
+  source: "manifest" | "snapshot";
+  fromVersion: number;
+  /** Original old snapshot for snapshot migrations, or inline v3 data for manifests. */
+  snapshot: unknown;
 }
 
 export interface IndexedDbVfsOptions {
@@ -105,15 +119,46 @@ function removePendingSnapshot(key: string): void {
 }
 
 function isStoredManifest(value: unknown): value is StoredManifest {
+  if (!isRecord(value)) {
+    return false;
+  }
+  const version = value["version"];
+  const blobStore = value["blobStore"];
   return (
-    isRecord(value) &&
     value["kind"] === MANIFEST_KIND &&
-    value["version"] === MANIFEST_VERSION &&
-    (value["blobStore"] === undefined ||
-      value["blobStore"] === "opfs" ||
-      value["blobStore"] === "indexeddb") &&
+    (version === 2 || version === 3) &&
+    (blobStore === undefined ||
+      blobStore === "opfs" ||
+      blobStore === "indexeddb") &&
+    (version === 2 || blobStore !== undefined) &&
     isRecord(value["root"])
   );
+}
+
+function snapshotVersionOf(value: unknown): number | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+  const version = value["version"];
+  return typeof version === "number" &&
+    Number.isInteger(version) &&
+    version >= 1
+    ? version
+    : null;
+}
+
+function makeMigrationBackup(
+  source: VfsMigrationBackup["source"],
+  fromVersion: number,
+  snapshot: unknown,
+): Omit<VfsMigrationBackup, "id"> {
+  return {
+    kind: VFS_MIGRATION_BACKUP_KIND,
+    createdAt: Date.now(),
+    source,
+    fromVersion,
+    snapshot,
+  };
 }
 
 /** Turn the live tree into a blob-free manifest plus a blob map. */
@@ -263,6 +308,11 @@ export class IndexedDbVfs extends BaseVfs {
         if (!database.objectStoreNames.contains(BLOB_STORE_NAME)) {
           database.createObjectStore(BLOB_STORE_NAME);
         }
+        if (!database.objectStoreNames.contains(BACKUP_STORE_NAME)) {
+          database.createObjectStore(BACKUP_STORE_NAME, {
+            autoIncrement: true,
+          });
+        }
       },
     });
 
@@ -284,6 +334,7 @@ export class IndexedDbVfs extends BaseVfs {
       let root: VfsDirNode | null = null;
       let needsRewrite = false;
       let restoredFromPending = false;
+      let migrationBackup: Omit<VfsMigrationBackup, "id"> | null = null;
 
       // A synchronous pagehide snapshot wins over IndexedDB: it was written
       // when the previous page could not wait for the debounced write.
@@ -295,11 +346,22 @@ export class IndexedDbVfs extends BaseVfs {
         } catch {
           parsedPending = null;
         }
+        const pendingVersion = snapshotVersionOf(parsedPending);
         const parsed = deserializeVfs(parsedPending);
         if (parsed.ok) {
           root = parsed.value;
           needsRewrite = true;
           restoredFromPending = true;
+          if (
+            pendingVersion !== null &&
+            pendingVersion < VFS_SNAPSHOT_VERSION
+          ) {
+            migrationBackup = makeMigrationBackup(
+              "snapshot",
+              pendingVersion,
+              parsedPending,
+            );
+          }
         } else {
           console.warn(
             "[vfs] Ignoring an invalid pending snapshot; loading IndexedDB data.",
@@ -328,7 +390,18 @@ export class IndexedDbVfs extends BaseVfs {
           const restored = await hydrateNode(sourceStore, stored.root, 0);
           if (restored && restored.type === "dir") {
             root = restored;
-            needsRewrite = expectedStore !== blobStore.kind;
+            needsRewrite =
+              stored.version < MANIFEST_VERSION ||
+              expectedStore !== blobStore.kind;
+            if (needsRewrite) {
+              // A manifest backup is self-contained: the old blob store may be
+              // replaced or emptied as part of this migration.
+              migrationBackup = makeMigrationBackup(
+                "manifest",
+                stored.version,
+                serializeVfs(restored),
+              );
+            }
           } else {
             console.warn(
               "[vfs] Stored VFS manifest is invalid; seeding a new tree.",
@@ -342,10 +415,18 @@ export class IndexedDbVfs extends BaseVfs {
             needsRewrite = true;
           }
         } else {
+          const rawVersion = snapshotVersionOf(stored);
           const parsed = deserializeVfs(stored);
           if (parsed.ok) {
             root = parsed.value;
             needsRewrite = true;
+            if (rawVersion !== null && rawVersion < VFS_SNAPSHOT_VERSION) {
+              migrationBackup = makeMigrationBackup(
+                "snapshot",
+                rawVersion,
+                stored,
+              );
+            }
           } else {
             console.warn(
               `[vfs] Stored VFS tree is invalid (${parsed.error.message}); seeding a new tree.`,
@@ -370,6 +451,20 @@ export class IndexedDbVfs extends BaseVfs {
         options.onWarning,
       );
       if (needsRewrite) {
+        if (migrationBackup !== null) {
+          try {
+            await db.add(BACKUP_STORE_NAME, migrationBackup);
+          } catch (error) {
+            // No migrated data may be written without a safety copy. The old
+            // manifest/snapshot remains in place for the next startup.
+            throw new Error(
+              `Could not back up the VFS before migration: ${
+                error instanceof Error ? error.message : String(error)
+              }`,
+              { cause: error },
+            );
+          }
+        }
         try {
           await instance.flush();
           if (restoredFromPending) {

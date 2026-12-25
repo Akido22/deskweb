@@ -1,4 +1,4 @@
-# Архитектура DeskWeb — 1.1 и шаг 1 вехи 1.2
+# Архитектура DeskWeb — 1.1 и шаги 1–2 вехи 1.2
 
 DeskWeb — локальное веб-приложение без бэкенда. Обычный рантайм не использует
 сеть, кроме загрузки статики и service worker; установка пакета по URL и
@@ -79,8 +79,9 @@ geometry, создаёт `WindowView`, собирает `AppContext` (`vfs`, `sh
   глубина 16, 1000 узлов), recycle и сериализацию.
 - `MemoryVfs` — копия дерева в памяти; `IndexedDbVfs` — основной бэкенд.
 - IndexedDB БД `deskweb` (для не-Default профиля —
-  `deskweb-profile-<id>`) версии 2: store `fs` с manifest (`kind:
-  "deskweb.vfs.idb"`, `version: 2`, `blobStore`, `root`) под ключом `root`.
+  `deskweb-profile-<id>`) версии 3: store `fs` с manifest (`kind:
+  "deskweb.vfs.idb"`, `version: 3`, `blobStore`, `root`) под ключом `root`,
+  store `backups` для копий перед миграцией и store `blobs` для IDB-fallback.
   Байты адресуются через `BlobStore`: `OpfsBlobStore` держит их в
   `navigator.storage.getDirectory()/deskweb/vfs-<scope>/<blobId>` (scope
   свой для каждой VFS-БД), а `IndexedDbBlobStore` в store `blobs` — fallback
@@ -92,15 +93,19 @@ geometry, создаёт `WindowView`, собирает `AppContext` (`vfs`, `sh
 - Запись debounce 200 мс. `flush()` немедленно пишет дерево и возвращает
   ошибку при сбое; ошибка также передаётся в `onWarning` (`persist-error`).
   Перед unload (`pagehide`/`beforeunload`/`visibilitychange`) вызывается
-  `flushSync()`: актуальный снапшот (JSON, версия 2) сохраняется синхронно в
+  `flushSync()`: актуальный снапшот (JSON, версия 3) сохраняется синхронно в
   `localStorage` под ключом `deskweb.vfs.pending.<dbName>`. При следующем
   запуске `IndexedDbVfs.create()` предпочитает pending-снапшот, пишет его в
   IndexedDB и удаляет ключ. Ошибка/повреждение данных → seed-дерево,
   предупреждение `corrupted`, немедленная перезапись в IndexedDB.
-- Миграции: `VFS_SNAPSHOT_VERSION = 2` (шаг 1 вехи 1.2 его не менял);
-  `registerVfsMigration(from, fn)`. v1 (`content`, строки/data URL) → v2
-  (`data` base64, `mime`). Повторное открытие уже мигрированной БД не
-  запускает миграцию заново.
+- Миграции: `VFS_SNAPSHOT_VERSION = 3`; v3 содержит
+  `format: "deskweb.vfs"` и `encoding: "base64"` у файлов. Цепочка
+  `registerVfsMigration`: v1 (`content`, строки/data URL) → v2 (`data` base64,
+  `mime`) → v3 (явные формат/кодировка, пересчитанный `size`). Перед
+  автоматической миграцией/перезаписью старого snapshot, pending, manifest v2
+  или при смене blob-store в `backups` пишется `VfsMigrationBackup`
+  (`source`, `fromVersion`, `snapshot`). Повторное открытие v3 не запускает
+  миграцию и не создаёт новую копию.
 - Корзина: `C:\.deskweb-recycle`; удаление файлов через File Manager/`del`
   переносит их туда; сброс VFS очищает корзину.
 
@@ -119,9 +124,10 @@ geometry, создаёт `WindowView`, собирает `AppContext` (`vfs`, `sh
 - `deskweb.wm.layout` — раскладка WM v2 (`desktopId`, `args`, `desktops`,
   `activeDesktopId`), запись с debounce; `deskweb.shell.history`,
   `deskweb.shell.state`, `deskweb.notepad.recent` — синхронные ключи.
-- Backup: `exportJson()` (VFS snapshot v2) → скачивание
+- Backup: `exportJson()` (VFS snapshot v3) → скачивание
   `deskweb-backup.json`; restore — `importJson` + `flush()` с возвратом
-  ошибки в Settings. Reset VFS импортирует seed из свежего `MemoryVfs`.
+  ошибки в Settings. Старые v1/v2 backup-файлы импортируются через цепочку
+  миграций. Reset VFS импортирует seed из свежего `MemoryVfs`.
 
 ## Событийная модель и i18n
 

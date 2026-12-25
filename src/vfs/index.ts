@@ -11,6 +11,8 @@ export {
   RECYCLE_DIR_NAME,
   RECYCLE_ROOT_PATH,
   ROOT_PATH,
+  VFS_SNAPSHOT_ENCODING,
+  VFS_SNAPSHOT_FORMAT,
   VFS_SNAPSHOT_VERSION,
   VfsOperationError,
 } from "./types";
@@ -34,12 +36,14 @@ export {
   deserializeVfs,
   migrateVfsSnapshot,
   migrateVfsV1ToV2,
+  migrateVfsV2ToV3,
   registerVfsMigration,
   serializeVfs,
 } from "./memory";
 export type { VfsSnapshotMigration } from "./memory";
-export { IndexedDbVfs } from "./idb";
+export { IndexedDbVfs, VFS_MIGRATION_BACKUP_KIND } from "./idb";
 export type { IndexedDbVfsOptions, VfsPersistenceWarning } from "./idb";
+export type { VfsMigrationBackup } from "./idb";
 export {
   IndexedDbBlobStore,
   isValidBlobId,

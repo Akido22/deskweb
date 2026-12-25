@@ -4,6 +4,9 @@ import { openDB } from "idb";
 import {
   IndexedDbVfs,
   MemoryVfs,
+  VFS_MIGRATION_BACKUP_KIND,
+  VFS_SNAPSHOT_ENCODING,
+  VFS_SNAPSHOT_FORMAT,
   VFS_SNAPSHOT_VERSION,
   VfsOperationError,
   deserializeVfs,
@@ -13,7 +16,9 @@ import {
   type Result,
   type Vfs,
   type VfsError,
+  type VfsMigrationBackup,
 } from "../src/vfs";
+import { encodeBase64, encodeUtf8 } from "../src/vfs/binary";
 
 type DisposableVfs = Vfs & { dispose?: () => Promise<void> };
 
@@ -278,7 +283,7 @@ describe.each(backends)("$name", ({ create }) => {
     expect(valueOf(await restored.readFile("C:\\DIR\\b.txt"))).toBe("world");
   });
 
-  it("uses snapshot version 2, rejects unknown versions and runs migrations", async () => {
+  it("uses snapshot version 3, rejects unknown versions and runs migrations", async () => {
     const vfs = await create();
     expect((await vfs.writeFile("C:\\a.txt", "hello")).ok).toBe(true);
     const snapshot = JSON.parse(valueOf(await vfs.exportJson())) as Record<
@@ -286,24 +291,25 @@ describe.each(backends)("$name", ({ create }) => {
       unknown
     >;
     expect(snapshot["version"]).toBe(VFS_SNAPSHOT_VERSION);
+    expect(snapshot["format"]).toBe(VFS_SNAPSHOT_FORMAT);
     expect(deserializeVfs(snapshot).ok).toBe(true);
     expect(deserializeVfs({ ...snapshot, version: 0 }).ok).toBe(false);
     expect(deserializeVfs({ ...snapshot, version: 99 }).ok).toBe(false);
 
-    const unregister = registerVfsMigration(2, (value) => ({
+    const unregister = registerVfsMigration(3, (value) => ({
       ...value,
-      version: 3,
+      version: 4,
     }));
     try {
-      const migrated = migrateVfsSnapshot(snapshot, 3);
+      const migrated = migrateVfsSnapshot(snapshot, 4);
       expect(migrated.ok).toBe(true);
       if (migrated.ok) {
-        expect(migrated.value["version"]).toBe(3);
+        expect(migrated.value["version"]).toBe(4);
       }
     } finally {
       unregister();
     }
-    expect(migrateVfsSnapshot(snapshot, 3).ok).toBe(false);
+    expect(migrateVfsSnapshot(snapshot, 4).ok).toBe(false);
   });
 
   it("migrates v1 snapshots and turns data-URL PNG files into bytes", () => {
@@ -407,6 +413,98 @@ describe.each(backends)("$name", ({ create }) => {
   });
 });
 
+describe("VFS v3 snapshot migration", () => {
+  it("migrates v2 snapshots to v3 while preserving text and binary files", () => {
+    const text = "Привет, VFS 3";
+    const binary = new Uint8Array([0, 1, 2, 127, 128, 254, 255]);
+    const v2 = {
+      version: 2,
+      root: {
+        type: "dir",
+        name: "c:",
+        mtime: 1,
+        children: [
+          {
+            type: "file",
+            name: "NOTE.TXT",
+            data: encodeBase64(encodeUtf8(text)),
+            mime: "text/plain;charset=utf-8",
+            size: 999,
+            mtime: 2,
+          },
+          {
+            type: "file",
+            name: "PIX.BIN",
+            data: encodeBase64(binary),
+            mime: "application/x-v3-test",
+            size: 1,
+            mtime: 3,
+          },
+          {
+            type: "dir",
+            name: "SUB",
+            mtime: 4,
+            children: [
+              {
+                type: "file",
+                name: "DEEP.TXT",
+                data: encodeBase64(encodeUtf8("deep")),
+                mime: "text/plain;charset=utf-8",
+                size: 4,
+                mtime: 5,
+              },
+            ],
+          },
+        ],
+      },
+    };
+
+    const migrated = migrateVfsSnapshot(v2);
+    expect(migrated.ok).toBe(true);
+    if (!migrated.ok) {
+      return;
+    }
+    expect(migrated.value["version"]).toBe(3);
+    expect(migrated.value["format"]).toBe(VFS_SNAPSHOT_FORMAT);
+    const migratedRoot = migrated.value["root"] as {
+      children: Array<Record<string, unknown>>;
+    };
+    const migratedNote = migratedRoot.children.find(
+      (child) => child["name"] === "NOTE.TXT",
+    );
+    expect(migratedNote?.["encoding"]).toBe(VFS_SNAPSHOT_ENCODING);
+    expect(migratedNote?.["size"]).toBe(encodeUtf8(text).byteLength);
+    expect(migrateVfsSnapshot(migrated.value)).toEqual(migrated);
+
+    const parsed = deserializeVfs(v2);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) {
+      return;
+    }
+    const note = parsed.value.children.get("note.txt");
+    const picture = parsed.value.children.get("pix.bin");
+    const sub = parsed.value.children.get("sub");
+    expect(note?.type).toBe("file");
+    if (note?.type === "file") {
+      expect(new TextDecoder().decode(note.data)).toBe(text);
+      expect(note.mime).toBe("text/plain;charset=utf-8");
+    }
+    expect(picture?.type).toBe("file");
+    if (picture?.type === "file") {
+      expect(Array.from(picture.data)).toEqual(Array.from(binary));
+      expect(picture.mime).toBe("application/x-v3-test");
+    }
+    expect(sub?.type).toBe("dir");
+    if (sub?.type === "dir") {
+      const deep = sub.children.get("deep.txt");
+      expect(deep?.type).toBe("file");
+      if (deep?.type === "file") {
+        expect(new TextDecoder().decode(deep.data)).toBe("deep");
+      }
+    }
+  });
+});
+
 describe("IndexedDbVfs persistence", () => {
   it("persists a tree across database instances", async () => {
     const dbName = nextDbName();
@@ -436,7 +534,7 @@ describe("IndexedDbVfs persistence", () => {
     ).toBe(true);
     await (vfs as IndexedDbVfs).flush();
 
-    const db = await openDB(dbName, 2);
+    const db = await openDB(dbName, 3);
     try {
       const manifest: unknown = await db.get("fs", "root");
       expect((manifest as { kind?: string } | undefined)?.kind).toBe(
@@ -466,7 +564,7 @@ describe("IndexedDbVfs persistence", () => {
     }
   });
 
-  it("migrates a schema v1 database snapshot to the v2 manifest", async () => {
+  it("backs up a schema v1 database snapshot and migrates it to the v3 manifest", async () => {
     const dbName = nextDbName();
     const legacy = await openDB(dbName, 1, {
       upgrade(database) {
@@ -510,12 +608,22 @@ describe("IndexedDbVfs persistence", () => {
       Array.from(new Uint8Array(valueOf(await vfs.readBinary("C:\\PIC.PNG")))),
     ).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
-    const db = await openDB(dbName, 2);
+    const db = await openDB(dbName, 3);
     try {
       const manifest: unknown = await db.get("fs", "root");
-      expect((manifest as { kind?: string } | undefined)?.kind).toBe(
-        "deskweb.vfs.idb",
-      );
+      expect(manifest).toMatchObject({
+        kind: "deskweb.vfs.idb",
+        version: 3,
+        blobStore: "indexeddb",
+      });
+      const backups = (await db.getAll("backups")) as VfsMigrationBackup[];
+      expect(backups).toHaveLength(1);
+      expect(backups[0]).toMatchObject({
+        kind: VFS_MIGRATION_BACKUP_KIND,
+        source: "snapshot",
+        fromVersion: 1,
+      });
+      expect(backups[0]?.snapshot).toMatchObject({ version: 1 });
     } finally {
       db.close();
     }
@@ -564,6 +672,72 @@ describe("IndexedDbVfs persistence", () => {
     const third = await IndexedDbVfs.create({ dbName });
     createdVfs.push(third);
     expect(valueOf(await third.readFile("C:\\KEEP.TXT"))).toBe("kept");
+  });
+
+  it("backs up a v2 manifest before migrating to v3 and migrates only once", async () => {
+    const dbName = nextDbName();
+    const text = "legacy text";
+    const binary = new Uint8Array([0, 255, 1, 254, 128]);
+    const first = await IndexedDbVfs.create({ dbName });
+    createdVfs.push(first);
+    expect((await first.writeFile("C:\\LEGACY.TXT", text)).ok).toBe(true);
+    expect(
+      (
+        await first.writeBinary("C:\\LEGACY.BIN", binary, {
+          mime: "application/x-legacy",
+        })
+      ).ok,
+    ).toBe(true);
+    await first.flush();
+    await first.dispose();
+
+    let db = await openDB(dbName, 3);
+    const current = (await db.get("fs", "root")) as Record<string, unknown>;
+    const legacy: Record<string, unknown> = { ...current, version: 2 };
+    delete legacy["blobStore"];
+    await db.put("fs", legacy, "root");
+    db.close();
+
+    const migrated = await IndexedDbVfs.create({ dbName });
+    createdVfs.push(migrated);
+    db = await openDB(dbName, 3);
+    try {
+      expect(await db.get("fs", "root")).toMatchObject({
+        kind: "deskweb.vfs.idb",
+        version: 3,
+        blobStore: "indexeddb",
+      });
+      const backups = (await db.getAll("backups")) as VfsMigrationBackup[];
+      expect(backups).toHaveLength(1);
+      expect(backups[0]).toMatchObject({
+        kind: VFS_MIGRATION_BACKUP_KIND,
+        source: "manifest",
+        fromVersion: 2,
+      });
+      expect(backups[0]?.snapshot).toMatchObject({
+        format: VFS_SNAPSHOT_FORMAT,
+        version: 3,
+      });
+      expect(JSON.stringify(backups[0]?.snapshot)).toContain("LEGACY.BIN");
+    } finally {
+      db.close();
+    }
+
+    await migrated.dispose();
+    const reopened = await IndexedDbVfs.create({ dbName });
+    createdVfs.push(reopened);
+    expect(valueOf(await reopened.readFile("C:\\LEGACY.TXT"))).toBe(text);
+    expect(
+      Array.from(
+        new Uint8Array(valueOf(await reopened.readBinary("C:\\LEGACY.BIN"))),
+      ),
+    ).toEqual(Array.from(binary));
+    db = await openDB(dbName, 3);
+    try {
+      expect(await db.count("backups")).toBe(1);
+    } finally {
+      db.close();
+    }
   });
 
   it("restores a synchronous pending snapshot after an immediate reload", async () => {
@@ -621,7 +795,7 @@ describe("IndexedDbVfs persistence", () => {
     await first.flush();
     await first.dispose();
 
-    const db = await openDB(dbName, 2);
+    const db = await openDB(dbName, 3);
     await db.put("fs", { version: 99, root: {} }, "root");
     db.close();
 
@@ -639,7 +813,7 @@ describe("IndexedDbVfs persistence", () => {
       true,
     );
 
-    const healed = await openDB(dbName, 2);
+    const healed = await openDB(dbName, 3);
     try {
       const manifest: unknown = await healed.get("fs", "root");
       expect((manifest as { kind?: string } | undefined)?.kind).toBe(
