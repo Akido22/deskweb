@@ -15,6 +15,21 @@ import {
   type FileClipboardEntry,
 } from "../kernel/file-clipboard";
 import { setFileDragData } from "../kernel/file-drag";
+import {
+  chooseHostFolder,
+  clearHostFolderMount,
+  getHostPermission,
+  hostFolderPath,
+  listHostDirectory,
+  loadHostFolderMount,
+  readHostFile,
+  supportsHostFolders,
+  writeHostFile,
+  type HostEntry,
+  type HostFolderMount,
+  type HostMountMode,
+  type HostPermission,
+} from "../vfs/host-folder";
 
 const PREVIEW_IMAGE_PATTERN = /\.(png|jpe?g|gif|webp)$/i;
 const IMAGE_PREVIEW_MIME: Readonly<Record<ImageKind, string>> = {
@@ -209,6 +224,77 @@ export const fileManagerApp: AppDefinition = {
     );
     toolbar.append(navigationRow, pathLabel, actionRow, importInput);
 
+    const hostPanel = document.createElement("div");
+    hostPanel.className = "fm-host";
+
+    const hostControls = document.createElement("div");
+    hostControls.className = "fm-toolbar-row fm-host-controls";
+
+    const hostModeLabel = document.createElement("label");
+    hostModeLabel.className = "fm-host-mode-label";
+    const hostModeText = document.createElement("span");
+    const hostModeSelect = document.createElement("select");
+    hostModeSelect.className = "fm-host-mode";
+    for (const mode of ["read", "readwrite"] as const) {
+      const option = document.createElement("option");
+      option.value = mode;
+      hostModeSelect.append(option);
+    }
+    hostModeLabel.append(hostModeText, hostModeSelect);
+
+    const hostMountButton = document.createElement("button");
+    hostMountButton.type = "button";
+    hostMountButton.className = "app-button fm-host-mount";
+
+    const hostAccessButton = document.createElement("button");
+    hostAccessButton.type = "button";
+    hostAccessButton.className = "app-button fm-host-access";
+    hostAccessButton.hidden = true;
+
+    const hostUnmountButton = document.createElement("button");
+    hostUnmountButton.type = "button";
+    hostUnmountButton.className = "app-button fm-host-unmount";
+    hostUnmountButton.hidden = true;
+
+    hostControls.append(
+      hostModeLabel,
+      hostMountButton,
+      hostAccessButton,
+      hostUnmountButton,
+    );
+
+    const hostPath = document.createElement("div");
+    hostPath.className = "fm-host-path";
+    const hostStatus = document.createElement("div");
+    hostStatus.className = "fm-host-status";
+    hostStatus.setAttribute("role", "status");
+
+    const hostBrowser = document.createElement("div");
+    hostBrowser.className = "fm-host-browser";
+    hostBrowser.hidden = true;
+    const hostBrowserRow = document.createElement("div");
+    hostBrowserRow.className = "fm-toolbar-row";
+    const hostUpButton = document.createElement("button");
+    hostUpButton.type = "button";
+    hostUpButton.className = "app-button fm-host-up";
+    const hostUploadButton = document.createElement("button");
+    hostUploadButton.type = "button";
+    hostUploadButton.className = "app-button fm-host-upload";
+    const hostUploadInput = document.createElement("input");
+    hostUploadInput.type = "file";
+    hostUploadInput.multiple = true;
+    hostUploadInput.className = "fm-host-upload-input";
+    hostUploadInput.hidden = true;
+    hostBrowserRow.append(hostUpButton, hostUploadButton, hostUploadInput);
+    const hostList = document.createElement("div");
+    hostList.className = "fm-host-list";
+    const hostPreview = document.createElement("div");
+    hostPreview.className = "fm-host-preview";
+    hostPreview.hidden = true;
+    hostBrowser.append(hostBrowserRow, hostList, hostPreview);
+    hostPanel.append(hostControls, hostPath, hostStatus, hostBrowser);
+    toolbar.append(hostPanel);
+
     const body = document.createElement("div");
     body.className = "fm-body";
 
@@ -329,6 +415,12 @@ export const fileManagerApp: AppDefinition = {
     let previewGeneration = 0;
     let previewLabel: (() => string) | null = null;
     let previewObjectUrl: string | null = null;
+    let hostMount: HostFolderMount | null = null;
+    let hostAccess: HostPermission = "prompt";
+    let hostSegments: string[] = [];
+    let hostEntries: HostEntry[] = [];
+    let hostPreviewUrl: string | null = null;
+    let hostMessage: (() => string) | null = null;
 
     let dragging: { entry: DirEntry; path: string } | null = null;
     let dropTarget: HTMLElement | null = null;
@@ -770,6 +862,248 @@ export const fileManagerApp: AppDefinition = {
       }
       currentPath = normalized.value;
       await refresh();
+    };
+
+    const releaseHostPreview = (): void => {
+      if (
+        hostPreviewUrl !== null &&
+        typeof URL !== "undefined" &&
+        typeof URL.revokeObjectURL === "function"
+      ) {
+        URL.revokeObjectURL(hostPreviewUrl);
+      }
+      hostPreviewUrl = null;
+      hostPreview.replaceChildren();
+      hostPreview.hidden = true;
+    };
+
+    const renderHostList = (): void => {
+      hostList.replaceChildren();
+      hostList.setAttribute("aria-label", t("fm.host.files"));
+      if (hostMount === null || hostAccess !== "granted") {
+        return;
+      }
+      if (hostEntries.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "fm-host-empty";
+        empty.textContent = t("fm.host.empty");
+        hostList.append(empty);
+        return;
+      }
+      for (const entry of hostEntries) {
+        const row = document.createElement("button");
+        row.type = "button";
+        row.className = "fm-host-entry";
+        row.dataset["name"] = entry.name;
+        row.dataset["kind"] = entry.kind;
+        row.textContent = `${entry.kind === "dir" ? "📁" : "📄"} ${entry.name}`;
+        row.addEventListener("click", () => {
+          if (entry.kind === "dir") {
+            hostSegments.push(entry.name);
+            releaseHostPreview();
+            void refreshHost();
+          } else {
+            void showHostFile(entry.name);
+          }
+        });
+        hostList.append(row);
+      }
+    };
+
+    const renderHostUi = (): void => {
+      const supported = supportsHostFolders();
+      hostModeText.textContent = t("fm.host.mode");
+      hostModeSelect.setAttribute("aria-label", t("fm.host.modeAria"));
+      hostModeSelect.options[0].textContent = t("fm.host.mode.read");
+      hostModeSelect.options[1].textContent = t("fm.host.mode.readwrite");
+      hostModeSelect.disabled = !supported || hostMount !== null;
+      hostMountButton.disabled = !supported;
+      hostMountButton.textContent = t(
+        hostMount === null ? "fm.host.mount" : "fm.host.change",
+      );
+      hostUnmountButton.hidden = hostMount === null;
+      hostUnmountButton.disabled = !supported;
+      hostUnmountButton.textContent = t("fm.host.unmount");
+      hostAccessButton.hidden =
+        hostMount === null || hostAccess === "granted" || !supported;
+      hostAccessButton.textContent = t("fm.host.grant");
+      hostUpButton.textContent = t("fm.up");
+      hostUpButton.disabled = hostSegments.length === 0;
+      hostUploadButton.textContent = t("fm.host.upload");
+      hostUploadButton.hidden =
+        hostMount === null ||
+        hostAccess !== "granted" ||
+        hostMount.mode !== "readwrite";
+      hostUploadInput.setAttribute("aria-label", t("fm.host.upload"));
+      if (!supported) {
+        hostPath.textContent = t("fm.host.path.none");
+        hostStatus.textContent = t("fm.host.unsupported");
+        hostBrowser.hidden = true;
+        return;
+      }
+      if (hostMount === null) {
+        hostPath.textContent = t("fm.host.path.none");
+        hostStatus.textContent = hostMessage
+          ? hostMessage()
+          : t("fm.host.hint");
+        hostBrowser.hidden = true;
+        return;
+      }
+      hostModeSelect.value = hostMount.mode;
+      hostPath.textContent = t("fm.host.path", {
+        path: hostFolderPath(hostMount.name, hostSegments),
+      });
+      hostBrowser.hidden = hostAccess !== "granted";
+      if (hostAccess !== "granted") {
+        hostStatus.textContent =
+          hostAccess === "denied"
+            ? t("fm.host.denied")
+            : t("fm.host.needAccess");
+        return;
+      }
+      hostStatus.textContent = hostMessage
+        ? hostMessage()
+        : t("fm.host.items", { count: hostEntries.length });
+    };
+
+    const refreshHost = async (
+      message: (() => string) | null = null,
+    ): Promise<void> => {
+      if (hostMount === null || hostAccess !== "granted") {
+        hostEntries = [];
+        hostMessage = null;
+        releaseHostPreview();
+        renderHostList();
+        renderHostUi();
+        return;
+      }
+      const result = await listHostDirectory(hostMount, hostSegments);
+      releaseHostPreview();
+      if (!result.ok) {
+        hostEntries = [];
+        hostMessage = () =>
+          t("fm.host.readFailed", { message: result.error.message });
+        renderHostList();
+        renderHostUi();
+        return;
+      }
+      hostEntries = result.value;
+      hostMessage = message;
+      renderHostList();
+      renderHostUi();
+    };
+
+    const showHostFile = async (name: string): Promise<void> => {
+      if (hostMount === null) {
+        return;
+      }
+      const result = await readHostFile(hostMount, hostSegments, name);
+      releaseHostPreview();
+      if (!result.ok) {
+        hostPreview.textContent = t("fm.host.readFailed", {
+          message: result.error.message,
+        });
+        hostPreview.hidden = false;
+        return;
+      }
+      try {
+        const bytes = new Uint8Array(await result.value.blob.arrayBuffer());
+        const kind = detectImageKind(bytes);
+        if (kind && typeof URL.createObjectURL === "function") {
+          hostPreviewUrl = URL.createObjectURL(result.value.blob);
+          const image = document.createElement("img");
+          image.className = "fm-preview-image";
+          image.alt = name;
+          image.src = hostPreviewUrl;
+          hostPreview.replaceChildren(image);
+        } else {
+          const previewLimit = 64 * 1024;
+          const text = new TextDecoder().decode(
+            bytes.subarray(0, previewLimit),
+          );
+          hostPreview.textContent =
+            bytes.byteLength > previewLimit ? `${text}\n…` : text;
+        }
+      } catch (error) {
+        hostPreview.textContent = t("fm.host.readFailed", {
+          message: error instanceof Error ? error.message : String(error),
+        });
+      }
+      hostPreview.hidden = false;
+    };
+
+    const uniqueHostName = (rawName: string, existing: Set<string>): string => {
+      const safe = sanitizeImportName(rawName);
+      if (!existing.has(safe.toLowerCase())) {
+        return safe;
+      }
+      const dot = safe.lastIndexOf(".");
+      const extension = dot > 0 ? safe.slice(dot) : "";
+      const base = extension ? safe.slice(0, dot) : safe;
+      for (let index = 1; index < 1000; index += 1) {
+        const suffix = `-${index}`;
+        const candidate = `${base.slice(0, Math.max(1, MAX_NAME_LENGTH - extension.length - suffix.length))}${suffix}${extension}`;
+        if (!existing.has(candidate.toLowerCase())) {
+          return candidate;
+        }
+      }
+      return `${base.slice(0, 48)}-${Date.now()}${extension}`.slice(
+        0,
+        MAX_NAME_LENGTH,
+      );
+    };
+
+    const uploadHostFiles = async (files: File[]): Promise<void> => {
+      if (
+        hostMount === null ||
+        hostMount.mode !== "readwrite" ||
+        hostAccess !== "granted"
+      ) {
+        return;
+      }
+      const existing = new Set(
+        hostEntries.map((entry) => entry.name.toLowerCase()),
+      );
+      let uploaded = 0;
+      for (const file of files) {
+        const name = uniqueHostName(file.name, existing);
+        const result = await writeHostFile(
+          hostMount,
+          hostSegments,
+          name,
+          file,
+          { overwrite: false },
+        );
+        if (result.ok) {
+          uploaded += 1;
+          existing.add(name.toLowerCase());
+        }
+      }
+      await refreshHost(
+        uploaded > 0
+          ? () => t("fm.host.uploaded", { count: uploaded })
+          : () => t("fm.host.uploadFailed"),
+      );
+    };
+
+    const initHost = async (): Promise<void> => {
+      renderHostUi();
+      if (!supportsHostFolders()) {
+        return;
+      }
+      hostMount = await loadHostFolderMount();
+      if (hostMount === null) {
+        renderHostUi();
+        return;
+      }
+      hostModeSelect.value = hostMount.mode;
+      hostAccess = await getHostPermission(hostMount);
+      if (hostAccess === "granted") {
+        await refreshHost();
+      } else {
+        renderHostList();
+        renderHostUi();
+      }
     };
 
     const availableImportName = async (name: string): Promise<string> => {
@@ -1454,6 +1788,85 @@ export const fileManagerApp: AppDefinition = {
       }
     });
 
+    hostMountButton.addEventListener("click", () => {
+      void (async () => {
+        const mode: HostMountMode =
+          hostModeSelect.value === "readwrite" ? "readwrite" : "read";
+        const result = await chooseHostFolder(mode);
+        if (!result.ok) {
+          if (result.error !== "cancelled") {
+            hostMessage = () =>
+              t(
+                result.error === "unsupported"
+                  ? "fm.host.unsupported"
+                  : result.error === "denied"
+                    ? "fm.host.denied"
+                    : "fm.host.mountFailed",
+              );
+            renderHostUi();
+          }
+          return;
+        }
+        hostMount = result.mount;
+        hostAccess = result.permission;
+        hostSegments = [];
+        hostEntries = [];
+        releaseHostPreview();
+        await refreshHost(() =>
+          t("fm.host.mounted", { name: result.mount.name }),
+        );
+      })();
+    });
+
+    hostAccessButton.addEventListener("click", () => {
+      void (async () => {
+        if (hostMount === null) {
+          return;
+        }
+        hostAccess = await getHostPermission(hostMount, true);
+        if (hostAccess === "granted") {
+          await refreshHost(() => t("fm.host.accessGranted"));
+        } else {
+          hostMessage = null;
+          renderHostUi();
+        }
+      })();
+    });
+
+    hostUnmountButton.addEventListener("click", () => {
+      void (async () => {
+        await clearHostFolderMount();
+        hostMount = null;
+        hostAccess = "prompt";
+        hostSegments = [];
+        hostEntries = [];
+        hostMessage = null;
+        releaseHostPreview();
+        renderHostList();
+        renderHostUi();
+      })();
+    });
+
+    hostUpButton.addEventListener("click", () => {
+      if (hostSegments.length === 0) {
+        return;
+      }
+      hostSegments.pop();
+      releaseHostPreview();
+      void refreshHost();
+    });
+
+    hostUploadButton.addEventListener("click", () => {
+      hostUploadInput.click();
+    });
+    hostUploadInput.addEventListener("change", () => {
+      const files = Array.from(hostUploadInput.files ?? []);
+      hostUploadInput.value = "";
+      if (files.length > 0) {
+        void uploadHostFiles(files);
+      }
+    });
+
     dialogOk.addEventListener("click", () => {
       void confirmDialog();
     });
@@ -1504,6 +1917,7 @@ export const fileManagerApp: AppDefinition = {
     document.addEventListener("keydown", onDocumentKeyDown);
 
     void refresh();
+    void initHost();
     return {
       root,
       dispose() {
@@ -1511,6 +1925,7 @@ export const fileManagerApp: AppDefinition = {
         document.removeEventListener("keydown", onDocumentKeyDown);
         unsubscribeFileClipboard();
         releasePreviewUrl();
+        releaseHostPreview();
       },
       onLanguageChange: () => {
         upButton.textContent = t("fm.up");
@@ -1561,6 +1976,8 @@ export const fileManagerApp: AppDefinition = {
           dialogOk.textContent = t("fm.openWith");
         }
         status.textContent = renderStatus();
+        renderHostUi();
+        renderHostList();
         if (previewLabel) {
           preview.textContent = previewLabel();
         }

@@ -248,6 +248,13 @@ export function profileDappDbName(
     : `deskweb-dapps-profile-${profileId}`;
 }
 
+/** IndexedDB database name used by mounted host folders of a profile. */
+export function profileHostDbName(
+  profileId: string = getActiveProfileId(),
+): string {
+  return `${profileVfsDbName(profileId)}-host`;
+}
+
 /** Prefix under which every key of a profile lives (empty for default). */
 export function profileKeyPrefix(
   profileId: string = getActiveProfileId(),
@@ -354,6 +361,11 @@ export function removeProfileData(id: string, storage?: Storage): void {
   }
   try {
     indexedDb?.deleteDatabase(`deskweb-dapps-profile-${id}`);
+  } catch {
+    // Best effort cleanup only.
+  }
+  try {
+    indexedDb?.deleteDatabase(`deskweb-profile-${id}-host`);
   } catch {
     // Best effort cleanup only.
   }

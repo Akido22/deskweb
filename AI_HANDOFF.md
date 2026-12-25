@@ -11,9 +11,10 @@
 > `.dapp`, права, песочница/RPC, Settings UI и additive SDK 1.1. Все 7 шагов
 > вехи 1.1 выполнены; тег `v1.1.0`, ветка `release/1.1.0-beige` и `main`
 > запушены, GitHub Pages показывает 1.1.0. В ветке `release/1.2.0-amber`
-> выполнены шаги 1–2/7 вехи 1.2 (OPFS blob-store; VFS v3 и миграция); версия,
-> CHANGELOG и тег пока остаются от 1.1.0, шаги 3–7 не начаты. История 1.0
-> «Beige» и план 1.2–2.3 сохранены ниже и в `docs/ROADMAP.md`.
+> выполнены шаги 1–3/7 вехи 1.2 (OPFS blob-store; VFS v3 и миграция; File
+> System Access); версия, CHANGELOG и тег пока остаются от 1.1.0, шаги 4–7 не
+> начаты. История 1.0 «Beige» и план 1.2–2.3 сохранены ниже и в
+> `docs/ROADMAP.md`.
 
 > Детали 1.1: формат/парсер — `docs/DAPP_FORMAT.md`, реестр и storage —
 > `docs/DAPP_REGISTRY.md`, права — `docs/DAPP_PERMISSIONS.md`, песочница и
@@ -197,7 +198,22 @@
   существующие migration-тесты обновлены под v3. `pnpm check` — 486
   unit-тестов (27 файлов), `pnpm build` — зелёный; дополнительно
   `pnpm verify:acceptance` (Chromium) — 352/352 проверок. Версия, CHANGELOG и
-  тег не менялись; шаги 3–7 не начаты.
+  тег не менялись.
+
+- **Шаг 3 (File System Access API) — сделан.** `src/vfs/host-folder.ts`:
+  feature gate `showDirectoryPicker`, выбор реальной папки в режимах
+  `read`/`readwrite`, сохранение handle в профильной IndexedDB
+  `<vfs-db>-host`, `queryPermission`/`requestPermission`, листинг, чтение и
+  запись. В File Manager — панель `.fm-host`: путь `Host: <папка>\...`,
+  переключатель режима, повторный запрос доступа, отключение, навигация и
+  просмотр файлов; копирование файлов в реальную папку доступно только в
+  read-write. Без API кнопка disabled и показывается понятная причина.
+  `profileHostDbName`/`removeProfileData` очищают host-БД при удалении
+  профиля. EN/RU и `role="status"`. 1 unit-тест
+  (`tests/host-folder.test.ts`); `pnpm check` — 487 unit-тестов (28 файлов),
+  `pnpm build` — зелёный; существующий Chromium acceptance — 352/352. Новых
+  E2E нет; нативный picker вручную не проверялся. Версия, CHANGELOG и тег не
+  менялись; шаги 4–7 не начаты.
 
 ## 1. Суть проекта
 
@@ -209,7 +225,7 @@ DeskWeb — локальное ретро-«ОС» в браузере: BIOS-з�
 
 - Репозиторий: `D:\ProgramFiles\ProjectDir\LLMProjectDir\deskweb-os\deskweb`
 - Текущая ветка: `release/1.2.0-amber` (от `v1.1.0`; 1.1.0 выпущен;
-  1.2 «VFS 2» — шаги 1–2/7 выполнены, шаги 3–7 не начаты; шаги и тестовая
+  1.2 «VFS 2» — шаги 1–3/7 выполнены, шаги 4–7 не начаты; шаги и тестовая
   политика в `docs/ROADMAP.md`)
 - Последний релиз: тег `v1.1.0` (предыдущий — `v1.0.0`)
 - Версия: `1.1.0`; кодовое имя: `«Amber»`; App SDK 1.1.0 (additive к v1)
@@ -249,8 +265,8 @@ Firefox; 32 a11y-проверки (7 экранов, 0 axe-нарушений); 
 (`chromium`/`firefox`); для Chromium можно задать `CHROME_PATH`, для Firefox
 используется Playwright-сборка (или `FIREFOX_PATH`).
 
-Текущая ветка после шагов 1–2 вехи 1.2: `pnpm check` — **486 unit-тестов
-(27 файлов)**, `pnpm build` — зелёный; `pnpm verify:acceptance` (Chromium) —
+Текущая ветка после шагов 1–3 вехи 1.2: `pnpm check` — **487 unit-тестов
+(28 файлов)**, `pnpm build` — зелёный; `pnpm verify:acceptance` (Chromium) —
 352 проверки. Firefox, a11y/perf/offline — шаг 7.
 
 Production/PWA:
@@ -279,6 +295,11 @@ service worker; offline-режим после первой загрузки по
   `deskweb/vfs-<scope>` через `OpfsBlobStore` при поддержке, иначе store
   `blobs` через `IndexedDbBlobStore`; маркер `blobStore` в манифесте;
   debounce 200 мс).
+- File System Access: смонтированная реальная папка не подменяет VFS-пути.
+  `host-folder.ts` хранит handle в профильной БД `<vfs-db>-host`; File Manager
+  показывает путь, режим, запрашивает доступ и читает/листит реальную папку, а
+  в read-write копирует в неё новые файлы. Без `showDirectoryPicker` панель
+  остаётся disabled с объяснением.
 - Shell: `;`, `&&`, `|`, `>`, кавычки, история (100 записей), Tab-дополнение,
   `help`, `cls`, `ver`, `about`, `exit`, `dir`, `cd`, `mkdir`, `type`, `echo`,
   `del`, `copy`, `move`, `run`, `win`, `exportfs`, `importfs`, `ren`, `tree`,
@@ -413,8 +434,8 @@ service worker; offline-режим после первой загрузки по
 - `src/boot/` — загрузка, BIOS POST, логотип, skip/auto-continue.
 - `src/vfs/` — VFS-типы/лимиты, бинарные хелперы, `MemoryVfs`, `IndexedDbVfs`
   (manifest v3 в IndexedDB + `BlobStore`: `OpfsBlobStore`/`IndexedDbBlobStore`,
-  store `backups` для копий миграции), recycle-хранилище, реестр миграций
-  снапшотов.
+  store `backups` для копий миграции), `host-folder.ts` (реальная папка через
+  File System Access), recycle-хранилище, реестр миграций снапшотов.
 - `src/shell/` — парсер, команды, история, `TerminalIO`, completion, clipboard,
   `state.ts` (сохранённые env/aliases).
 - `src/wm/` — окна, desktop, taskbar, Start menu, layout, контекстные меню,
@@ -557,6 +578,11 @@ store `backups`. При будущей схеме v4 зарегистрируй 
   БД свой); UI для их просмотра пока нет. Raw snapshot старой версии или
   inline-v3 снимок из manifest/backup можно восстановить через импорт
   backup-файла (`restoreVfsFromBackup`/`importJson`).
+- Host-папка: браузер отдаёт только имя выбранной папки и относительный путь
+  внутри неё (не полный путь ОС); read-write умеет создавать/копировать новые
+  файлы с уникальными именами, но пока не перезаписывает, не переименовывает и
+  не удаляет существующие файлы на диске. Нативный picker не проверяется
+  автоматическими тестами.
 - Виртуальных столов не больше 9; удаление стола закрывает его окна. При
   выключенном `restoreSession` окна не создаются, но сохранённая раскладка не
   стирается.
@@ -611,12 +637,13 @@ store `backups`. При будущей схеме v4 зарегистрируй 
 5. **После 1.0 — 1.1 → 2.3:** подробный план, оценки и сроки —
    `docs/ROADMAP.md`. Веха 1.1 (`.dapp`, permissions, песочница, SDK 1.1)
    завершена: 7/7 шагов, релиз 1.1.0 «Amber», тег `v1.1.0`, Pages проверен.
-   Следующая веха — 1.2 «VFS 2»: шаги 1–2/7 выполнены (OPFS blob-store;
-   VFS v3, цепочка миграций и backup), шаги 3–7 не начаты; ветка
-   `release/1.2.0-amber` создана от `v1.1.0`. Тестовая политика 1.2 —
-   минимальная (1–2 unit-теста на шаг + один E2E в шаге 7). Далее 1.3
-   Workspace UX, 1.4 Terminal 2.0, 1.5 скин Windows 3.11, 1.7 локальные
-   аккаунты и шифрование, 2.1–2.3 Server Edition и синхронизация.
+   Следующая веха — 1.2 «VFS 2»: шаги 1–3/7 выполнены (OPFS blob-store;
+   VFS v3, цепочка миграций и backup; File System Access), шаги 4–7 не
+   начаты; ветка `release/1.2.0-amber` создана от `v1.1.0`. Тестовая
+   политика 1.2 — минимальная (1–2 unit-теста на шаг + один E2E в шаге 7).
+   Далее 1.3 Workspace UX, 1.4 Terminal 2.0, 1.5 скин Windows 3.11,
+   1.7 локальные аккаунты и шифрование, 2.1–2.3 Server Edition и
+   синхронизация.
 
 ## 9. Полезные команды
 
