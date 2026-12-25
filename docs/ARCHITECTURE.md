@@ -1,9 +1,10 @@
-# Архитектура DeskWeb 1.1
+# Архитектура DeskWeb — 1.1 и шаг 1 вехи 1.2
 
 DeskWeb — локальное веб-приложение без бэкенда. Обычный рантайм не использует
 сеть, кроме загрузки статики и service worker; установка пакета по URL и
 `.dapp network.fetch` выполняются только по явному действию/разрешению
-пользователя. Всё состояние живёт в браузере: VFS — в IndexedDB,
+пользователя. Всё состояние живёт в браузере: манифест VFS и остальные
+метаданные — в IndexedDB, байты файлов — в OPFS (с fallback в IndexedDB),
 настройки/история/раскладка — в `localStorage`. Публичный вход приложений —
 App SDK (`src/sdk/`, см. `docs/APP_SDK.md`).
 
@@ -13,7 +14,7 @@ App SDK (`src/sdk/`, см. `docs/APP_SDK.md`).
 | --- | --- | --- |
 | Boot | `src/boot/` | BIOS/POST, логотип, инициализация VFS/shell/apps, `Press ENTER`, передача в shell |
 | Kernel | `src/kernel/` | `AppRegistry`, `AppContext`, типы `AppDefinition`/`AppInstance`, event bus, host-сервисы (`services.ts`), файловый буфер и drag |
-| VFS | `src/vfs/` | Пути, лимиты, `BaseVfs`, `MemoryVfs`, `IndexedDbVfs`, recycle, миграции снапшотов, бинарные хелперы |
+| VFS | `src/vfs/` | Пути, лимиты, `BaseVfs`, `MemoryVfs`, `IndexedDbVfs`, recycle, миграции снапшотов, `BlobStore`/`OpfsBlobStore`/`IndexedDbBlobStore`, бинарные хелперы |
 | Shell | `src/shell/` | Парсер (`;`, `&&`, `|`, `>`), команды, история, env/aliases, дополнение, `TerminalIO` |
 | WM | `src/wm/` | Окна, фокус/z-order, drag/resize/snap, taskbar, Start menu, desktops, layout, toasts, switcher |
 | Apps | `src/apps/` | 12 встроенных приложений; `index.ts` — `registerBuiltinApps` |
@@ -79,9 +80,15 @@ geometry, создаёт `WindowView`, собирает `AppContext` (`vfs`, `sh
 - `MemoryVfs` — копия дерева в памяти; `IndexedDbVfs` — основной бэкенд.
 - IndexedDB БД `deskweb` (для не-Default профиля —
   `deskweb-profile-<id>`) версии 2: store `fs` с manifest (`kind:
-  "deskweb.vfs.idb"`, `version: 2`, `root`) под ключом `root` и store
-  `blobs` с `ArrayBuffer` по `blobId`. При записи manifest и blobs пишутся
-  одной readwrite-транзакцией; неиспользуемые blobs удаляются.
+  "deskweb.vfs.idb"`, `version: 2`, `blobStore`, `root`) под ключом `root`.
+  Байты адресуются через `BlobStore`: `OpfsBlobStore` держит их в
+  `navigator.storage.getDirectory()/deskweb/vfs-<scope>/<blobId>` (scope
+  свой для каждой VFS-БД), а `IndexedDbBlobStore` в store `blobs` — fallback
+  при отсутствии/отказе OPFS. `blobStore` в манифесте отсутствует у данных
+  1.1: они читаются из IDB и при доступном OPFS один раз переносятся.
+- Запись: новые blobs → манифест в IDB → удаление неиспользуемых blobs.
+  Ошибка до записи манифеста оставляет прежнее состояние; после успешной
+  записи манифеста устаревшие blobs удаляются best-effort.
 - Запись debounce 200 мс. `flush()` немедленно пишет дерево и возвращает
   ошибку при сбое; ошибка также передаётся в `onWarning` (`persist-error`).
   Перед unload (`pagehide`/`beforeunload`/`visibilitychange`) вызывается
@@ -90,9 +97,10 @@ geometry, создаёт `WindowView`, собирает `AppContext` (`vfs`, `sh
   запуске `IndexedDbVfs.create()` предпочитает pending-снапшот, пишет его в
   IndexedDB и удаляет ключ. Ошибка/повреждение данных → seed-дерево,
   предупреждение `corrupted`, немедленная перезапись в IndexedDB.
-- Миграции: `VFS_SNAPSHOT_VERSION = 2`; `registerVfsMigration(from, fn)`.
-  v1 (`content`, строки/data URL) → v2 (`data` base64, `mime`). Повторное
-  открытие уже мигрированной БД не запускает миграцию заново.
+- Миграции: `VFS_SNAPSHOT_VERSION = 2` (шаг 1 вехи 1.2 его не менял);
+  `registerVfsMigration(from, fn)`. v1 (`content`, строки/data URL) → v2
+  (`data` base64, `mime`). Повторное открытие уже мигрированной БД не
+  запускает миграцию заново.
 - Корзина: `C:\.deskweb-recycle`; удаление файлов через File Manager/`del`
   переносит их туда; сброс VFS очищает корзину.
 

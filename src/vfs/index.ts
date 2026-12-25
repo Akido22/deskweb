@@ -40,3 +40,14 @@ export {
 export type { VfsSnapshotMigration } from "./memory";
 export { IndexedDbVfs } from "./idb";
 export type { IndexedDbVfsOptions, VfsPersistenceWarning } from "./idb";
+export {
+  IndexedDbBlobStore,
+  isValidBlobId,
+  type BlobStore,
+  type BlobStoreKind,
+} from "./blob-store";
+export {
+  OpfsBlobStore,
+  createOpfsBlobStore,
+  isOpfsSupported,
+} from "./opfs-blob-store";

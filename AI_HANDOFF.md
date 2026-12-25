@@ -1,4 +1,4 @@
-# AI Handoff — DeskWeb 1.1.0 «Amber»
+# AI Handoff — DeskWeb 1.1.0 «Amber» → 1.2 «VFS 2»
 
 Ты — ИИ-разработчик, который продолжает проект DeskWeb. Этот файл можно
 использовать как готовый промт: он описывает, что уже сделано, как устроен
@@ -7,10 +7,12 @@
 Пользователь общается по-русски и предпочитает краткие отчёты. Код, имена
 файлов, команды и идентификаторы — на английском.
 
-> **Статус на 2026-12-24.** DeskWeb **1.1.0 «Amber»** выпущен: каталог
+> **Статус на 2026-12-25.** DeskWeb **1.1.0 «Amber»** выпущен: каталог
 > `.dapp`, права, песочница/RPC, Settings UI и additive SDK 1.1. Все 7 шагов
 > вехи 1.1 выполнены; тег `v1.1.0`, ветка `release/1.1.0-beige` и `main`
-> запушены, GitHub Pages показывает 1.1.0. История 1.0 «Beige» и план 1.2–2.3
+> запушены, GitHub Pages показывает 1.1.0. В ветке `release/1.2.0-amber`
+> выполнен шаг 1/7 вехи 1.2 (OPFS blob-store); версия, CHANGELOG и тег пока
+> остаются от 1.1.0, шаги 2–7 не начаты. История 1.0 «Beige» и план 1.2–2.3
 > сохранены ниже и в `docs/ROADMAP.md`.
 
 > Детали 1.1: формат/парсер — `docs/DAPP_FORMAT.md`, реестр и storage —
@@ -158,17 +160,39 @@
   surface-строках, `CHANGELOG.md` получил раздел 1.1.0 «Amber», создан тег
   `v1.1.0`; ветка и тег запушены, GitHub Pages проверен на 1.1.0.
 
+## 0.2. Прогресс вехи 1.2 (ветка `release/1.2.0-amber`)
+
+- **Шаг 1 (OPFS blob-store) — сделан.** `src/vfs/blob-store.ts` вводит
+  `BlobStore` (`put/get/delete/list`) и `IndexedDbBlobStore` (прежний store
+  `blobs`). `src/vfs/opfs-blob-store.ts` добавляет `OpfsBlobStore`:
+  `navigator.storage.getDirectory()/deskweb/vfs-<scope>/<blobId>`, где scope
+  свой для каждой VFS-БД (профиля); есть feature detection
+  (`isOpfsSupported`) и fallback на IndexedDB при отсутствии или отказе OPFS.
+  `IndexedDbVfs` остаётся владельцем манифеста в `fs/root` (версия 2) и теперь
+  пишет в него `blobStore: "opfs" | "indexeddb"`. Старые манифесты без поля
+  читаются из IDB и при доступном OPFS один раз переносятся; новые blobs
+  пишутся до публикации манифеста, старые удаляются после успешной фиксации.
+  Если манифест уже указывает на OPFS, а OPFS недоступен, `create()` бросает
+  ошибку, не перезаписывая данные seed-деревом. Публичный интерфейс `Vfs` не
+  менялся. Новых зависимостей нет. Тесты — `tests/vfs-blob-store.test.ts` (2):
+  контракт OPFS, reload, fallback, миграция legacy-манифеста и защита
+  недоступной OPFS-ФС. `pnpm check` — 484 unit-теста (27 файлов), `pnpm build`
+  — зелёный; дополнительно `pnpm verify:acceptance` (Chromium) — 352/352
+  проверок на реальном OPFS-пути. Версия, CHANGELOG и тег не менялись; шаги
+  2–7 не начаты.
+
 ## 1. Суть проекта
 
 DeskWeb — локальное ретро-«ОС» в браузере: BIOS-загрузка, DOS-shell,
 оконный менеджер в стиле Windows, виртуальная файловая система, набор
 приложений и устанавливаемое PWA. Бэкенда и сети нет: всё работает в браузере
-на VFS (IndexedDB, с fallback на память).
+на VFS (манифест в IndexedDB, байты в OPFS или IndexedDB, с fallback на
+память).
 
 - Репозиторий: `D:\ProgramFiles\ProjectDir\LLMProjectDir\deskweb-os\deskweb`
-- Текущая ветка: `release/1.2.0-amber` (от `v1.1.0`; 1.1.0 выпущен,
-  работа 1.2 «VFS 2» ещё не начата — шаги и тестовая политика в
-  `docs/ROADMAP.md`)
+- Текущая ветка: `release/1.2.0-amber` (от `v1.1.0`; 1.1.0 выпущен;
+  1.2 «VFS 2» — шаг 1/7 выполнен, шаги 2–7 не начаты; шаги и тестовая
+  политика в `docs/ROADMAP.md`)
 - Последний релиз: тег `v1.1.0` (предыдущий — `v1.0.0`)
 - Версия: `1.1.0`; кодовое имя: `«Amber»`; App SDK 1.1.0 (additive к v1)
 - Ветка `main`: релиз 1.1.0 + GitHub Pages деплой + актуальный ROADMAP;
@@ -207,6 +231,10 @@ Firefox; 32 a11y-проверки (7 экранов, 0 axe-нарушений); 
 (`chromium`/`firefox`); для Chromium можно задать `CHROME_PATH`, для Firefox
 используется Playwright-сборка (или `FIREFOX_PATH`).
 
+Текущая ветка после шага 1 вехи 1.2: `pnpm check` — **484 unit-теста
+(27 файлов)**, `pnpm build` — зелёный; `pnpm verify:acceptance` (Chromium) —
+352 проверки. Firefox, a11y/perf/offline — шаг 7.
+
 Production/PWA:
 
 ```powershell
@@ -228,7 +256,9 @@ service worker; offline-режим после первой загрузки по
   Снапшоты версионированы, есть реестр миграций для будущих версий схемы.
   Файлы хранятся как байты (`Uint8Array`), снапшот v2 — JSON с base64.
   `MemoryVfs` и `IndexedDbVfs` (БД `deskweb` v2: manifest в store `fs`/`root`,
-  байты в store `blobs`, debounce 200 мс).
+  байты — OPFS `deskweb/vfs-<scope>` через `OpfsBlobStore` при поддержке,
+  иначе store `blobs` через `IndexedDbBlobStore`; маркер `blobStore` в
+  манифесте; debounce 200 мс).
 - Shell: `;`, `&&`, `|`, `>`, кавычки, история (100 записей), Tab-дополнение,
   `help`, `cls`, `ver`, `about`, `exit`, `dir`, `cd`, `mkdir`, `type`, `echo`,
   `del`, `copy`, `move`, `run`, `win`, `exportfs`, `importfs`, `ren`, `tree`,
@@ -362,7 +392,8 @@ service worker; offline-режим после первой загрузки по
   (с учётом file associations), PWA-регистрация.
 - `src/boot/` — загрузка, BIOS POST, логотип, skip/auto-continue.
 - `src/vfs/` — VFS-типы/лимиты, бинарные хелперы, `MemoryVfs`, `IndexedDbVfs`
-  (manifest + blob-store), recycle-хранилище, реестр миграций снапшотов.
+  (manifest в IndexedDB + `BlobStore`: `OpfsBlobStore`/`IndexedDbBlobStore`),
+  recycle-хранилище, реестр миграций снапшотов.
 - `src/shell/` — парсер, команды, история, `TerminalIO`, completion, clipboard,
   `state.ts` (сохранённые env/aliases).
 - `src/wm/` — окна, desktop, taskbar, Start menu, layout, контекстные меню,
@@ -425,8 +456,10 @@ service worker; offline-режим после первой загрузки по
   сохранил бы layout старого профиля под новым ключом.
 - File associations лежат в `settings.fileAssociations` (`txt`→notepad,
   `png`→paint по умолчанию), pin-приложения — в `settings.pinnedApps`.
-Snapshot VFS имеет версию 2; при будущей схеме зарегистрируй миграцию через
-`registerVfsMigration` и подними `VFS_SNAPSHOT_VERSION`.
+Snapshot VFS имеет версию 2 (шаг 1 вехи 1.2 её не менял). Манифест
+IndexedDB v2 содержит `blobStore: "opfs" | "indexeddb"`; у манифестов 1.1
+поля нет — они читаются из IDB. При схеме v3 (шаг 2) зарегистрируй миграцию
+через `registerVfsMigration` и подними `VFS_SNAPSHOT_VERSION`.
 - `exit` в полноэкранном shell показывает power-off экран; `exit` в Terminal
   закрывает окно Terminal. GUI `Shutdown` возвращает в DOS-shell.
 - `Alt+Tab`, `Alt+F4`, `Meta` в Windows обычно перехватываются ОС/браузером.
@@ -489,6 +522,12 @@ Snapshot VFS имеет версию 2; при будущей схеме зар�
   `localStorage` на `pagehide`/`beforeunload`/`visibilitychange`, а
   `IndexedDbVfs.create()` восстанавливает его при следующем запуске; acceptance
   больше не ждёт `sleep(300)` перед reload (см. `docs/RELIABILITY.md`).
+- OPFS blob-store: каждая фиксация создаёт новые blobs и после записи
+  манифеста удаляет старые (инкрементального diff пока нет). Если манифест уже
+  указывает на OPFS, а OPFS затем стал недоступен, `create()` не читает его
+  через IDB-fallback и не перезаписывает: boot уходит в `MemoryVfs`, данные
+  остаются в OPFS до восстановления доступа. Fallback на IDB применяется для
+  новых БД и ранее IDB-хранимых blobs.
 - Виртуальных столов не больше 9; удаление стола закрывает его окна. При
   выключенном `restoreSession` окна не создаются, но сохранённая раскладка не
   стирается.
@@ -543,12 +582,12 @@ Snapshot VFS имеет версию 2; при будущей схеме зар�
 5. **После 1.0 — 1.1 → 2.3:** подробный план, оценки и сроки —
    `docs/ROADMAP.md`. Веха 1.1 (`.dapp`, permissions, песочница, SDK 1.1)
    завершена: 7/7 шагов, релиз 1.1.0 «Amber», тег `v1.1.0`, Pages проверен.
-   Следующая веха — 1.2 «VFS 2»: разбита на 7 шагов (раздел 1.2 ROADMAP),
-   работа ещё не начата, ветка `release/1.2.0-amber` создана от `v1.1.0`.
-   Тестовая политика 1.2 — минимальная (1–2 unit-теста на шаг + один E2E в
-   шаге 7). Далее 1.3 Workspace UX, 1.4 Terminal 2.0, 1.5 скин Windows 3.11,
-   1.7 локальные аккаунты и шифрование, 2.1–2.3 Server Edition и
-   синхронизация.
+   Следующая веха — 1.2 «VFS 2»: шаг 1/7 выполнен (OPFS blob-store,
+   `BlobStore` и fallback), шаги 2–7 не начаты; ветка `release/1.2.0-amber`
+   создана от `v1.1.0`. Тестовая политика 1.2 — минимальная (1–2 unit-теста
+   на шаг + один E2E в шаге 7). Далее 1.3 Workspace UX, 1.4 Terminal 2.0,
+   1.5 скин Windows 3.11, 1.7 локальные аккаунты и шифрование, 2.1–2.3
+   Server Edition и синхронизация.
 
 ## 9. Полезные команды
 

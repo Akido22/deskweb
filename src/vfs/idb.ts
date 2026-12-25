@@ -7,7 +7,14 @@ import {
   deserializeVfs,
   serializeVfs,
 } from "./memory";
-import { inferMimeType, isArrayBuffer, isBlob } from "./binary";
+import { inferMimeType } from "./binary";
+import {
+  IndexedDbBlobStore,
+  isValidBlobId,
+  type BlobStore,
+  type BlobStoreKind,
+} from "./blob-store";
+import { createOpfsBlobStore } from "./opfs-blob-store";
 import type { VfsDirNode, VfsNode } from "./types";
 
 const DEFAULT_DB_NAME = "deskweb";
@@ -42,6 +49,8 @@ type StoredNode = StoredFileNode | StoredDirNode;
 interface StoredManifest {
   kind: typeof MANIFEST_KIND;
   version: typeof MANIFEST_VERSION;
+  /** Missing on pre-1.2 manifests: those blobs always live in IndexedDB. */
+  blobStore?: BlobStoreKind;
   root: StoredDirNode;
 }
 
@@ -100,29 +109,18 @@ function isStoredManifest(value: unknown): value is StoredManifest {
     isRecord(value) &&
     value["kind"] === MANIFEST_KIND &&
     value["version"] === MANIFEST_VERSION &&
+    (value["blobStore"] === undefined ||
+      value["blobStore"] === "opfs" ||
+      value["blobStore"] === "indexeddb") &&
     isRecord(value["root"])
   );
 }
 
-async function valueToBytes(value: unknown): Promise<Uint8Array | null> {
-  if (isBlob(value)) {
-    return new Uint8Array(await value.arrayBuffer());
-  }
-  if (isArrayBuffer(value)) {
-    return new Uint8Array(value.slice(0));
-  }
-  if (ArrayBuffer.isView(value)) {
-    return new Uint8Array(
-      value.buffer,
-      value.byteOffset,
-      value.byteLength,
-    ).slice();
-  }
-  return null;
-}
-
 /** Turn the live tree into a blob-free manifest plus a blob map. */
-function buildStored(root: VfsDirNode): {
+function buildStored(
+  root: VfsDirNode,
+  blobStore: BlobStoreKind,
+): {
   manifest: StoredManifest;
   blobs: Map<string, ArrayBuffer>;
 } {
@@ -151,6 +149,7 @@ function buildStored(root: VfsDirNode): {
     manifest: {
       kind: MANIFEST_KIND,
       version: MANIFEST_VERSION,
+      blobStore,
       root: serialize(root) as StoredDirNode,
     },
     blobs,
@@ -159,7 +158,7 @@ function buildStored(root: VfsDirNode): {
 
 /** Revive a manifest, loading every file's bytes from the blob store. */
 async function hydrateNode(
-  db: IDBPDatabase,
+  blobStore: BlobStore,
   value: unknown,
   depth: number,
 ): Promise<VfsNode | null> {
@@ -183,7 +182,7 @@ async function hydrateNode(
     }
     const dir = createDirNode(name, mtime);
     for (const child of children) {
-      const parsed = await hydrateNode(db, child, depth + 1);
+      const parsed = await hydrateNode(blobStore, child, depth + 1);
       if (!parsed) {
         return null;
       }
@@ -193,10 +192,10 @@ async function hydrateNode(
   }
   if (type === "file") {
     const blobId = value["blobId"];
-    if (typeof blobId !== "string") {
+    if (typeof blobId !== "string" || !isValidBlobId(blobId)) {
       return null;
     }
-    const bytes = await valueToBytes(await db.get(BLOB_STORE_NAME, blobId));
+    const bytes = await blobStore.get(blobId);
     if (!bytes) {
       return null;
     }
@@ -205,7 +204,7 @@ async function hydrateNode(
       typeof rawMime === "string" && rawMime.trim() !== ""
         ? rawMime
         : inferMimeType(name);
-    return createFileNode(name, bytes, mime, mtime);
+    return createFileNode(name, new Uint8Array(bytes), mime, mtime);
   }
   return null;
 }
@@ -217,6 +216,7 @@ async function hydrateNode(
  */
 export class IndexedDbVfs extends BaseVfs {
   private readonly db: IDBPDatabase;
+  private readonly blobStore: BlobStore;
   private readonly debounceMs: number;
   private readonly pendingKey: string;
   private readonly onWarning?: (warning: VfsPersistenceWarning) => void;
@@ -230,12 +230,14 @@ export class IndexedDbVfs extends BaseVfs {
   private constructor(
     root: VfsDirNode,
     db: IDBPDatabase,
+    blobStore: BlobStore,
     debounceMs: number,
     dbName: string,
     onWarning?: (warning: VfsPersistenceWarning) => void,
   ) {
     super(root);
     this.db = db;
+    this.blobStore = blobStore;
     this.debounceMs = debounceMs;
     this.pendingKey = pendingKeyFor(dbName);
     this.onWarning = onWarning;
@@ -275,6 +277,10 @@ export class IndexedDbVfs extends BaseVfs {
         }
       };
 
+      // OPFS is preferred; a missing or denied API falls back to the legacy
+      // IndexedDB blob store without changing the manifest layout.
+      const blobStore: BlobStore =
+        (await createOpfsBlobStore(dbName)) ?? new IndexedDbBlobStore(db);
       let root: VfsDirNode | null = null;
       let needsRewrite = false;
       let restoredFromPending = false;
@@ -307,9 +313,22 @@ export class IndexedDbVfs extends BaseVfs {
         if (stored === undefined) {
           root = createSeedTree();
         } else if (isStoredManifest(stored)) {
-          const restored = await hydrateNode(db, stored.root, 0);
+          const expectedStore: BlobStoreKind = stored.blobStore ?? "indexeddb";
+          if (expectedStore === "opfs" && blobStore.kind !== "opfs") {
+            // Never seed over a filesystem whose bytes are temporarily
+            // unreachable: leave the manifest intact for a later OPFS session.
+            throw new Error(
+              "OPFS blob storage is unavailable; the existing filesystem was left untouched.",
+            );
+          }
+          const sourceStore: BlobStore =
+            expectedStore === blobStore.kind
+              ? blobStore
+              : new IndexedDbBlobStore(db);
+          const restored = await hydrateNode(sourceStore, stored.root, 0);
           if (restored && restored.type === "dir") {
             root = restored;
+            needsRewrite = expectedStore !== blobStore.kind;
           } else {
             console.warn(
               "[vfs] Stored VFS manifest is invalid; seeding a new tree.",
@@ -345,6 +364,7 @@ export class IndexedDbVfs extends BaseVfs {
       const instance = new IndexedDbVfs(
         root,
         db,
+        blobStore,
         debounceMs,
         dbName,
         options.onWarning,
@@ -415,25 +435,55 @@ export class IndexedDbVfs extends BaseVfs {
       return;
     }
     const version = this.mutationVersion;
-    const { manifest, blobs } = buildStored(this.root);
-    const transaction = this.db.transaction(
-      [STORE_NAME, BLOB_STORE_NAME],
-      "readwrite",
-    );
-    await transaction.objectStore(STORE_NAME).put(manifest, ROOT_KEY);
-    const blobStore = transaction.objectStore(BLOB_STORE_NAME);
-    for (const [blobId, blob] of blobs) {
-      await blobStore.put(blob, blobId);
-    }
-    const existingKeys = await blobStore.getAllKeys();
-    for (const key of existingKeys) {
-      if (!blobs.has(String(key))) {
-        await blobStore.delete(key);
+    const { manifest, blobs } = buildStored(this.root, this.blobStore.kind);
+    const written: string[] = [];
+    try {
+      // Write new blobs first, then publish the manifest. A failed manifest
+      // write leaves the previous manifest and blobs fully intact.
+      for (const [blobId, blob] of blobs) {
+        await this.blobStore.put(blobId, blob);
+        written.push(blobId);
       }
+      await this.db.put(STORE_NAME, manifest, ROOT_KEY);
+    } catch (error) {
+      for (const blobId of written) {
+        try {
+          await this.blobStore.delete(blobId);
+        } catch {
+          // Best-effort cleanup; the old manifest is still the committed state.
+        }
+      }
+      throw error;
     }
-    await transaction.done;
     if (version > this.persistedVersion) {
       this.persistedVersion = version;
+    }
+    try {
+      const existingKeys = await this.blobStore.list();
+      for (const key of existingKeys) {
+        if (!blobs.has(key)) {
+          await this.blobStore.delete(key);
+        }
+      }
+    } catch (error) {
+      // The new snapshot is already committed; stale blobs only waste space.
+      console.warn(
+        `[vfs] Could not remove old blobs: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+    if (this.blobStore.kind === "opfs") {
+      try {
+        // The manifest now points at OPFS. Pre-1.2 bytes (and bytes left by an
+        // earlier IndexedDB fallback) are unreachable, so reclaim their space.
+        const legacyStore = new IndexedDbBlobStore(this.db);
+        for (const key of await legacyStore.list()) {
+          await legacyStore.delete(key);
+        }
+      } catch (error) {
+        console.warn(
+          `[vfs] Could not remove legacy IndexedDB blobs: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
     }
     if (this.pendingVersion !== null && this.pendingVersion <= version) {
       removePendingSnapshot(this.pendingKey);
