@@ -1,4 +1,4 @@
-# Доступность DeskWeb 1.1
+# Доступность DeskWeb 1.2
 
 Аудит доступности выполнен в рамках вехи 1.0. Проверка автоматизирована:
 `pnpm verify:a11y` (скрипт `scripts/verify-a11y.mjs`) — это одновременно
@@ -9,6 +9,12 @@ keyboard-only E2E-сценарий и axe-аудит ключевых экран
 32 проверки, 7 экранов, 0 нарушений critical/serious. В раздел Settings
 Applications входят нативные кнопки, подписанные чекбоксы и `fieldset/legend`
 для разрешений; экран Settings проверяется axe-аудитом целиком.
+
+**Актуализация 1.2.0 (2026-12-26).** `pnpm verify:a11y` — 32 проверки,
+7 экранов, 0 нарушений axe (critical/serious). Новые элементы File Manager
+(Host folder, Export ZIP/Import archive, History, progress/Cancel) используют
+нативные button/select/input, `role="dialog"`, `role="status"` и закрываются
+клавишей `Escape`; отдельный a11y-сценарий для них не раздувался.
 
 ## Инструменты
 

@@ -1,4 +1,4 @@
-# HARNESS PROMPT — DeskWeb 1.1.0 «Amber»
+# HARNESS PROMPT — DeskWeb 1.2.0 «Amber»
 
 ## Роль
 
@@ -12,12 +12,12 @@
 Локальная ретро-ОС в браузере без бэкенда и сети в рантайме: BIOS-загрузка,
 DOS-shell, оконный менеджер в стиле Windows, виртуальная файловая система,
 набор приложений и устанавливаемое PWA. Всё состояние — в браузере:
-VFS в IndexedDB (fallback — память), настройки/история/раскладка в
-`localStorage`.
+манифест VFS в IndexedDB, байты в OPFS (fallback — IndexedDB), при
+недоступном IndexedDB — память; настройки/история/раскладка в `localStorage`.
 
-- Отображаемое имя: `DeskWeb`; кодовое имя: `Amber`; версия 1.1.0.
-- Полная строка: `DeskWeb 1.1.0 «Amber»`.
-- Репозиторий: `deskweb`; ветка релиза: `release/1.1.0-beige`.
+- Отображаемое имя: `DeskWeb`; кодовое имя: `Amber`; версия 1.2.0.
+- Полная строка: `DeskWeb 1.2.0 «Amber»`.
+- Репозиторий: `deskweb`; ветка релиза: `release/1.2.0-amber`.
 - Remote: `https://github.com/Akido22/deskweb.git`; demo GitHub Pages:
   `https://akido22.github.io/deskweb/`.
 - Публичный контракт приложений: App SDK v1.1 (`src/sdk/index.ts`,
@@ -28,7 +28,7 @@ VFS в IndexedDB (fallback — память), настройки/история/
 1. `AI_HANDOFF.md` — текущее состояние, ловушки, прогресс.
 2. `docs/ARCHITECTURE.md` — модули, потоки данных, ключи и форматы.
 3. `docs/APP_SDK.md` — публичный контракт v1 и правила совместимости.
-4. `docs/ROADMAP.md` (раздел 1.0) — критерии готовности.
+4. `docs/ROADMAP.md` (раздел 1.2) — критерии готовности.
 5. `docs/ACCESSIBILITY.md`, `docs/PERFORMANCE.md`, `docs/RELIABILITY.md`,
    `docs/CROSS_BROWSER.md` — правила и бюджеты качества.
 6. `*_SPEC.md` (`BOOT_SPEC`, `SHELL_SPEC`, `VFS_SPEC`, `WM_SPEC`) — слои;
@@ -51,8 +51,10 @@ VFS в IndexedDB (fallback — память), настройки/история/
 
 ## Данные и ключи (заморожены в 1.0)
 
-- VFS: снапшот v2; IndexedDB `deskweb` (профиль — `deskweb-profile-<id>`)
-  v2: stores `fs` (manifest `deskweb.vfs.idb` v2) и `blobs`.
+- VFS: снапшот v3 (`format: "deskweb.vfs"`, base64); IndexedDB `deskweb`
+  (профиль — `deskweb-profile-<id>`) v3: stores `fs` (manifest
+  `deskweb.vfs.idb` v3 с `blobStore`), `blobs` (fallback), `backups` (копии
+  миграции). Байты по умолчанию — OPFS `deskweb/vfs-<scope>`.
 - Запись VFS: debounce 200 мс; `flush()` возвращает ошибку; `flushSync()`
   делает синхронный pending-снапшот в `localStorage`
   (`deskweb.vfs.pending.<dbName>`), который восстанавливается при следующем

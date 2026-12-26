@@ -63,7 +63,7 @@ try {
   await shellInput.click();
   await shellInput.fill("ver");
   await page.keyboard.press("Enter");
-  await shellOutput.getByText("DeskWeb 1.1.0").waitFor();
+  await shellOutput.getByText("DeskWeb 1.2.0").waitFor();
   await shellInput.fill("dir");
   await page.keyboard.press("Enter");
   await shellOutput.getByText("AUTOEXEC.BAT").waitFor();

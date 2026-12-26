@@ -1,4 +1,4 @@
-# DeskWeb 1.1.0 «Amber»
+# DeskWeb 1.2.0 «Amber»
 
 DeskWeb is a local-first retro operating system that runs entirely in the
 browser: a BIOS-style boot screen, a DOS shell, a Windows-like window manager,
@@ -50,9 +50,15 @@ backend and no account; files and settings stay in the browser.
   `clip`/`paste`) and drag-and-drop from File Manager into Notepad or Paint.
 - **Host dialogs**: Notepad, Paint and File Manager use the same VFS-aware
   open/save/confirmation dialogs from `ctx.dialogs`.
-- **Virtual file system**: IndexedDB persistence with an in-memory fallback,
-  versioned snapshots and migrations, Recycle Bin, file previews, VFS
-  backup/restore, and host file import from File Manager.
+- **Virtual file system (VFS 2)**: manifest in IndexedDB plus OPFS blob store
+  (IndexedDB fallback), schema v3 with automatic v1/v2 migration and
+  pre-migration backups, Recycle Bin, file previews, VFS backup/restore, and
+  host file import from File Manager.
+- **File Manager interop**: mount a real folder read-only/read-write via File
+  System Access (including permission re-request and read-write file copy),
+  export a selected file/folder to ZIP, import ZIP/TAR into the current
+  folder, browse and restore the latest 10 versions of a file, and copy/move
+  folders recursively with progress and cancel.
 - **Applications**: Notepad (multi-document tabs with per-tab undo/redo,
   Markdown Source/Preview, Find in Files, find/replace, word wrap, line
   numbers, recent files), Paint (layer stack with visibility/opacity/order,
@@ -67,7 +73,8 @@ backend and no account; files and settings stay in the browser.
 - **Storage resilience**: a synchronous pending snapshot protects the last VFS
   change on an immediate reload/tab close; quota errors, unavailable
   IndexedDB, damaged data and a failed service-worker registration show a
-  clear dismissible notice (EN/RU) and do not block startup. See
+  clear dismissible notice (EN/RU) and do not block startup. Copy/move waits
+  for persistence and rolls back the tree when a quota error occurs. See
   [docs/RELIABILITY.md](docs/RELIABILITY.md).
 - **English and Russian UI** with live language switching, beige/classic-gray
   themes, accent color, DOS/GUI startup mode and keyboard shortcuts.
@@ -129,7 +136,7 @@ src/
   kernel/        app registry/context, event bus, host services, dialogs
   shell/         parser, commands, terminal I/O, completion
   wm/            windows, taskbar, Start menu, snapping, toasts
-  vfs/           memory and IndexedDB virtual file systems
+  vfs/           VFS, OPFS/IDB blob stores, host folders, archives, history
   apps/          Notepad, Paint, Calculator, File Manager and system apps
   sdk/           public App SDK v1.1 (define/register, .dapp, window.DeskWeb)
   dapps/         .dapp packages, profile registry, permissions and sandbox
@@ -160,8 +167,8 @@ Browser UI shortcuts are listed in Settings.
 
 ## Status
 
-Current version: **1.1.0 «Amber»** — applications catalog and permissions.
-The `.dapp` package format, profile registry, explicit permission model,
-opaque-origin sandbox and Settings management UI are available. The App SDK v1
-contract and 1.0 data formats remain compatible; SDK 1.1 adds `.dapp`
-extensions.
+Current version: **1.2.0 «Amber»** — VFS 2: OPFS blob storage, safe schema v3
+migrations, File System Access folder mounts, ZIP/TAR interop, version history
+and recursive directory copy/move with quota-safe rollback. The App SDK
+contract remains 1.1.0 (additive to v1), and existing 1.1 data formats migrate
+with a pre-migration backup.

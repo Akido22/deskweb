@@ -2,6 +2,55 @@
 
 All notable changes to DeskWeb are documented in this file.
 
+## 1.2.0 «Amber» — 2026-12-26
+
+VFS 2: the local filesystem moves to OPFS blob storage, a safe v3 schema and
+desktop-file interop. The App SDK stays at 1.1.0 (additive, unchanged in this
+release); existing 1.1 data migrates automatically with a pre-migration backup.
+
+### Added
+
+- OPFS blob-store behind the `BlobStore` interface, scoped under
+  `navigator.storage.getDirectory()/deskweb/vfs-<scope>` per VFS database, with
+  feature detection and transparent IndexedDB blob-store fallback.
+- VFS snapshot and IndexedDB manifest schema v3 (`format: "deskweb.vfs"`,
+  explicit base64 encoding, recalculated sizes), migrations v1→v2→v3 and a
+  per-profile `backups` store populated before automatic migration/rewrite.
+- File System Access folder mounting in File Manager: read-only/read-write
+  modes, persisted handles, relative path display, permission re-request,
+  browse/preview and read-write file copy; disabled-state without the API.
+- ZIP export of a selected VFS file/folder and ZIP/TAR import into the current
+  folder; shared `.dapp` ZIP reader with configurable limits, stored-only ZIP
+  writer, TAR USTAR/GNU/PAX reader, path/duplicate/size/link protections and
+  preflight without overwriting existing files.
+- Persistent file version history: the latest 10 versions per path for
+  overwrites and deletions, File Manager History dialog with preview and
+  restore; restoring records the overwritten current file as a new version.
+- Recursive directory copy/move with `AbortSignal`, progress reporting and
+  File Manager progress/cancel UI; atomic commit via a separately built tree.
+- Quota/persistence failure handling for copy/move: `E_QUOTA`/`E_IO`, rollback
+  to the pre-operation tree and the existing user-visible storage banner.
+- One compact 1.2 acceptance block: save file → ZIP export → import → restore
+  version → copy folder → reload (362 checks in Chromium and Firefox).
+
+### Changed
+
+- Product version 1.2.0 in boot/POST, shell, About, i18n, seed files, tests,
+  scripts and current documentation; codename remains Amber.
+- IndexedDB VFS database and manifest are version 3 (stores `fs`, `blobs`,
+  `backups`); old v2 manifests and v1/v2 snapshots are backed up and migrated.
+- File Manager now includes Host folder, Export ZIP/Import archive, History
+  and transfer-progress controls with English/Russian strings and ARIA.
+- Quality reports and handoff/roadmap describe the 1.2.0 release and measured
+  verification results.
+
+### Fixed
+
+- ZIP parsing for File Manager shares the `.dapp` reader instead of duplicating
+  it; default `.dapp` limits and error codes are unchanged.
+- A failed quota/persistence flush after copy/move no longer reports success
+  or leaves partially copied data in the live filesystem.
+
 ## 1.1.0 «Amber» — 2026-12-24
 
 Applications catalog and permissions: external `.dapp` packages become

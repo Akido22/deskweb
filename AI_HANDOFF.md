@@ -1,4 +1,4 @@
-# AI Handoff — DeskWeb 1.1.0 «Amber» → 1.2 «VFS 2»
+# AI Handoff — DeskWeb 1.2.0 «Amber»
 
 Ты — ИИ-разработчик, который продолжает проект DeskWeb. Этот файл можно
 использовать как готовый промт: он описывает, что уже сделано, как устроен
@@ -7,14 +7,12 @@
 Пользователь общается по-русски и предпочитает краткие отчёты. Код, имена
 файлов, команды и идентификаторы — на английском.
 
-> **Статус на 2026-12-25.** DeskWeb **1.1.0 «Amber»** выпущен: каталог
-> `.dapp`, права, песочница/RPC, Settings UI и additive SDK 1.1. Все 7 шагов
-> вехи 1.1 выполнены; тег `v1.1.0`, ветка `release/1.1.0-beige` и `main`
-> запушены, GitHub Pages показывает 1.1.0. В ветке `release/1.2.0-amber`
-> выполнены шаги 1–6/7 вехи 1.2 (OPFS blob-store; VFS v3 и миграция; File
-> System Access; ZIP/TAR; история версий; рекурсивные copy/move и квоты);
-> версия, CHANGELOG и тег пока остаются от 1.1.0, шаг 7 не начат. История 1.0
-> «Beige» и план 1.2–2.3 сохранены ниже и в `docs/ROADMAP.md`.
+> **Статус на 2026-12-26.** DeskWeb **1.2.0 «Amber»** выпущен: VFS 2 (OPFS
+> blob-store, v3 и миграция, File System Access, ZIP/TAR, история версий,
+> рекурсивные copy/move, прогресс/отмена и квоты). Все 7 шагов вехи 1.2
+> выполнены; тег `v1.2.0`, ветка `release/1.2.0-amber` и `main` запушены,
+> GitHub Pages показывает 1.2.0. App SDK остаётся 1.1.0 (additive к v1).
+> История 1.1/1.0 и план 1.3–2.3 сохранены ниже и в `docs/ROADMAP.md`.
 
 > Детали 1.1: формат/парсер — `docs/DAPP_FORMAT.md`, реестр и storage —
 > `docs/DAPP_REGISTRY.md`, права — `docs/DAPP_PERMISSIONS.md`, песочница и
@@ -255,8 +253,20 @@
   (`tests/directory-transfer.test.ts`): рекурсивные copy/move с progress/abort
   без частичной цели; квота с откатом и `E_QUOTA`. `pnpm check` — 493
   unit-теста (31 файл), `pnpm build` — зелёный; существующий Chromium
-  acceptance — 352/352. Новых E2E нет. Версия, CHANGELOG и тег не менялись;
-  шаг 7 не начат.
+  acceptance — 352/352. Новых E2E нет. Версия, CHANGELOG и тег не менялись.
+
+- **Шаг 7 (E2E и релиз 1.2.0) — сделан.** В `scripts/verify-acceptance.mjs`
+  добавлен один компактный блок 1.2: версии файла → ZIP-экспорт → импорт →
+  восстановление версии → копирование папки → reload. `verify:acceptance` —
+  **362 проверки в Chromium и Firefox**. `pnpm check` — 493 unit-теста
+  (31 файл), `pnpm build` — успешно; `verify:a11y` — 32 проверки (7 экранов,
+  0 axe); `verify:perf` — 7/7 (entry 116.79 kB gzip, total JS 118.94 kB,
+  CSS 7.29 kB, boot 485 ms, окна 3/3/4 ms); `verify:offline` — PASS. Версия
+  продукта 1.2.0 проставлена в boot/POST, shell, About, i18n, seed, тестах,
+  скриптах и актуальной документации; App SDK остался 1.1.0. Обновлены
+  CHANGELOG, README, ROADMAP, handoff, HARNESS_PROMPT, `*_SPEC.md` и отчёты
+  качества. Создан аннотированный тег `v1.2.0`; ветка и `main` запушены,
+  GitHub Pages показывает 1.2.0. Критерий готовности 1.2 выполнен.
 
 ## 1. Суть проекта
 
@@ -268,11 +278,11 @@ DeskWeb — локальное ретро-«ОС» в браузере: BIOS-з�
 
 - Репозиторий: `D:\ProgramFiles\ProjectDir\LLMProjectDir\deskweb-os\deskweb`
 - Текущая ветка: `release/1.2.0-amber` (от `v1.1.0`; 1.1.0 выпущен;
-  1.2 «VFS 2» — шаги 1–6/7 выполнены, шаг 7 не начат; шаги и тестовая
+  1.2 «VFS 2» — все 7/7 шагов выполнены, релиз 1.2.0; шаги и тестовая
   политика в `docs/ROADMAP.md`)
-- Последний релиз: тег `v1.1.0` (предыдущий — `v1.0.0`)
-- Версия: `1.1.0`; кодовое имя: `«Amber»`; App SDK 1.1.0 (additive к v1)
-- Ветка `main`: релиз 1.1.0 + GitHub Pages деплой + актуальный ROADMAP;
+- Последний релиз: тег `v1.2.0` (предыдущий — `v1.1.0`)
+- Версия: `1.2.0`; кодовое имя: `«Amber»`; App SDK 1.1.0 (additive к v1)
+- Ветка `main`: релиз 1.2.0 + GitHub Pages деплой + актуальный ROADMAP;
 - Remote: `origin` = `https://github.com/Akido22/deskweb.git`; ветки и теги
   запушены. Демо: `https://akido22.github.io/deskweb/` (GitHub Pages,
   `.github/workflows/pages.yml`, `DESKWEB_BASE=/deskweb/`). PR-процесс пока не
@@ -308,9 +318,11 @@ Firefox; 32 a11y-проверки (7 экранов, 0 axe-нарушений); 
 (`chromium`/`firefox`); для Chromium можно задать `CHROME_PATH`, для Firefox
 используется Playwright-сборка (или `FIREFOX_PATH`).
 
-Текущая ветка после шагов 1–6 вехи 1.2: `pnpm check` — **493 unit-теста
-(31 файл)**, `pnpm build` — зелёный; `pnpm verify:acceptance` (Chromium) —
-352 проверки. Firefox, a11y/perf/offline — шаг 7.
+Результат релиза 1.2.0: `pnpm check` — **493 unit-теста (31 файл)**,
+`pnpm build` — зелёный; **362 acceptance-проверки** в Chromium и столько же
+в Firefox; 32 a11y-проверки (7 экранов, 0 axe); 7 perf-проверок в бюджете
+(entry 116.79 kB gzip, total JS 118.94 kB, CSS 7.29 kB, boot 485 ms,
+окна 3/3/4 ms); offline/PWA — PASS. GitHub Pages показывает 1.2.0.
 
 Production/PWA:
 
@@ -516,8 +528,8 @@ service worker; offline-режим после первой загрузки по
 
 ## 5. Важные решения и ловушки
 
-- Спецификации (`HARNESS_PROMPT.md`, `*_SPEC.md`) описывают исходные 0.8.0.
-Не переписывай их при обычных изменениях; текущий продукт уже 1.1.0.
+- Спецификации (`HARNESS_PROMPT.md`, `*_SPEC.md`) содержат актуальные блоки
+  1.0/1.2; текущий продукт уже 1.2.0.
 - Версия в коде размазана по многим файлам. При следующем бампе проверяй
   `rg "0\\.8\\.0|DeskWeb 0\\.8|v0\\.8"` (и аналогично для новой версии);
   обновляй `package.json`, `index.html`, `src/boot/post.ts`, `src/i18n/`,
@@ -699,13 +711,11 @@ store `backups`. При будущей схеме v4 зарегистрируй 
 5. **После 1.0 — 1.1 → 2.3:** подробный план, оценки и сроки —
    `docs/ROADMAP.md`. Веха 1.1 (`.dapp`, permissions, песочница, SDK 1.1)
    завершена: 7/7 шагов, релиз 1.1.0 «Amber», тег `v1.1.0`, Pages проверен.
-   Следующая веха — 1.2 «VFS 2»: шаги 1–6/7 выполнены (OPFS blob-store;
-   VFS v3, цепочка миграций и backup; File System Access; ZIP/TAR; история
-   версий; рекурсивные copy/move, прогресс/отмена и квоты), шаг 7 не начат;
-   ветка `release/1.2.0-amber` создана от `v1.1.0`. Тестовая политика 1.2 —
-   минимальная (1–2 unit-теста на шаг + один E2E в шаге 7). Далее 1.3
-   Workspace UX, 1.4 Terminal 2.0, 1.5 скин Windows 3.11, 1.7 локальные
-   аккаунты и шифрование, 2.1–2.3 Server Edition и синхронизация.
+   Веха 1.2 «VFS 2» завершена: 7/7 шагов, релиз 1.2.0 «Amber», тег
+   `v1.2.0`, Pages проверен. Следующая веха — 1.3 Workspace UX (touch/mobile,
+   тёмная тема, звуки, reduced-motion, видео, напоминания Календаря), затем
+   1.4 Terminal 2.0, 1.5 скин Windows 3.11, 1.7 локальные аккаунты и
+   шифрование, 2.1–2.3 Server Edition и синхронизация.
 
 ## 9. Полезные команды
 

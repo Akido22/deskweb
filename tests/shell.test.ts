@@ -141,7 +141,7 @@ describe("Shell commands", () => {
   it("ver prints the current version", async () => {
     const { shell, io } = makeHarness();
     await shell.executeLine("ver");
-    expect(io.output).toContain("DeskWeb 1.1.0 «Amber»");
+    expect(io.output).toContain("DeskWeb 1.2.0 «Amber»");
   });
 
   it("dir on an empty directory prints headers and . / ..", async () => {
@@ -304,7 +304,7 @@ describe("Shell commands", () => {
     const { shell, io } = makeHarness();
     await shell.executeLine("nope; ver");
     expect(io.output).toContain("Bad command or file name: nope");
-    expect(io.output).toContain("DeskWeb 1.1.0 «Amber»");
+    expect(io.output).toContain("DeskWeb 1.2.0 «Amber»");
   });
 
   it("win and windowed exit invoke their callbacks", async () => {

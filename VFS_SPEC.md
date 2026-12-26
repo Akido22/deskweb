@@ -1,9 +1,31 @@
 # VFS_SPEC.md — Спецификация виртуальной файловой системы
-# Проект: DeskWeb 1.1.0 «Amber»
+# Проект: DeskWeb 1.2.0 «Amber»
 # Слой: src/vfs/
 
-> **Статус на 1.0.0.** Ниже — актуальные отличия от исходной модели 0.8;
-> при расхождении приоритет у этого блока и `src/vfs/`.
+> **Статус на 1.2.0.** Ниже — актуальные отличия от исходной модели 0.8;
+> при расхождении приоритет у блока «Актуализация 1.2» и `src/vfs/`.
+
+## Актуализация 1.2
+
+- **Снапшот v3:** `format: "deskweb.vfs"`, у файлов явный
+  `encoding: "base64"`; цепочка миграций v1→v2→v3, повтор идемпотентен.
+  Перед автоматической миграцией/перезаписью пишется `VfsMigrationBackup` в
+  store `backups` профильной IndexedDB.
+- **Бэкенды:** `MemoryVfs`; `IndexedDbVfs` — IndexedDB версии 3, stores `fs`
+  (manifest v3 с `blobStore`), `blobs` (fallback) и `backups`. При поддержке
+  байты хранятся в OPFS `deskweb/vfs-<scope>`; иначе — в `blobs`.
+- **Скрытые служебные каталоги:** корзина `C:\.deskweb-recycle` и история
+  версий `C:\.deskweb-versions` (последние 10 версий на путь); в корневом
+  `ls` не показываются.
+- **Операции:** рекурсивные `copy`/`move` с необязательными
+  `VfsTransferOptions` (`signal`, `onProgress`), кодами `E_ABORTED`/`E_QUOTA`;
+  отмена/ошибка не оставляет частичную цель. `IndexedDbVfs` ждёт `flush()` и
+  откатывает дерево при ошибке сохранения.
+- **Импорт/экспорт:** `exportJson`/`importJson` — снапшот v3 (старые v1/v2
+  принимаются); File Manager умеет ZIP-экспорт, ZIP/TAR-импорт и монтирование
+  реальной папки через File System Access.
+- **Лимиты:** имя 64, глубина 16, 1000 узлов; размер файла не ограничен.
+  Архивы: 256 файлов / 16 MiB на файл / 32 MiB всего. Seed README — 1.2.0.
 
 ## Актуализация 1.0
 
@@ -35,7 +57,7 @@
 - **Импорт/экспорт:** `exportJson`/`importJson` — снапшот v2; File Manager
   импортирует файлы с хоста в VFS; Settings делает backup/restore JSON.
 - Seed-дерево: `C:\DESKWEB\SYSTEM\{NOTEPAD,CALC,FM,PAINT,TERMINAL}.EXE`,
-  `C:\DESKWEB\DOCS\README.TXT` (версия 1.1.0), `C:\AUTOEXEC.BAT`.
+  `C:\DESKWEB\DOCS\README.TXT` (версия 1.2.0), `C:\AUTOEXEC.BAT`.
 - Тесты — `tests/vfs.test.ts` (включая персистентность, миграцию, pending-
   снапшот, квоту и повреждённые данные), `tests/reliability.test.ts`.
 
@@ -209,7 +231,7 @@ C:\
       PAINT.EXE        (пустой)
       TERMINAL.EXE     (пустой)
     DOCS\
-      README.TXT       (текст: "Welcome to DeskWeb 1.1.0 «Amber»")
+      README.TXT       (текст: "Welcome to DeskWeb 1.2.0 «Amber»")
     AUTOEXEC.BAT       (текст: "@echo off\n")
 	
 	
