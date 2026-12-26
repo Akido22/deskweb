@@ -32,6 +32,7 @@ import {
   isBlob,
   TEXT_MIME,
 } from "./binary";
+import { HISTORY_DIR_NAME, recordHistoryInRoot } from "./history";
 
 interface ResolvedPath {
   path: string;
@@ -803,7 +804,12 @@ export abstract class BaseVfs implements Vfs {
           mtime: child.mtime,
         }),
       ).filter(
-        (entry) => !(isRoot && entry.name.toLowerCase() === RECYCLE_DIR_NAME),
+        (entry) =>
+          !(
+            isRoot &&
+            (entry.name.toLowerCase() === RECYCLE_DIR_NAME ||
+              entry.name.toLowerCase() === HISTORY_DIR_NAME)
+          ),
       );
       entries.sort((a, b) => {
         if (a.type !== b.type) {
@@ -883,6 +889,7 @@ export abstract class BaseVfs implements Vfs {
       if (existing.type === "dir") {
         return fail("E_IS_A_DIR", "Is a directory", resolved.path);
       }
+      recordHistoryInRoot(this.root, resolved.path, existing, "overwrite", now);
       existing.data = data;
       existing.mime = mime;
       existing.size = size;
@@ -967,6 +974,17 @@ export abstract class BaseVfs implements Vfs {
       ) {
         return fail("E_NOT_EMPTY", "Directory not empty", resolved.path);
       }
+      if (nodeRes.value.type === "file") {
+        recordHistoryInRoot(
+          this.root,
+          resolved.path,
+          nodeRes.value,
+          "delete",
+          Date.now(),
+        );
+      } else if (opts?.recursive) {
+        this.recordTreeHistory(resolved.path, nodeRes.value);
+      }
 
       const parentRes = this.getParent(resolved);
       if (!parentRes.ok) {
@@ -1019,6 +1037,15 @@ export abstract class BaseVfs implements Vfs {
       }
 
       const now = Date.now();
+      if (plan.existing && plan.existing.type === "file") {
+        recordHistoryInRoot(
+          this.root,
+          plan.targetPath,
+          plan.existing,
+          "overwrite",
+          now,
+        );
+      }
       plan.parent.children.set(
         plan.key,
         createFileNode(
@@ -1074,6 +1101,15 @@ export abstract class BaseVfs implements Vfs {
       }
 
       const now = Date.now();
+      if (plan.existing && plan.existing.type === "file") {
+        recordHistoryInRoot(
+          this.root,
+          plan.targetPath,
+          plan.existing,
+          "overwrite",
+          now,
+        );
+      }
       plan.parent.children.set(
         plan.key,
         createFileNode(
@@ -1090,6 +1126,16 @@ export abstract class BaseVfs implements Vfs {
       this.markChanged();
       return ok(undefined);
     });
+  }
+
+  private recordTreeHistory(path: string, node: VfsNode): void {
+    if (node.type === "file") {
+      recordHistoryInRoot(this.root, path, node, "delete", Date.now());
+      return;
+    }
+    for (const [key, child] of node.children) {
+      this.recordTreeHistory(`${path}\\${key}`, child);
+    }
   }
 
   normalize(input: string, cwd: string): Result<string> {

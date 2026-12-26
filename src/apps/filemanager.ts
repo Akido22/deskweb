@@ -4,7 +4,12 @@ import { FILE_OPEN_EVENT } from "../kernel/bus";
 import { fileExtension, resolveFileApp } from "../settings/store";
 import { formatVfsError } from "../shell/format";
 import type { DirEntry } from "../vfs";
-import { detectImageKind, encodeDataUrl, type ImageKind } from "../vfs/binary";
+import {
+  decodeBase64,
+  detectImageKind,
+  encodeDataUrl,
+  type ImageKind,
+} from "../vfs/binary";
 import {
   collectVfsArchive,
   createZip,
@@ -35,6 +40,12 @@ import {
   type HostMountMode,
   type HostPermission,
 } from "../vfs/host-folder";
+import {
+  listAllFileVersions,
+  listFileVersions,
+  restoreFileVersion,
+  type FileVersion,
+} from "../vfs/history";
 
 const PREVIEW_IMAGE_PATTERN = /\.(png|jpe?g|gif|webp)$/i;
 const IMAGE_PREVIEW_MIME: Readonly<Record<ImageKind, string>> = {
@@ -227,6 +238,11 @@ export const fileManagerApp: AppDefinition = {
     archiveImportButton.className = "app-button fm-archive-import";
     archiveImportButton.textContent = t("fm.importArchive");
 
+    const historyButton = document.createElement("button");
+    historyButton.type = "button";
+    historyButton.className = "app-button fm-history";
+    historyButton.textContent = t("fm.history");
+
     const archiveInput = document.createElement("input");
     archiveInput.type = "file";
     archiveInput.accept = ".zip,.tar,application/zip,application/x-tar";
@@ -246,6 +262,7 @@ export const fileManagerApp: AppDefinition = {
       importButton,
       exportButton,
       archiveImportButton,
+      historyButton,
     );
     toolbar.append(
       navigationRow,
@@ -436,7 +453,41 @@ export const fileManagerApp: AppDefinition = {
     );
     dialogOverlay.append(dialogBox);
 
-    root.append(toolbar, body, status, menu, dialogOverlay);
+    const historyOverlay = document.createElement("div");
+    historyOverlay.className = "fm-history-overlay";
+    historyOverlay.hidden = true;
+    const historyBox = document.createElement("div");
+    historyBox.className = "fm-history-dialog";
+    historyBox.setAttribute("role", "dialog");
+    historyBox.setAttribute("aria-modal", "true");
+    historyBox.setAttribute("aria-labelledby", "fm-history-title");
+    const historyTitle = document.createElement("div");
+    historyTitle.className = "fm-dialog-title";
+    historyTitle.id = "fm-history-title";
+    const historySummary = document.createElement("div");
+    historySummary.className = "fm-dialog-message fm-history-summary";
+    const historyList = document.createElement("div");
+    historyList.className = "fm-history-list";
+    const historyPreview = document.createElement("div");
+    historyPreview.className = "fm-history-preview";
+    historyPreview.hidden = true;
+    const historyActions = document.createElement("div");
+    historyActions.className = "fm-dialog-actions";
+    const historyClose = document.createElement("button");
+    historyClose.type = "button";
+    historyClose.className = "app-button fm-history-close";
+    historyClose.textContent = t("fm.history.close");
+    historyActions.append(historyClose);
+    historyBox.append(
+      historyTitle,
+      historySummary,
+      historyList,
+      historyPreview,
+      historyActions,
+    );
+    historyOverlay.append(historyBox);
+
+    root.append(toolbar, body, status, menu, dialogOverlay, historyOverlay);
 
     let currentPath = ROOT_PATH;
     let entries: DirEntry[] = [];
@@ -452,6 +503,10 @@ export const fileManagerApp: AppDefinition = {
     let hostEntries: HostEntry[] = [];
     let hostPreviewUrl: string | null = null;
     let hostMessage: (() => string) | null = null;
+    let historyScope: string | null = null;
+    let historyRecords: FileVersion[] = [];
+    let historyPreviewUrl: string | null = null;
+    let historyError: string | null = null;
 
     let dragging: { entry: DirEntry; path: string } | null = null;
     let dropTarget: HTMLElement | null = null;
@@ -1273,6 +1328,149 @@ export const fileManagerApp: AppDefinition = {
       await refresh({ status: statusRender });
     };
 
+    const releaseHistoryPreview = (): void => {
+      if (
+        historyPreviewUrl !== null &&
+        typeof URL !== "undefined" &&
+        typeof URL.revokeObjectURL === "function"
+      ) {
+        URL.revokeObjectURL(historyPreviewUrl);
+      }
+      historyPreviewUrl = null;
+      historyPreview.replaceChildren();
+      historyPreview.hidden = true;
+    };
+
+    const renderHistory = (): void => {
+      historyTitle.textContent = t("fm.history.title");
+      historySummary.textContent = historyScope
+        ? t("fm.history.for", { path: historyScope.toUpperCase() })
+        : t("fm.history.all");
+      historyClose.textContent = t("fm.history.close");
+      historyList.replaceChildren();
+      if (historyError !== null) {
+        const error = document.createElement("div");
+        error.className = "fm-history-error";
+        error.setAttribute("role", "alert");
+        error.textContent = historyError;
+        historyList.append(error);
+      }
+      if (historyRecords.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "fm-history-empty";
+        empty.textContent = t("fm.history.empty");
+        historyList.append(empty);
+        return;
+      }
+      historyRecords.forEach((version, index) => {
+        const item = document.createElement("div");
+        item.className = "fm-history-item";
+        item.dataset["versionId"] = version.id;
+        const meta = document.createElement("div");
+        meta.className = "fm-history-meta";
+        const date = new Date(version.savedAt).toLocaleString();
+        const reason = t(
+          version.reason === "delete"
+            ? "fm.history.reason.delete"
+            : "fm.history.reason.overwrite",
+        );
+        meta.textContent = `${index + 1}. ${date} · ${reason} · ${version.size} B${
+          historyScope === null ? ` · ${version.path.toUpperCase()}` : ""
+        }`;
+        const actions = document.createElement("div");
+        actions.className = "fm-history-item-actions";
+        const viewButton = document.createElement("button");
+        viewButton.type = "button";
+        viewButton.className = "app-button fm-history-view";
+        viewButton.textContent = t("fm.history.view");
+        viewButton.addEventListener("click", () => {
+          previewHistoryVersion(version);
+        });
+        const restoreButton = document.createElement("button");
+        restoreButton.type = "button";
+        restoreButton.className = "app-button fm-history-restore";
+        restoreButton.textContent = t("fm.history.restore");
+        restoreButton.addEventListener("click", () => {
+          void restoreHistoryVersion(version);
+        });
+        actions.append(viewButton, restoreButton);
+        item.append(meta, actions);
+        historyList.append(item);
+      });
+    };
+
+    const refreshHistory = async (): Promise<void> => {
+      historyError = null;
+      releaseHistoryPreview();
+      historyRecords =
+        historyScope === null
+          ? await listAllFileVersions(ctx.vfs, 100)
+          : await listFileVersions(ctx.vfs, historyScope);
+      renderHistory();
+    };
+
+    const previewHistoryVersion = (version: FileVersion): void => {
+      releaseHistoryPreview();
+      const bytes = decodeBase64(version.data);
+      if (!bytes) {
+        historyError = t("fm.history.damaged");
+        renderHistory();
+        return;
+      }
+      const kind = detectImageKind(bytes);
+      if (kind && typeof URL.createObjectURL === "function") {
+        const blob = new Blob([bytes as unknown as BlobPart], {
+          type: version.mime || `image/${kind}`,
+        });
+        historyPreviewUrl = URL.createObjectURL(blob);
+        const image = document.createElement("img");
+        image.className = "fm-preview-image";
+        image.alt = version.name;
+        image.src = historyPreviewUrl;
+        historyPreview.replaceChildren(image);
+      } else {
+        const limit = 64 * 1024;
+        const text = new TextDecoder().decode(bytes.subarray(0, limit));
+        historyPreview.textContent =
+          bytes.byteLength > limit ? `${text}\n…` : text;
+      }
+      historyPreview.hidden = false;
+    };
+
+    const restoreHistoryVersion = async (
+      version: FileVersion,
+    ): Promise<void> => {
+      const result = await restoreFileVersion(ctx.vfs, version.id);
+      if (!result.ok) {
+        historyError = t("fm.history.restoreFailed", {
+          message: result.error.message,
+        });
+        renderHistory();
+        return;
+      }
+      const statusRender = () =>
+        t("fm.status.historyRestored", { name: version.name });
+      await refresh({ status: statusRender });
+      await refreshHistory();
+    };
+
+    const openHistory = async (scope: string | null): Promise<void> => {
+      historyScope = scope;
+      historyError = null;
+      releaseHistoryPreview();
+      historyOverlay.hidden = false;
+      await refreshHistory();
+      historyClose.focus();
+    };
+
+    const closeHistory = (): void => {
+      historyOverlay.hidden = true;
+      historyScope = null;
+      historyRecords = [];
+      historyError = null;
+      releaseHistoryPreview();
+    };
+
     const createFile = async (): Promise<void> => {
       const name = nameInput.value.trim();
       if (name.length === 0) {
@@ -1781,7 +1979,7 @@ export const fileManagerApp: AppDefinition = {
       (target instanceof HTMLElement && target.isContentEditable);
 
     const onRootKeyDown = (event: KeyboardEvent): void => {
-      if (dialogKind !== null) {
+      if (dialogKind !== null || !historyOverlay.hidden) {
         return;
       }
       if (isTextEntry(event.target)) {
@@ -1833,6 +2031,8 @@ export const fileManagerApp: AppDefinition = {
     const onDocumentKeyDown = (event: KeyboardEvent): void => {
       if (event.key === "Escape" && !menu.hidden) {
         closeMenu();
+      } else if (event.key === "Escape" && !historyOverlay.hidden) {
+        closeHistory();
       }
     };
 
@@ -1908,6 +2108,17 @@ export const fileManagerApp: AppDefinition = {
       archiveInput.value = "";
       if (file) {
         void importArchiveFile(file);
+      }
+    });
+    historyButton.addEventListener("click", () => {
+      void openHistory(
+        selected?.type === "file" ? resolveEntry(selected) : null,
+      );
+    });
+    historyClose.addEventListener("click", closeHistory);
+    historyOverlay.addEventListener("click", (event) => {
+      if (event.target === historyOverlay) {
+        closeHistory();
       }
     });
 
@@ -2049,6 +2260,7 @@ export const fileManagerApp: AppDefinition = {
         unsubscribeFileClipboard();
         releasePreviewUrl();
         releaseHostPreview();
+        releaseHistoryPreview();
       },
       onLanguageChange: () => {
         upButton.textContent = t("fm.up");
@@ -2069,6 +2281,10 @@ export const fileManagerApp: AppDefinition = {
         exportButton.textContent = t("fm.exportZip");
         archiveImportButton.textContent = t("fm.importArchive");
         archiveInput.setAttribute("aria-label", t("fm.importArchive"));
+        historyButton.textContent = t("fm.history");
+        if (!historyOverlay.hidden) {
+          renderHistory();
+        }
         tree.setAttribute("aria-label", t("fm.folders"));
         dialogAppSelect.setAttribute("aria-label", t("fm.openWith"));
         for (const option of dialogAppSelect.options) {

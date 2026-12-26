@@ -1,4 +1,4 @@
-# Архитектура DeskWeb — 1.1 и шаги 1–4 вехи 1.2
+# Архитектура DeskWeb — 1.1 и шаги 1–5 вехи 1.2
 
 DeskWeb — локальное веб-приложение без бэкенда. Обычный рантайм не использует
 сеть, кроме загрузки статики и service worker; установка пакета по URL и
@@ -14,7 +14,7 @@ App SDK (`src/sdk/`, см. `docs/APP_SDK.md`).
 | --- | --- | --- |
 | Boot | `src/boot/` | BIOS/POST, логотип, инициализация VFS/shell/apps, `Press ENTER`, передача в shell |
 | Kernel | `src/kernel/` | `AppRegistry`, `AppContext`, типы `AppDefinition`/`AppInstance`, event bus, host-сервисы (`services.ts`), файловый буфер и drag |
-| VFS | `src/vfs/` | Пути, лимиты, `BaseVfs`, `MemoryVfs`, `IndexedDbVfs`, recycle, миграции снапшотов, `BlobStore`/`OpfsBlobStore`/`IndexedDbBlobStore`, `host-folder` (File System Access), `archive` (ZIP/TAR), бинарные хелперы |
+| VFS | `src/vfs/` | Пути, лимиты, `BaseVfs`, `MemoryVfs`, `IndexedDbVfs`, recycle, миграции снапшотов, `BlobStore`/`OpfsBlobStore`/`IndexedDbBlobStore`, `host-folder` (File System Access), `archive` (ZIP/TAR), `history` (версии), бинарные хелперы |
 | Shell | `src/shell/` | Парсер (`;`, `&&`, `|`, `>`), команды, история, env/aliases, дополнение, `TerminalIO` |
 | WM | `src/wm/` | Окна, фокус/z-order, drag/resize/snap, taskbar, Start menu, desktops, layout, toasts, switcher |
 | Apps | `src/apps/` | 12 встроенных приложений; `index.ts` — `registerBuiltinApps` |
@@ -119,6 +119,12 @@ geometry, создаёт `WindowView`, собирает `AppContext` (`vfs`, `sh
   лимитами File Manager и отдельным TAR-парсером (USTAR/GNU long name/PAX).
   Пути проверяются как относительные VFS-имена; импорт делает preflight без
   перезаписи и откатывает созданное при ошибке записи.
+- История версий: `src/vfs/history.ts` хранит последние 10 версий каждого пути
+  в скрытом `C:\.deskweb-versions\_index.json` (base64-данные). `BaseVfs`
+  вызывает запись перед overwrite/delete, copy/move сохраняют перезаписываемую
+  цель; File Manager открывает диалог истории для выбранного файла или всех
+  последних версий (включая удалённые) и восстанавливает через обычный
+  `writeBinary`, создавая новую версию текущего файла.
 
 ## Настройки, профили и раскладка
 

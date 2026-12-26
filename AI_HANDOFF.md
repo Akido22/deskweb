@@ -11,10 +11,10 @@
 > `.dapp`, права, песочница/RPC, Settings UI и additive SDK 1.1. Все 7 шагов
 > вехи 1.1 выполнены; тег `v1.1.0`, ветка `release/1.1.0-beige` и `main`
 > запушены, GitHub Pages показывает 1.1.0. В ветке `release/1.2.0-amber`
-> выполнены шаги 1–4/7 вехи 1.2 (OPFS blob-store; VFS v3 и миграция; File
-> System Access; ZIP/TAR); версия, CHANGELOG и тег пока остаются от 1.1.0,
-> шаги 5–7 не начаты. История 1.0 «Beige» и план 1.2–2.3 сохранены ниже и в
-> `docs/ROADMAP.md`.
+> выполнены шаги 1–5/7 вехи 1.2 (OPFS blob-store; VFS v3 и миграция; File
+> System Access; ZIP/TAR; история версий); версия, CHANGELOG и тег пока
+> остаются от 1.1.0, шаги 6–7 не начаты. История 1.0 «Beige» и план 1.2–2.3
+> сохранены ниже и в `docs/ROADMAP.md`.
 
 > Детали 1.1: формат/парсер — `docs/DAPP_FORMAT.md`, реестр и storage —
 > `docs/DAPP_REGISTRY.md`, права — `docs/DAPP_PERMISSIONS.md`, песочница и
@@ -227,7 +227,22 @@
   TAR с текстом/бинарными вложенными файлами, отказ на `../` и запрет
   перезаписи). `pnpm check` — 489 unit-тестов (29 файлов), `pnpm build` —
   зелёный; существующий Chromium acceptance — 352/352. Новых E2E нет. Версия,
-  CHANGELOG и тег не менялись; шаги 5–7 не начаты.
+  CHANGELOG и тег не менялись.
+
+- **Шаг 5 (история версий) — сделан.** `src/vfs/history.ts` хранит последние
+  10 версий каждого пути в скрытом служебном каталоге
+  `C:\.deskweb-versions\_index.json` (base64-байты; корневой `ls` его не
+  показывает). `BaseVfs` пишет версию перед перезаписью файла и удалением
+  (включая рекурсивное удаление каталога); copy/move также сохраняют
+  перезаписываемую цель. `restoreFileVersion` идёт через `writeBinary`, поэтому
+  текущая версия остаётся как новая запись. File Manager: кнопка History и
+  диалог `.fm-history-*` со списком для выбранного файла или всех последних
+  версий (включая удалённые), просмотром текста/изображения и восстановлением;
+  EN/RU. 2 unit-теста (`tests/history.test.ts`): retention 10 бинарных версий
+  + deletion; restore создаёт overwrite-версию. `pnpm check` — 491 unit-тест
+  (30 файлов), `pnpm build` — зелёный; существующий Chromium acceptance —
+  352/352. Новых E2E нет. Версия, CHANGELOG и тег не менялись; шаги 6–7 не
+  начаты.
 
 ## 1. Суть проекта
 
@@ -239,7 +254,7 @@ DeskWeb — локальное ретро-«ОС» в браузере: BIOS-з�
 
 - Репозиторий: `D:\ProgramFiles\ProjectDir\LLMProjectDir\deskweb-os\deskweb`
 - Текущая ветка: `release/1.2.0-amber` (от `v1.1.0`; 1.1.0 выпущен;
-  1.2 «VFS 2» — шаги 1–4/7 выполнены, шаги 5–7 не начаты; шаги и тестовая
+  1.2 «VFS 2» — шаги 1–5/7 выполнены, шаги 6–7 не начаты; шаги и тестовая
   политика в `docs/ROADMAP.md`)
 - Последний релиз: тег `v1.1.0` (предыдущий — `v1.0.0`)
 - Версия: `1.1.0`; кодовое имя: `«Amber»`; App SDK 1.1.0 (additive к v1)
@@ -279,8 +294,8 @@ Firefox; 32 a11y-проверки (7 экранов, 0 axe-нарушений); 
 (`chromium`/`firefox`); для Chromium можно задать `CHROME_PATH`, для Firefox
 используется Playwright-сборка (или `FIREFOX_PATH`).
 
-Текущая ветка после шагов 1–4 вехи 1.2: `pnpm check` — **489 unit-тестов
-(29 файлов)**, `pnpm build` — зелёный; `pnpm verify:acceptance` (Chromium) —
+Текущая ветка после шагов 1–5 вехи 1.2: `pnpm check` — **491 unit-тест
+(30 файлов)**, `pnpm build` — зелёный; `pnpm verify:acceptance` (Chromium) —
 352 проверки. Firefox, a11y/perf/offline — шаг 7.
 
 Production/PWA:
@@ -449,8 +464,8 @@ service worker; offline-режим после первой загрузки по
 - `src/vfs/` — VFS-типы/лимиты, бинарные хелперы, `MemoryVfs`, `IndexedDbVfs`
   (manifest v3 в IndexedDB + `BlobStore`: `OpfsBlobStore`/`IndexedDbBlobStore`,
   store `backups` для копий миграции), `host-folder.ts` (реальная папка через
-  File System Access), `archive.ts` (ZIP/TAR import/export), recycle-хранилище,
-  реестр миграций снапшотов.
+  File System Access), `archive.ts` (ZIP/TAR import/export), `history.ts`
+  (история версий), recycle-хранилище, реестр миграций снапшотов.
 - `src/shell/` — парсер, команды, история, `TerminalIO`, completion, clipboard,
   `state.ts` (сохранённые env/aliases).
 - `src/wm/` — окна, desktop, taskbar, Start menu, layout, контекстные меню,
@@ -603,6 +618,11 @@ store `backups`. При будущей схеме v4 зарегистрируй 
   256 файлами / 16 MiB на файл / 32 MiB всего. TAR-ссылки, устройства и другие
   специальные записи отклоняются; поддерживаются обычные файлы, каталоги,
   USTAR/GNU long name/PAX.
+- История версий хранится в скрытом VFS-каталоге `.deskweb-versions` одним
+  JSON-индексом с base64-данными; лимит — 10 версий на путь. История входит в
+  VFS backup, но не следует за переименованием/перемещением файла (остаётся
+  у старого пути). Удалённые файлы доступны через History без выбора файла;
+  восстановление в отсутствующий родительский каталог вернёт `E_NOT_FOUND`.
 - Виртуальных столов не больше 9; удаление стола закрывает его окна. При
   выключенном `restoreSession` окна не создаются, но сохранённая раскладка не
   стирается.
@@ -657,13 +677,13 @@ store `backups`. При будущей схеме v4 зарегистрируй 
 5. **После 1.0 — 1.1 → 2.3:** подробный план, оценки и сроки —
    `docs/ROADMAP.md`. Веха 1.1 (`.dapp`, permissions, песочница, SDK 1.1)
    завершена: 7/7 шагов, релиз 1.1.0 «Amber», тег `v1.1.0`, Pages проверен.
-   Следующая веха — 1.2 «VFS 2»: шаги 1–4/7 выполнены (OPFS blob-store;
-   VFS v3, цепочка миграций и backup; File System Access; ZIP/TAR), шаги 5–7
-   не начаты; ветка `release/1.2.0-amber` создана от `v1.1.0`. Тестовая
-   политика 1.2 — минимальная (1–2 unit-теста на шаг + один E2E в шаге 7).
-   Далее 1.3 Workspace UX, 1.4 Terminal 2.0, 1.5 скин Windows 3.11,
-   1.7 локальные аккаунты и шифрование, 2.1–2.3 Server Edition и
-   синхронизация.
+   Следующая веха — 1.2 «VFS 2»: шаги 1–5/7 выполнены (OPFS blob-store;
+   VFS v3, цепочка миграций и backup; File System Access; ZIP/TAR; история
+   версий), шаги 6–7 не начаты; ветка `release/1.2.0-amber` создана от
+   `v1.1.0`. Тестовая политика 1.2 — минимальная (1–2 unit-теста на шаг + один
+   E2E в шаге 7). Далее 1.3 Workspace UX, 1.4 Terminal 2.0, 1.5 скин
+   Windows 3.11, 1.7 локальные аккаунты и шифрование, 2.1–2.3 Server Edition
+   и синхронизация.
 
 ## 9. Полезные команды
 
