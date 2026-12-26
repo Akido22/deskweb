@@ -4147,6 +4147,181 @@ try {
     }
   }
 
+  // --- 1.2 VFS 2: save → ZIP export → import → version restore → folder copy → reload ---
+  {
+    const vfsContext = await browser.newContext({ viewport: VIEWPORT });
+    const vfsPage = await vfsContext.newPage();
+    const vfsErrors = [];
+    vfsPage.on("console", (message) => {
+      if (message.type() === "error") {
+        vfsErrors.push(`console: ${message.text()}`);
+      }
+    });
+    vfsPage.on("pageerror", (error) => {
+      vfsErrors.push(`pageerror: ${error.message}`);
+    });
+
+    const vfsBootShell = async () => {
+      await vfsPage.waitForFunction(
+        () =>
+          document
+            .querySelector("#boot-screen")
+            ?.textContent?.includes("ULS 0.5.3") ?? false,
+        undefined,
+        { timeout: 15_000 },
+      );
+      await vfsPage.keyboard.press("x");
+      await vfsPage.waitForFunction(
+        () =>
+          document
+            .querySelector("#boot-screen")
+            ?.textContent?.includes("Press ENTER to continue...") ?? false,
+        undefined,
+        { timeout: 15_000 },
+      );
+      await vfsPage.keyboard.press("Enter");
+      await vfsPage.locator("#shell-host .terminal-input").waitFor();
+    };
+    const vfsShell = async (command) => {
+      const input = vfsPage.locator("#shell-host .terminal-input");
+      await input.fill(command);
+      await input.press("Enter");
+      await vfsPage.waitForTimeout(70);
+    };
+    const vfsEnterGui = async () => {
+      await vfsShell("win");
+      await vfsPage.waitForFunction(() => {
+        const wm = document.querySelector("#wm");
+        return wm instanceof HTMLElement && !wm.hidden;
+      });
+    };
+    const vfsOpenApp = async (appId) => {
+      await vfsPage.locator(".taskbar-start").click();
+      await vfsPage.locator(`.start-menu-item[data-app-id="${appId}"]`).click();
+    };
+    const vfsWindow = (selector) =>
+      vfsPage
+        .locator(".wm-window")
+        .filter({ has: vfsPage.locator(selector) })
+        .first();
+    const vfsNavigate = async (fm, path) => {
+      await fm.locator(".fm-address").fill(path);
+      await fm.locator(".fm-address").press("Enter");
+    };
+
+    try {
+      await vfsPage.goto(BASE_URL, { waitUntil: "load" });
+      await vfsBootShell();
+      for (const command of [
+        "mkdir C:\\RELEASE",
+        "cd C:\\RELEASE",
+        "echo version one > NOTE.TXT",
+        "mkdir SUB",
+        "echo nested > SUB\\DATA.TXT",
+        "echo version two > NOTE.TXT",
+        "cd C:\\",
+        "mkdir C:\\IMPORT",
+        "mkdir C:\\COPY",
+      ]) {
+        await vfsShell(command);
+      }
+      await vfsEnterGui();
+      await vfsOpenApp("fm");
+      const fm = vfsWindow(".app-fm");
+      await vfsNavigate(fm, "C:\\RELEASE");
+      const note = fm.locator('.fm-entry[data-name="note.txt"]');
+      await note.waitFor({ timeout: 8_000 });
+      await note.click();
+
+      const downloadPromise = vfsPage.waitForEvent("download");
+      await fm.locator(".fm-export").click();
+      const archive = await downloadPromise;
+      const archivePath = await archive.path();
+      check(
+        archive.suggestedFilename() === "note.txt.zip" && archivePath !== null,
+        "1.2 VFS: selected file exports to ZIP",
+      );
+
+      await vfsNavigate(fm, "C:\\IMPORT");
+      await fm.locator(".fm-archive-input").setInputFiles(archivePath);
+      await fm
+        .locator('.fm-entry[data-name="note.txt"]')
+        .waitFor({ timeout: 8_000 });
+      pass("1.2 VFS: ZIP imports into the current folder");
+
+      await vfsNavigate(fm, "C:\\RELEASE");
+      await note.click();
+      await fm.locator(".fm-history").click();
+      await fm.locator(".fm-history-dialog").waitFor();
+      check(
+        (await fm.locator(".fm-history-item").count()) >= 1,
+        "1.2 VFS: overwritten file has a saved version",
+      );
+      await fm.locator(".fm-history-restore").first().click();
+      await vfsPage.waitForFunction(
+        () => document.querySelectorAll(".fm-history-item").length === 2,
+        undefined,
+        { timeout: 8_000 },
+      );
+      pass("1.2 VFS: restoring a version creates a new history entry");
+      await fm.locator(".fm-history-close").click();
+
+      await note.click();
+      await vfsPage.waitForFunction(
+        () =>
+          document
+            .querySelector(".wm-window .fm-preview")
+            ?.textContent?.includes("version one") ?? false,
+        undefined,
+        { timeout: 8_000 },
+      );
+      pass("1.2 VFS: restored content is shown in the file preview");
+
+      await fm.locator('.fm-entry[data-name="sub"]').click();
+      await fm.locator(".fm-copy").click();
+      await vfsNavigate(fm, "C:\\COPY");
+      await fm.locator(".fm-paste").click();
+      await fm
+        .locator('.fm-entry[data-name="sub"]')
+        .waitFor({ timeout: 8_000 });
+      pass("1.2 VFS: folder copies recursively through the clipboard");
+
+      await vfsPage.reload({ waitUntil: "load" });
+      await vfsBootShell();
+      await vfsEnterGui();
+      await vfsOpenApp("fm");
+      const fmAfter = vfsWindow(".app-fm");
+      await vfsNavigate(fmAfter, "C:\\COPY\\SUB");
+      await fmAfter
+        .locator('.fm-entry[data-name="data.txt"]')
+        .waitFor({ timeout: 8_000 });
+      pass("1.2 VFS: copied folder survives reload");
+      await vfsNavigate(fmAfter, "C:\\RELEASE");
+      await fmAfter.locator('.fm-entry[data-name="note.txt"]').click();
+      await vfsPage.waitForFunction(
+        () =>
+          document
+            .querySelector(".wm-window .fm-preview")
+            ?.textContent?.includes("version one") ?? false,
+        undefined,
+        { timeout: 8_000 },
+      );
+      pass("1.2 VFS: restored version survives reload");
+      await vfsNavigate(fmAfter, "C:\\IMPORT");
+      await fmAfter
+        .locator('.fm-entry[data-name="note.txt"]')
+        .waitFor({ timeout: 8_000 });
+      pass("1.2 VFS: imported ZIP contents survive reload");
+      check(
+        vfsErrors.length === 0,
+        "The 1.2 VFS scenario produces no console errors",
+        vfsErrors.join(" | "),
+      );
+    } finally {
+      await vfsContext.close();
+    }
+  }
+
   console.log(
     `Acceptance verification passed: ${PASSED.length} checks at ${BASE_URL}`,
   );
