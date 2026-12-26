@@ -25,6 +25,8 @@ export type {
   SerializedVfs,
   Stat,
   Vfs,
+  VfsTransferOptions,
+  VfsTransferProgress,
   VfsDirNode,
   VfsError,
   VfsErrorCode,

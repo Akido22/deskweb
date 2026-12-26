@@ -30,6 +30,8 @@ export const coreNamespace: TranslationNamespace = {
     "vfs.error.pathEscape": "Cannot go above root",
     "vfs.error.io": "I/O error: {path}",
     "vfs.error.readOnly": "Read-only: {path}",
+    "vfs.error.aborted": "Operation cancelled",
+    "vfs.error.quota": "Storage quota exceeded: free some space and try again",
     "desktop.icons.aria": "Desktop icons",
     "desktop.open": "Open {name}",
     "start.aria": "Start menu",
@@ -177,6 +179,9 @@ export const coreNamespace: TranslationNamespace = {
     "vfs.error.pathEscape": "Нельзя подняться выше корня",
     "vfs.error.io": "Ошибка ввода-вывода: {path}",
     "vfs.error.readOnly": "Только для чтения: {path}",
+    "vfs.error.aborted": "Операция отменена",
+    "vfs.error.quota":
+      "Хранилище переполнено: освободите место и повторите попытку",
     "desktop.icons.aria": "Значки рабочего стола",
     "desktop.open": "Открыть {name}",
     "start.aria": "Меню «Пуск»",

@@ -16,7 +16,9 @@ export type VfsErrorCode =
   | "E_INVALID_PATH"
   | "E_PATH_ESCAPE"
   | "E_IO"
-  | "E_READ_ONLY";
+  | "E_READ_ONLY"
+  | "E_ABORTED"
+  | "E_QUOTA";
 
 export interface VfsError {
   code: VfsErrorCode;
@@ -39,6 +41,17 @@ export interface DirEntry {
   mtime: number;
 }
 
+export interface VfsTransferProgress {
+  completed: number;
+  total: number;
+  path: string;
+}
+
+export interface VfsTransferOptions {
+  signal?: AbortSignal;
+  onProgress?: (progress: VfsTransferProgress) => void;
+}
+
 export interface Vfs {
   readFile(path: string): Promise<Result<string>>;
   /** Read a file as bytes, regardless of its MIME type. */
@@ -57,8 +70,16 @@ export interface Vfs {
   ): Promise<Result<void>>;
   mkdir(path: string): Promise<Result<void>>;
   rm(path: string, opts?: { recursive?: boolean }): Promise<Result<void>>;
-  copy(src: string, dst: string): Promise<Result<void>>;
-  move(src: string, dst: string): Promise<Result<void>>;
+  copy(
+    src: string,
+    dst: string,
+    options?: VfsTransferOptions,
+  ): Promise<Result<void>>;
+  move(
+    src: string,
+    dst: string,
+    options?: VfsTransferOptions,
+  ): Promise<Result<void>>;
 
   normalize(input: string, cwd: string): Result<string>;
   exportJson(): Promise<Result<string>>;

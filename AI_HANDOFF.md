@@ -11,10 +11,10 @@
 > `.dapp`, права, песочница/RPC, Settings UI и additive SDK 1.1. Все 7 шагов
 > вехи 1.1 выполнены; тег `v1.1.0`, ветка `release/1.1.0-beige` и `main`
 > запушены, GitHub Pages показывает 1.1.0. В ветке `release/1.2.0-amber`
-> выполнены шаги 1–5/7 вехи 1.2 (OPFS blob-store; VFS v3 и миграция; File
-> System Access; ZIP/TAR; история версий); версия, CHANGELOG и тег пока
-> остаются от 1.1.0, шаги 6–7 не начаты. История 1.0 «Beige» и план 1.2–2.3
-> сохранены ниже и в `docs/ROADMAP.md`.
+> выполнены шаги 1–6/7 вехи 1.2 (OPFS blob-store; VFS v3 и миграция; File
+> System Access; ZIP/TAR; история версий; рекурсивные copy/move и квоты);
+> версия, CHANGELOG и тег пока остаются от 1.1.0, шаг 7 не начат. История 1.0
+> «Beige» и план 1.2–2.3 сохранены ниже и в `docs/ROADMAP.md`.
 
 > Детали 1.1: формат/парсер — `docs/DAPP_FORMAT.md`, реестр и storage —
 > `docs/DAPP_REGISTRY.md`, права — `docs/DAPP_PERMISSIONS.md`, песочница и
@@ -241,8 +241,22 @@
   EN/RU. 2 unit-теста (`tests/history.test.ts`): retention 10 бинарных версий
   + deletion; restore создаёт overwrite-версию. `pnpm check` — 491 unit-тест
   (30 файлов), `pnpm build` — зелёный; существующий Chromium acceptance —
-  352/352. Новых E2E нет. Версия, CHANGELOG и тег не менялись; шаги 6–7 не
-  начаты.
+  352/352. Новых E2E нет. Версия, CHANGELOG и тег не менялись.
+
+- **Шаг 6 (каталоги, прогресс, квоты) — сделан.** `Vfs.copy/move` принимают
+  необязательные `VfsTransferOptions` (`signal`, `onProgress`); каталоги
+  копируются/переносятся рекурсивно. Дерево собирается отдельно и
+  подключается только после успеха: abort/ошибка не оставляют частичную цель.
+  Добавлены `VfsTransferProgress`, `E_ABORTED`, `E_QUOTA` и EN/RU-тексты.
+  File Manager показывает `.fm-transfer` прогресс с Cancel. `IndexedDbVfs`
+  после copy/move ждёт `flush()`; при квоте/ошибке сохранения восстанавливает
+  снимок дерева, возвращает `E_QUOTA`/`E_IO`, а существующий persist-error
+  warning показывает понятный баннер. 2 unit-теста
+  (`tests/directory-transfer.test.ts`): рекурсивные copy/move с progress/abort
+  без частичной цели; квота с откатом и `E_QUOTA`. `pnpm check` — 493
+  unit-теста (31 файл), `pnpm build` — зелёный; существующий Chromium
+  acceptance — 352/352. Новых E2E нет. Версия, CHANGELOG и тег не менялись;
+  шаг 7 не начат.
 
 ## 1. Суть проекта
 
@@ -254,7 +268,7 @@ DeskWeb — локальное ретро-«ОС» в браузере: BIOS-з�
 
 - Репозиторий: `D:\ProgramFiles\ProjectDir\LLMProjectDir\deskweb-os\deskweb`
 - Текущая ветка: `release/1.2.0-amber` (от `v1.1.0`; 1.1.0 выпущен;
-  1.2 «VFS 2» — шаги 1–5/7 выполнены, шаги 6–7 не начаты; шаги и тестовая
+  1.2 «VFS 2» — шаги 1–6/7 выполнены, шаг 7 не начат; шаги и тестовая
   политика в `docs/ROADMAP.md`)
 - Последний релиз: тег `v1.1.0` (предыдущий — `v1.0.0`)
 - Версия: `1.1.0`; кодовое имя: `«Amber»`; App SDK 1.1.0 (additive к v1)
@@ -294,8 +308,8 @@ Firefox; 32 a11y-проверки (7 экранов, 0 axe-нарушений); 
 (`chromium`/`firefox`); для Chromium можно задать `CHROME_PATH`, для Firefox
 используется Playwright-сборка (или `FIREFOX_PATH`).
 
-Текущая ветка после шагов 1–5 вехи 1.2: `pnpm check` — **491 unit-тест
-(30 файлов)**, `pnpm build` — зелёный; `pnpm verify:acceptance` (Chromium) —
+Текущая ветка после шагов 1–6 вехи 1.2: `pnpm check` — **493 unit-теста
+(31 файл)**, `pnpm build` — зелёный; `pnpm verify:acceptance` (Chromium) —
 352 проверки. Firefox, a11y/perf/offline — шаг 7.
 
 Production/PWA:
@@ -465,7 +479,8 @@ service worker; offline-режим после первой загрузки по
   (manifest v3 в IndexedDB + `BlobStore`: `OpfsBlobStore`/`IndexedDbBlobStore`,
   store `backups` для копий миграции), `host-folder.ts` (реальная папка через
   File System Access), `archive.ts` (ZIP/TAR import/export), `history.ts`
-  (история версий), recycle-хранилище, реестр миграций снапшотов.
+  (история версий), рекурсивные copy/move и transfer-progress в `memory.ts` /
+  `idb.ts`, recycle-хранилище, реестр миграций снапшотов.
 - `src/shell/` — парсер, команды, история, `TerminalIO`, completion, clipboard,
   `state.ts` (сохранённые env/aliases).
 - `src/wm/` — окна, desktop, taskbar, Start menu, layout, контекстные меню,
@@ -623,6 +638,13 @@ store `backups`. При будущей схеме v4 зарегистрируй 
   VFS backup, но не следует за переименованием/перемещением файла (остаётся
   у старого пути). Удалённые файлы доступны через History без выбора файла;
   восстановление в отсутствующий родительский каталог вернёт `E_NOT_FOUND`.
+- Каталоги: copy/move поддерживают вложенность, прогресс считает только файлы
+  (пустой каталог — `total: 0`), отмена/ошибка не оставляют частичную цель.
+  Слияние с уже существующим целевым каталогом не выполняется
+  (`E_ALREADY_EXISTS`); перенос каталога в себя запрещён. `IndexedDbVfs`
+  проверяет `flush()` после copy/move: квота/ошибка сохранения откатывает
+  дерево и возвращает `E_QUOTA`/`E_IO`; существующий persist-error warning
+  показывает баннер. В `MemoryVfs` квоты нет.
 - Виртуальных столов не больше 9; удаление стола закрывает его окна. При
   выключенном `restoreSession` окна не создаются, но сохранённая раскладка не
   стирается.
@@ -677,13 +699,13 @@ store `backups`. При будущей схеме v4 зарегистрируй 
 5. **После 1.0 — 1.1 → 2.3:** подробный план, оценки и сроки —
    `docs/ROADMAP.md`. Веха 1.1 (`.dapp`, permissions, песочница, SDK 1.1)
    завершена: 7/7 шагов, релиз 1.1.0 «Amber», тег `v1.1.0`, Pages проверен.
-   Следующая веха — 1.2 «VFS 2»: шаги 1–5/7 выполнены (OPFS blob-store;
+   Следующая веха — 1.2 «VFS 2»: шаги 1–6/7 выполнены (OPFS blob-store;
    VFS v3, цепочка миграций и backup; File System Access; ZIP/TAR; история
-   версий), шаги 6–7 не начаты; ветка `release/1.2.0-amber` создана от
-   `v1.1.0`. Тестовая политика 1.2 — минимальная (1–2 unit-теста на шаг + один
-   E2E в шаге 7). Далее 1.3 Workspace UX, 1.4 Terminal 2.0, 1.5 скин
-   Windows 3.11, 1.7 локальные аккаунты и шифрование, 2.1–2.3 Server Edition
-   и синхронизация.
+   версий; рекурсивные copy/move, прогресс/отмена и квоты), шаг 7 не начат;
+   ветка `release/1.2.0-amber` создана от `v1.1.0`. Тестовая политика 1.2 —
+   минимальная (1–2 unit-теста на шаг + один E2E в шаге 7). Далее 1.3
+   Workspace UX, 1.4 Terminal 2.0, 1.5 скин Windows 3.11, 1.7 локальные
+   аккаунты и шифрование, 2.1–2.3 Server Edition и синхронизация.
 
 ## 9. Полезные команды
 

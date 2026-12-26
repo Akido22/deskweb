@@ -20,6 +20,7 @@ import {
   type VfsDirNode,
   type VfsFileNode,
   type VfsNode,
+  type VfsTransferOptions,
 } from "./types";
 import {
   bytesToBlob,
@@ -497,6 +498,46 @@ function countNodes(node: VfsNode): number {
     total += countNodes(child);
   }
   return total;
+}
+
+function countFiles(node: VfsNode): number {
+  if (node.type === "file") {
+    return 1;
+  }
+  let total = 0;
+  for (const child of node.children.values()) {
+    total += countFiles(child);
+  }
+  return total;
+}
+
+/** Deepest descendant level relative to this node (files are one level below). */
+function maxSubtreeDepth(node: VfsNode): number {
+  if (node.type === "file") {
+    return 0;
+  }
+  let max = 0;
+  for (const child of node.children.values()) {
+    max = Math.max(max, 1 + maxSubtreeDepth(child));
+  }
+  return max;
+}
+
+function reportTransferProgress(
+  options: VfsTransferOptions | undefined,
+  progress: { completed: number; total: number; path: string },
+): void {
+  try {
+    options?.onProgress?.(progress);
+  } catch (error) {
+    console.warn(
+      `[vfs] onProgress callback failed: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+}
+
+function yieldTask(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 /**
@@ -997,8 +1038,15 @@ export abstract class BaseVfs implements Vfs {
     });
   }
 
-  copy(src: string, dst: string): Promise<Result<void>> {
-    return this.safe(() => {
+  copy(
+    src: string,
+    dst: string,
+    options?: VfsTransferOptions,
+  ): Promise<Result<void>> {
+    return this.safe(async () => {
+      if (options?.signal?.aborted) {
+        return fail("E_ABORTED", "Operation cancelled", src);
+      }
       const srcRes = this.resolveAbsolute(src);
       if (!srcRes.ok) {
         return srcRes;
@@ -1013,10 +1061,12 @@ export abstract class BaseVfs implements Vfs {
         return srcNodeRes;
       }
       if (srcNodeRes.value.type === "dir") {
-        return fail(
-          "E_IS_A_DIR",
-          "Copying directories is not supported",
-          srcRes.value.path,
+        return this.transferDirectory(
+          "copy",
+          srcRes.value,
+          dstRes.value,
+          srcNodeRes.value,
+          options,
         );
       }
 
@@ -1034,6 +1084,14 @@ export abstract class BaseVfs implements Vfs {
           "Maximum number of nodes exceeded",
           plan.targetPath,
         );
+      }
+      reportTransferProgress(options, {
+        completed: 0,
+        total: 1,
+        path: plan.targetPath,
+      });
+      if (options?.signal?.aborted) {
+        return fail("E_ABORTED", "Operation cancelled", plan.targetPath);
       }
 
       const now = Date.now();
@@ -1057,12 +1115,24 @@ export abstract class BaseVfs implements Vfs {
       );
       plan.parent.mtime = now;
       this.markChanged();
+      reportTransferProgress(options, {
+        completed: 1,
+        total: 1,
+        path: plan.targetPath,
+      });
       return ok(undefined);
     });
   }
 
-  move(src: string, dst: string): Promise<Result<void>> {
-    return this.safe(() => {
+  move(
+    src: string,
+    dst: string,
+    options?: VfsTransferOptions,
+  ): Promise<Result<void>> {
+    return this.safe(async () => {
+      if (options?.signal?.aborted) {
+        return fail("E_ABORTED", "Operation cancelled", src);
+      }
       const srcRes = this.resolveAbsolute(src);
       if (!srcRes.ok) {
         return srcRes;
@@ -1077,10 +1147,12 @@ export abstract class BaseVfs implements Vfs {
         return srcNodeRes;
       }
       if (srcNodeRes.value.type === "dir") {
-        return fail(
-          "E_IS_A_DIR",
-          "Moving directories is not supported",
-          srcRes.value.path,
+        return this.transferDirectory(
+          "move",
+          srcRes.value,
+          dstRes.value,
+          srcNodeRes.value,
+          options,
         );
       }
 
@@ -1098,6 +1170,14 @@ export abstract class BaseVfs implements Vfs {
           "Maximum number of nodes exceeded",
           plan.targetPath,
         );
+      }
+      reportTransferProgress(options, {
+        completed: 0,
+        total: 1,
+        path: plan.targetPath,
+      });
+      if (options?.signal?.aborted) {
+        return fail("E_ABORTED", "Operation cancelled", plan.targetPath);
       }
 
       const now = Date.now();
@@ -1124,8 +1204,200 @@ export abstract class BaseVfs implements Vfs {
         return fail("E_IO", "Failed to remove source", srcRes.value.path);
       }
       this.markChanged();
+      reportTransferProgress(options, {
+        completed: 1,
+        total: 1,
+        path: plan.targetPath,
+      });
       return ok(undefined);
     });
+  }
+
+  private async transferDirectory(
+    mode: "copy" | "move",
+    src: ResolvedPath,
+    dst: ResolvedPath,
+    source: VfsDirNode,
+    options?: VfsTransferOptions,
+  ): Promise<Result<void>> {
+    if (options?.signal?.aborted) {
+      return fail("E_ABORTED", "Operation cancelled", src.path);
+    }
+    if (src.segments.length === 0) {
+      return fail(
+        mode === "copy" ? "E_INVALID_PATH" : "E_READ_ONLY",
+        `Cannot ${mode} the root directory`,
+        src.path,
+      );
+    }
+    const dstNodeRes = this.getNode(dst);
+    if (!dstNodeRes.ok && dstNodeRes.error.code !== "E_NOT_FOUND") {
+      return dstNodeRes;
+    }
+    let target = dst;
+    if (dstNodeRes.ok && dstNodeRes.value.type === "dir") {
+      const key = source.name.toLowerCase();
+      target = {
+        path: pathFromSegments([...dst.segments, key]),
+        segments: [...dst.segments, key],
+        displayName: source.name,
+      };
+    }
+    if (target.path === src.path) {
+      return ok(undefined);
+    }
+    if (target.path.startsWith(`${src.path}\\`)) {
+      return fail(
+        "E_INVALID_PATH",
+        "Cannot copy or move a directory into itself",
+        target.path,
+      );
+    }
+    const existingRes = this.getNode(target);
+    if (existingRes.ok) {
+      return fail(
+        existingRes.value.type === "dir" ? "E_ALREADY_EXISTS" : "E_IS_A_DIR",
+        existingRes.value.type === "dir"
+          ? "Destination directory already exists"
+          : "Is a directory",
+        target.path,
+      );
+    }
+    if (existingRes.error.code !== "E_NOT_FOUND") {
+      return existingRes;
+    }
+    if (target.segments.length + maxSubtreeDepth(source) > MAX_DEPTH) {
+      return fail("E_IO", "Maximum depth exceeded", target.path);
+    }
+    if (!this.nodeBudgetAllows(countNodes(source))) {
+      return fail("E_IO", "Maximum number of nodes exceeded", target.path);
+    }
+    const initialParent = this.getParent(target);
+    if (!initialParent.ok) {
+      return initialParent;
+    }
+
+    const total = countFiles(source);
+    let completed = 0;
+    let sinceYield = 0;
+    reportTransferProgress(options, {
+      completed: 0,
+      total,
+      path: target.path,
+    });
+    if (options?.signal?.aborted) {
+      return fail("E_ABORTED", "Operation cancelled", target.path);
+    }
+
+    const cloneDirectory = async (
+      original: VfsDirNode,
+      name: string,
+      targetPath: string,
+    ): Promise<VfsDirNode | null> => {
+      const directory = createDirNode(name, Date.now());
+      for (const child of original.children.values()) {
+        if (options?.signal?.aborted) {
+          return null;
+        }
+        const key = child.name.toLowerCase();
+        const childTargetPath = `${targetPath}\\${key}`;
+        if (child.type === "dir") {
+          const cloned = await cloneDirectory(
+            child,
+            child.name,
+            childTargetPath,
+          );
+          if (cloned === null) {
+            return null;
+          }
+          directory.children.set(key, cloned);
+          continue;
+        }
+        directory.children.set(
+          key,
+          createFileNode(
+            child.name,
+            child.data.slice(),
+            child.mime,
+            Date.now(),
+          ),
+        );
+        completed += 1;
+        reportTransferProgress(options, {
+          completed,
+          total,
+          path: childTargetPath,
+        });
+        if (options?.signal?.aborted) {
+          return null;
+        }
+        if (options?.signal) {
+          sinceYield += 1;
+          if (sinceYield >= 8) {
+            sinceYield = 0;
+            await yieldTask();
+            if (options.signal.aborted) {
+              return null;
+            }
+          }
+        }
+      }
+      return directory;
+    };
+
+    const built = await cloneDirectory(
+      source,
+      target.displayName ?? source.name,
+      target.path,
+    );
+    if (built === null || options?.signal?.aborted) {
+      return fail("E_ABORTED", "Operation cancelled", target.path);
+    }
+    const sourceNow = this.getNode(src);
+    if (!sourceNow.ok || sourceNow.value !== source) {
+      return fail(
+        "E_NOT_FOUND",
+        "Source changed during the operation",
+        src.path,
+      );
+    }
+    const targetNow = this.getNode(target);
+    if (targetNow.ok) {
+      return fail(
+        "E_ALREADY_EXISTS",
+        "Destination appeared during the operation",
+        target.path,
+      );
+    }
+    if (targetNow.error.code !== "E_NOT_FOUND") {
+      return targetNow;
+    }
+    const parentNow = this.getParent(target);
+    if (!parentNow.ok) {
+      return parentNow;
+    }
+
+    parentNow.value.parent.children.set(parentNow.value.key, built);
+    parentNow.value.parent.mtime = Date.now();
+    if (mode === "move") {
+      const sourceParent = this.getParent(src);
+      if (
+        !sourceParent.ok ||
+        sourceParent.value.parent.children.get(sourceParent.value.key) !==
+          source
+      ) {
+        parentNow.value.parent.children.delete(parentNow.value.key);
+        return fail(
+          "E_NOT_FOUND",
+          "Source changed during the operation",
+          src.path,
+        );
+      }
+      sourceParent.value.parent.children.delete(sourceParent.value.key);
+      sourceParent.value.parent.mtime = Date.now();
+    }
+    this.markChanged();
+    return ok(undefined);
   }
 
   private recordTreeHistory(path: string, node: VfsNode): void {

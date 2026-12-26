@@ -367,6 +367,18 @@ export const fileManagerApp: AppDefinition = {
     status.className = "fm-status";
     status.textContent = t("fm.ready");
 
+    const transferPanel = document.createElement("div");
+    transferPanel.className = "fm-transfer";
+    transferPanel.hidden = true;
+    const transferText = document.createElement("div");
+    transferText.className = "fm-transfer-text";
+    transferText.setAttribute("role", "status");
+    transferText.setAttribute("aria-live", "polite");
+    const transferCancel = document.createElement("button");
+    transferCancel.type = "button";
+    transferCancel.className = "app-button fm-transfer-cancel";
+    transferPanel.append(transferText, transferCancel);
+
     const menu = document.createElement("div");
     menu.className = "fm-menu";
     menu.setAttribute("role", "menu");
@@ -487,7 +499,15 @@ export const fileManagerApp: AppDefinition = {
     );
     historyOverlay.append(historyBox);
 
-    root.append(toolbar, body, status, menu, dialogOverlay, historyOverlay);
+    root.append(
+      toolbar,
+      body,
+      transferPanel,
+      status,
+      menu,
+      dialogOverlay,
+      historyOverlay,
+    );
 
     let currentPath = ROOT_PATH;
     let entries: DirEntry[] = [];
@@ -507,6 +527,12 @@ export const fileManagerApp: AppDefinition = {
     let historyRecords: FileVersion[] = [];
     let historyPreviewUrl: string | null = null;
     let historyError: string | null = null;
+    let transferController: AbortController | null = null;
+    let transferState: {
+      name: string;
+      completed: number;
+      total: number;
+    } | null = null;
 
     let dragging: { entry: DirEntry; path: string } | null = null;
     let dropTarget: HTMLElement | null = null;
@@ -1471,6 +1497,21 @@ export const fileManagerApp: AppDefinition = {
       releaseHistoryPreview();
     };
 
+    const renderTransfer = (): void => {
+      if (transferState === null) {
+        transferPanel.hidden = true;
+        return;
+      }
+      transferPanel.hidden = false;
+      transferText.textContent = t("fm.transfer.progress", {
+        name: transferState.name,
+        completed: transferState.completed,
+        total: transferState.total,
+      });
+      transferCancel.textContent = t("fm.transfer.cancel");
+      transferCancel.disabled = transferController === null;
+    };
+
     const createFile = async (): Promise<void> => {
       const name = nameInput.value.trim();
       if (name.length === 0) {
@@ -1583,6 +1624,9 @@ export const fileManagerApp: AppDefinition = {
         setStatus(() => t("fm.status.clipboardEmpty"));
         return;
       }
+      if (transferController !== null) {
+        return;
+      }
       const item = clipboard;
       const destination = childPath(currentPath, item.name);
       const normalized = ctx.vfs.normalize(destination, currentPath);
@@ -1594,12 +1638,43 @@ export const fileManagerApp: AppDefinition = {
         setStatus(() => t("fm.status.sameFolder"));
         return;
       }
-      const result =
-        item.mode === "copy"
-          ? await ctx.vfs.copy(item.path, destination)
-          : await ctx.vfs.move(item.path, destination);
+      const controller = new AbortController();
+      transferController = controller;
+      transferState = { name: item.name, completed: 0, total: 0 };
+      renderTransfer();
+      let result;
+      try {
+        const options = {
+          signal: controller.signal,
+          onProgress: (progress: {
+            completed: number;
+            total: number;
+          }): void => {
+            transferState = {
+              name: item.name,
+              completed: progress.completed,
+              total: progress.total,
+            };
+            renderTransfer();
+          },
+        };
+        result =
+          item.mode === "copy"
+            ? await ctx.vfs.copy(item.path, destination, options)
+            : await ctx.vfs.move(item.path, destination, options);
+      } finally {
+        if (transferController === controller) {
+          transferController = null;
+          transferState = null;
+          renderTransfer();
+        }
+      }
       if (!result.ok) {
-        setStatus(() => formatVfsError(result.error));
+        if (result.error.code === "E_ABORTED") {
+          setStatus(() => t("fm.status.transferCancelled"));
+        } else {
+          setStatus(() => formatVfsError(result.error));
+        }
         return;
       }
       if (item.mode === "cut") {
@@ -2121,6 +2196,10 @@ export const fileManagerApp: AppDefinition = {
         closeHistory();
       }
     });
+    transferCancel.addEventListener("click", () => {
+      transferCancel.disabled = true;
+      transferController?.abort();
+    });
 
     hostMountButton.addEventListener("click", () => {
       void (async () => {
@@ -2285,6 +2364,7 @@ export const fileManagerApp: AppDefinition = {
         if (!historyOverlay.hidden) {
           renderHistory();
         }
+        renderTransfer();
         tree.setAttribute("aria-label", t("fm.folders"));
         dialogAppSelect.setAttribute("aria-label", t("fm.openWith"));
         for (const option of dialogAppSelect.options) {

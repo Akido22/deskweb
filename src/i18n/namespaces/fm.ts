@@ -103,6 +103,10 @@ export const fmNamespace: TranslationNamespace = {
     "fm.history.restoreFailed": "Could not restore the version: {message}",
     "fm.history.damaged": "The saved version is damaged",
     "fm.status.historyRestored": "Restored {name} from history",
+    "fm.transfer.progress": "Transferring {name}: {completed}/{total}",
+    "fm.transfer.cancel": "Cancel",
+    "fm.status.transferCancelled":
+      "Transfer cancelled; no partial files were kept",
   },
   ru: {
     "app.fm.title": "Проводник",
@@ -207,5 +211,9 @@ export const fmNamespace: TranslationNamespace = {
     "fm.history.restoreFailed": "Не удалось восстановить версию: {message}",
     "fm.history.damaged": "Сохранённая версия повреждена",
     "fm.status.historyRestored": "Восстановлено из истории: {name}",
+    "fm.transfer.progress": "Перенос {name}: {completed}/{total}",
+    "fm.transfer.cancel": "Отмена",
+    "fm.status.transferCancelled":
+      "Перенос отменён; частично скопированные файлы не сохранены",
   },
 };

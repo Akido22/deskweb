@@ -15,7 +15,14 @@ import {
   type BlobStoreKind,
 } from "./blob-store";
 import { createOpfsBlobStore } from "./opfs-blob-store";
-import { VFS_SNAPSHOT_VERSION, type VfsDirNode, type VfsNode } from "./types";
+import {
+  fail,
+  VFS_SNAPSHOT_VERSION,
+  type Result,
+  type VfsDirNode,
+  type VfsNode,
+  type VfsTransferOptions,
+} from "./types";
 
 const DEFAULT_DB_NAME = "deskweb";
 const DB_VERSION = 3;
@@ -161,6 +168,18 @@ function makeMigrationBackup(
   };
 }
 
+function isQuotaFailure(error: unknown): boolean {
+  const name =
+    typeof error === "object" && error !== null && "name" in error
+      ? String((error as { name?: unknown }).name)
+      : "";
+  const message = error instanceof Error ? error.message : String(error);
+  return (
+    name === "QuotaExceededError" ||
+    /quota|storage.*full|disk.*full/i.test(message)
+  );
+}
+
 /** Turn the live tree into a blob-free manifest plus a blob map. */
 function buildStored(
   root: VfsDirNode,
@@ -286,6 +305,66 @@ export class IndexedDbVfs extends BaseVfs {
     this.debounceMs = debounceMs;
     this.pendingKey = pendingKeyFor(dbName);
     this.onWarning = onWarning;
+  }
+
+  override copy(
+    src: string,
+    dst: string,
+    options?: VfsTransferOptions,
+  ): Promise<Result<void>> {
+    return this.runPersistedTransfer(() => super.copy(src, dst, options), dst);
+  }
+
+  override move(
+    src: string,
+    dst: string,
+    options?: VfsTransferOptions,
+  ): Promise<Result<void>> {
+    return this.runPersistedTransfer(() => super.move(src, dst, options), dst);
+  }
+
+  /**
+   * Copy/move are reported as success only after flush commits to storage. A
+   * quota/persist failure restores both the in-memory tree and the persistent
+   * snapshot, so partially copied data is never presented as a successful
+   * operation; flush() has already emitted the persist-error warning.
+   */
+  private async runPersistedTransfer(
+    operation: () => Promise<Result<void>>,
+    dst: string,
+  ): Promise<Result<void>> {
+    const before = serializeVfs(this.root);
+    const result = await operation();
+    if (!result.ok) {
+      return result;
+    }
+    try {
+      await this.flush();
+      return result;
+    } catch (error) {
+      const restored = deserializeVfs(before);
+      if (restored.ok) {
+        this.root = restored.value;
+        try {
+          await this.flush();
+        } catch {
+          // The original failure is reported by the first flush.
+        }
+      }
+      return isQuotaFailure(error)
+        ? fail(
+            "E_QUOTA",
+            "Storage quota exceeded; copied or moved files were rolled back",
+            dst,
+          )
+        : fail(
+            "E_IO",
+            `Could not persist the copied or moved files: ${
+              error instanceof Error ? error.message : String(error)
+            }`,
+            dst,
+          );
+    }
   }
 
   /**

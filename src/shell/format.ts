@@ -13,6 +13,8 @@ const VFS_ERROR_KEYS: Readonly<Record<VfsErrorCode, string>> = {
   E_PATH_ESCAPE: "vfs.error.pathEscape",
   E_IO: "vfs.error.io",
   E_READ_ONLY: "vfs.error.readOnly",
+  E_ABORTED: "vfs.error.aborted",
+  E_QUOTA: "vfs.error.quota",
 };
 
 /** Convert a VFS error code into the user-facing shell message. */
