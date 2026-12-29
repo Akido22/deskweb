@@ -115,7 +115,7 @@ export class WindowView {
       callbacks.onFocus();
     });
     this.element.addEventListener("click", (event) => {
-      if (isControlTarget(event.target)) {
+      if (isControlTarget(event.target) || this.element.hidden) {
         return;
       }
       callbacks.onFocus();

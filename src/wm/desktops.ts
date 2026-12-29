@@ -15,6 +15,8 @@ export const DESKTOPS_CHANGED_EVENT = "wm:desktops-changed";
 export interface DesktopRecord {
   id: string;
   name: string;
+  /** Own desktop colour ("#rrggbb"); undefined inherits the global wallpaper. */
+  wallpaper?: string;
 }
 
 export function defaultDesktops(): DesktopRecord[] {
@@ -36,6 +38,22 @@ export function normalizeDesktopName(
   return trimmed.slice(0, MAX_DESKTOP_NAME_LENGTH);
 }
 
+/** Normalize a per-desktop colour; invalid values mean "inherit global". */
+export function normalizeDesktopWallpaper(value: unknown): string | undefined {
+  if (typeof value !== "string") {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  if (/^#[0-9a-f]{6}$/i.test(trimmed)) {
+    return trimmed.toLowerCase();
+  }
+  if (/^#[0-9a-f]{3}$/i.test(trimmed)) {
+    const [red, green, blue] = trimmed.slice(1);
+    return `#${red}${red}${green}${green}${blue}${blue}`.toLowerCase();
+  }
+  return undefined;
+}
+
 /** Validate untrusted persisted desktops; always returns the default one. */
 export function normalizeDesktops(value: unknown): DesktopRecord[] {
   if (!Array.isArray(value)) {
@@ -47,7 +65,11 @@ export function normalizeDesktops(value: unknown): DesktopRecord[] {
     if (typeof entry !== "object" || entry === null) {
       continue;
     }
-    const raw = entry as { id?: unknown; name?: unknown };
+    const raw = entry as {
+      id?: unknown;
+      name?: unknown;
+      wallpaper?: unknown;
+    };
     if (
       typeof raw.id !== "string" ||
       !/^desktop-[a-z0-9-]+$/.test(raw.id) ||
@@ -59,6 +81,7 @@ export function normalizeDesktops(value: unknown): DesktopRecord[] {
     result.push({
       id: raw.id,
       name: normalizeDesktopName(raw.name, `Desktop ${result.length + 1}`),
+      wallpaper: normalizeDesktopWallpaper(raw.wallpaper),
     });
   }
   if (result.length === 0) {

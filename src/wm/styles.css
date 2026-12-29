@@ -768,3 +768,29 @@
     line-height: 18px;
   }
 }
+
+/* Compact taskbar (Settings → Appearance): icon-only buttons, tighter widths. */
+.wm-taskbar-compact .taskbar-start {
+  flex: 0 0 52px;
+  width: 52px;
+}
+
+.wm-taskbar-compact .taskbar-pinned-button {
+  flex: 0 0 32px;
+  width: 32px;
+  max-width: 32px;
+  justify-content: center;
+  padding: 0;
+}
+
+.wm-taskbar-compact .taskbar-pinned-label,
+.wm-taskbar-compact .taskbar-window-title {
+  display: none;
+}
+
+.wm-taskbar-compact .taskbar-window-button {
+  flex: 0 0 44px;
+  width: 44px;
+  justify-content: center;
+  padding: 0;
+}

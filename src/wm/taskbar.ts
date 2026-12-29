@@ -46,6 +46,7 @@ export class Taskbar {
   ) {
     this.element = doc.createElement("div");
     this.element.className = "wm-taskbar";
+    this.applyCompactMode();
 
     this.startButton = doc.createElement("button");
     this.startButton.type = "button";
@@ -135,6 +136,7 @@ export class Taskbar {
 
   /** Recompose every label and the pinned list from current language/settings. */
   refreshLabels(): void {
+    this.applyCompactMode();
     this.startButton.textContent = t("taskbar.start");
     this.startButton.title = t("taskbar.start.title");
     this.startButton.setAttribute("aria-label", t("taskbar.start.aria"));
@@ -151,6 +153,13 @@ export class Taskbar {
   /** Redraw the desktop quick-switch buttons. */
   refreshDesktops(): void {
     this.renderDesktops();
+  }
+
+  private applyCompactMode(): void {
+    this.element.classList.toggle(
+      "wm-taskbar-compact",
+      loadSettings().compactTaskbar,
+    );
   }
 
   private renderDesktops(): void {

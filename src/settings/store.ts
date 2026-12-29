@@ -36,6 +36,8 @@ export interface DeskwebSettings {
   sounds: boolean;
   /** Disable window/DOM motion regardless of the OS preference. */
   reducedMotion: boolean;
+  /** Show icon-only, narrower buttons on the taskbar. */
+  compactTaskbar: boolean;
 }
 
 export const SETTINGS_STORAGE_KEY = "deskweb.settings.v3";
@@ -122,6 +124,7 @@ export const DEFAULT_SETTINGS: DeskwebSettings = {
   restoreSession: true,
   sounds: false,
   reducedMotion: false,
+  compactTaskbar: false,
 };
 
 export interface ThemeDefinition {
@@ -396,6 +399,10 @@ export function normalizeSettings(value: unknown): DeskwebSettings {
     typeof value["reducedMotion"] === "boolean"
       ? value["reducedMotion"]
       : DEFAULT_SETTINGS.reducedMotion;
+  const compactTaskbar =
+    typeof value["compactTaskbar"] === "boolean"
+      ? value["compactTaskbar"]
+      : DEFAULT_SETTINGS.compactTaskbar;
 
   return {
     version: SETTINGS_SCHEMA_VERSION,
@@ -410,6 +417,7 @@ export function normalizeSettings(value: unknown): DeskwebSettings {
     restoreSession,
     sounds,
     reducedMotion,
+    compactTaskbar,
   };
 }
 

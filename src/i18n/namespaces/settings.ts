@@ -21,6 +21,11 @@ export const settingsNamespace: TranslationNamespace = {
     "settings.accentColor": "Accent color",
     "settings.accentHelp":
       "The accent colors active titlebars, selections, menus and focus outlines. Wallpaper uses flat colors only.",
+    "settings.compactTaskbar": "Compact taskbar",
+    "settings.compactTaskbar.help":
+      "Show taskbar buttons as icons only and make them narrower. Names stay available in tooltips and for screen readers.",
+    "settings.status.compactTaskbarOn": "Compact taskbar: enabled.",
+    "settings.status.compactTaskbarOff": "Compact taskbar: disabled.",
     "settings.status.theme": "Theme: {theme}.",
     "settings.status.wallpaper": "Wallpaper: {label}.",
     "settings.status.wallpaperSaved": "Wallpaper colour saved.",
@@ -102,13 +107,21 @@ export const settingsNamespace: TranslationNamespace = {
     "settings.desktop.deleteConfirm":
       "Delete desktop {name} and close its windows?",
     "settings.desktop.help":
-      "Each desktop has its own windows and taskbar buttons. Switch with the taskbar, the Start menu, Ctrl+Alt+Left/Right or Ctrl+Alt+1–9.",
+      "Each desktop has its own windows, taskbar buttons and optional wallpaper. Switch with the taskbar, the Start menu, Ctrl+Alt+Left/Right or Ctrl+Alt+1–9.",
     "settings.desktop.switched": "Switched to {name}.",
     "settings.desktop.created": "Desktop created: {name}.",
     "settings.desktop.createFailed": "Could not create a desktop (maximum 9).",
     "settings.desktop.renamed": "Desktop renamed: {name}.",
     "settings.desktop.renameFailed": "Could not rename the desktop.",
     "settings.desktop.deleted": "Desktop deleted: {name}.",
+    "settings.desktop.wallpaper": "Wallpaper",
+    "settings.desktop.wallpaperAria": "Wallpaper for {name}",
+    "settings.desktop.wallpaperReset": "Use global",
+    "settings.desktop.wallpaperSet": "Wallpaper updated for {name}.",
+    "settings.desktop.wallpaperResetDone":
+      "Wallpaper for {name} follows the global setting again.",
+    "settings.desktop.wallpaperFailed":
+      "Could not change the desktop wallpaper.",
     "settings.dapps.help":
       "Install .dapp packages from a file or URL. Requested permissions are off until you allow them; allow access only for applications you trust.",
     "settings.dapps.installFile": "Install from a .dapp file",
@@ -240,6 +253,11 @@ export const settingsNamespace: TranslationNamespace = {
     "settings.accentColor": "Цвет акцента",
     "settings.accentHelp":
       "Цвет акцента окрашивает активные заголовки окон, выделения, меню и рамки фокуса. Обои используют только сплошные цвета.",
+    "settings.compactTaskbar": "Компактная панель задач",
+    "settings.compactTaskbar.help":
+      "Показывать кнопки панели задач только значками и делать их уже. Названия остаются в подсказках и для экранных дикторов.",
+    "settings.status.compactTaskbarOn": "Компактная панель задач: включена.",
+    "settings.status.compactTaskbarOff": "Компактная панель задач: выключена.",
     "settings.status.theme": "Тема: {theme}.",
     "settings.status.wallpaper": "Обои: {label}.",
     "settings.status.wallpaperSaved": "Цвет обоев сохранён.",
@@ -321,7 +339,7 @@ export const settingsNamespace: TranslationNamespace = {
     "settings.desktop.deleteConfirm":
       "Удалить рабочий стол {name} и закрыть его окна?",
     "settings.desktop.help":
-      "У каждого рабочего стола свои окна и кнопки на панели задач. Переключайте их с панели задач, из меню «Пуск», сочетаниями Ctrl+Alt+Влево/Вправо или Ctrl+Alt+1–9.",
+      "У каждого рабочего стола свои окна, кнопки на панели задач и собственные обои. Переключайте их с панели задач, из меню «Пуск», сочетаниями Ctrl+Alt+Влево/Вправо или Ctrl+Alt+1–9.",
     "settings.desktop.switched": "Переход: {name}.",
     "settings.desktop.created": "Рабочий стол создан: {name}.",
     "settings.desktop.createFailed":
@@ -329,6 +347,14 @@ export const settingsNamespace: TranslationNamespace = {
     "settings.desktop.renamed": "Рабочий стол переименован: {name}.",
     "settings.desktop.renameFailed": "Не удалось переименовать рабочий стол.",
     "settings.desktop.deleted": "Рабочий стол удалён: {name}.",
+    "settings.desktop.wallpaper": "Обои",
+    "settings.desktop.wallpaperAria": "Обои для «{name}»",
+    "settings.desktop.wallpaperReset": "Как у всех",
+    "settings.desktop.wallpaperSet": "Обои для «{name}» обновлены.",
+    "settings.desktop.wallpaperResetDone":
+      "Обои «{name}» снова следуют общей настройке.",
+    "settings.desktop.wallpaperFailed":
+      "Не удалось изменить обои рабочего стола.",
     "settings.dapps.help":
       "Устанавливайте пакеты .dapp из файла или по URL. Запрошенные разрешения выключены, пока вы их не разрешите; давайте доступ только доверенным приложениям.",
     "settings.dapps.installFile": "Установка из файла .dapp",

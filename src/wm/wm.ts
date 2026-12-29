@@ -50,6 +50,7 @@ import {
   nextDesktopId,
   nextDesktopName,
   normalizeDesktopName,
+  normalizeDesktopWallpaper,
   normalizeDesktops,
   type DesktopRecord,
 } from "./desktops";
@@ -107,6 +108,7 @@ export interface WindowManager {
   switchDesktop(desktopId: string): boolean;
   createDesktop(name?: string): DesktopRecord | null;
   renameDesktop(desktopId: string, name: string): boolean;
+  setDesktopWallpaper(desktopId: string, wallpaper: string | null): boolean;
   deleteDesktop(desktopId: string): boolean;
   dispose(): void;
 }
@@ -826,6 +828,8 @@ export class WindowManagerImpl implements WindowManager {
         createDesktop: (name?: string) => this.createDesktop(name),
         renameDesktop: (desktopId: string, name: string) =>
           this.renameDesktop(desktopId, name),
+        setDesktopWallpaper: (desktopId: string, wallpaper: string | null) =>
+          this.setDesktopWallpaper(desktopId, wallpaper),
         deleteDesktop: (desktopId: string) => this.deleteDesktop(desktopId),
       },
     };
@@ -1235,6 +1239,7 @@ export class WindowManagerImpl implements WindowManager {
       }
       this.syncTaskbar();
       this.updateWindowViews();
+      this.applyDesktopWallpaper();
       this.notifyDesktopsChanged();
     } finally {
       this.restoring = false;
@@ -1251,6 +1256,7 @@ export class WindowManagerImpl implements WindowManager {
     this.resetDesktop();
     this.desktops = defaultDesktops();
     this.activeDesktopId = DEFAULT_DESKTOP_ID;
+    this.applyDesktopWallpaper();
     this.syncTaskbar();
     this.notifyDesktopsChanged();
     this.nextWindowNumber = 1;
@@ -1317,6 +1323,7 @@ export class WindowManagerImpl implements WindowManager {
     const previousFocusedId = this.focusedId;
     this.activeDesktopId = desktopId;
     this.focusedId = null;
+    this.applyDesktopWallpaper();
     if (previousFocusedId) {
       const previous = this.windows.get(previousFocusedId);
       if (previous) {
@@ -1375,6 +1382,27 @@ export class WindowManagerImpl implements WindowManager {
     this.refreshDesktopChrome();
     this.notifyDesktopsChanged();
     this.scheduleSave();
+    return true;
+  }
+
+  setDesktopWallpaper(desktopId: string, wallpaper: string | null): boolean {
+    const desktop = this.desktops.find((entry) => entry.id === desktopId);
+    if (!desktop) {
+      return false;
+    }
+    const next =
+      wallpaper === null ? undefined : normalizeDesktopWallpaper(wallpaper);
+    if (wallpaper !== null && next === undefined) {
+      return false;
+    }
+    if (desktop.wallpaper !== next) {
+      desktop.wallpaper = next;
+      if (desktop.id === this.activeDesktopId) {
+        this.applyDesktopWallpaper();
+      }
+      this.notifyDesktopsChanged();
+      this.scheduleSave();
+    }
     return true;
   }
 
@@ -1612,6 +1640,7 @@ export class WindowManagerImpl implements WindowManager {
   private readonly handleSettingsChanged = (): void => {
     const settings = loadSettings();
     this.sounds?.setEnabled(settings.sounds);
+    this.applyDesktopWallpaper();
     if (settings.language === this.language) {
       return;
     }
@@ -2137,6 +2166,40 @@ export class WindowManagerImpl implements WindowManager {
     this.syncTaskbar();
     this.startMenu?.refreshDesktops?.();
     this.updateWindowViews();
+  }
+
+  /** Apply the active desktop's own colour, or fall back to the global one. */
+  private applyDesktopWallpaper(): void {
+    const element = this.desktop?.element;
+    if (!element) {
+      return;
+    }
+    const active = this.desktops.find(
+      (desktop) => desktop.id === this.activeDesktopId,
+    );
+    const custom = active?.wallpaper;
+    if (custom) {
+      element.style.backgroundColor = custom;
+    } else {
+      element.style.removeProperty("background-color");
+    }
+    const meta = this.doc?.querySelector<HTMLMetaElement>(
+      'meta[name="theme-color"]',
+    );
+    if (!meta) {
+      return;
+    }
+    if (custom) {
+      meta.content = custom;
+    } else if (this.doc && this.win) {
+      const fallback = this.win
+        .getComputedStyle(this.doc.documentElement)
+        .getPropertyValue("--color-desktop-bg")
+        .trim();
+      if (fallback) {
+        meta.content = fallback;
+      }
+    }
   }
 
   private notifyDesktopsChanged(): void {

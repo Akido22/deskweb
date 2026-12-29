@@ -333,6 +333,30 @@ function createSettingsView(ctx: AppContext): AppInstance {
   appearance.append(createRow(t("settings.accentColor"), accentControls));
   appearance.append(createHelp(t("settings.accentHelp")));
 
+  const compactTaskbarToggle = make(
+    "input",
+    "settings-compact-taskbar-toggle",
+  ) as HTMLInputElement;
+  compactTaskbarToggle.type = "checkbox";
+  compactTaskbarToggle.checked = settings.compactTaskbar;
+  compactTaskbarToggle.addEventListener("change", () => {
+    applyChange(
+      { compactTaskbar: compactTaskbarToggle.checked },
+      compactTaskbarToggle.checked
+        ? t("settings.status.compactTaskbarOn")
+        : t("settings.status.compactTaskbarOff"),
+    );
+  });
+  const compactTaskbarLabel = make("label", "settings-check-label");
+  compactTaskbarLabel.append(
+    compactTaskbarToggle,
+    t("settings.compactTaskbar"),
+  );
+  appearance.append(
+    compactTaskbarLabel,
+    createHelp(t("settings.compactTaskbar.help")),
+  );
+
   // --- System -----------------------------------------------------------
   const { body: system } = createSection(
     "system",
@@ -673,6 +697,10 @@ function createSettingsView(ctx: AppContext): AppInstance {
     }
     const desktops: DesktopRecord[] = system.listDesktops();
     const activeId = system.getActiveDesktopId?.();
+    const globalWallpaper =
+      settings.wallpaper === "auto"
+        ? THEMES[settings.theme].desktop
+        : settings.wallpaper;
     desktopList.replaceChildren();
     for (const desktop of desktops) {
       const row = make("div", "settings-desktop-row");
@@ -690,7 +718,8 @@ function createSettingsView(ctx: AppContext): AppInstance {
           t("settings.desktop.switch"),
         );
         switchButton.addEventListener("click", () => {
-          if (system.switchDesktop?.(desktop.id)) {
+          const switched = system.switchDesktop?.(desktop.id);
+          if (switched) {
             setStatus(t("settings.desktop.switched", { name: desktop.name }));
           }
           renderDesktops();
@@ -747,7 +776,47 @@ function createSettingsView(ctx: AppContext): AppInstance {
             renderDesktops();
           });
       });
-      row.append(renameButton, deleteButton);
+      const wallpaperControl = make(
+        "div",
+        "settings-desktop-wallpaper-control",
+      );
+      const wallpaperLabel = make("label", "settings-desktop-wallpaper-label");
+      wallpaperLabel.append(t("settings.desktop.wallpaper"), " ");
+      const wallpaperInput = make(
+        "input",
+        "settings-color settings-desktop-wallpaper",
+      ) as HTMLInputElement;
+      wallpaperInput.type = "color";
+      wallpaperInput.value = desktop.wallpaper ?? globalWallpaper;
+      wallpaperInput.setAttribute(
+        "aria-label",
+        t("settings.desktop.wallpaperAria", { name: desktop.name }),
+      );
+      wallpaperInput.addEventListener("change", () => {
+        if (system.setDesktopWallpaper?.(desktop.id, wallpaperInput.value)) {
+          setStatus(t("settings.desktop.wallpaperSet", { name: desktop.name }));
+        } else {
+          setStatus(t("settings.desktop.wallpaperFailed"));
+          wallpaperInput.value = desktop.wallpaper ?? globalWallpaper;
+        }
+      });
+      wallpaperLabel.append(wallpaperInput);
+      const resetWallpaperButton = createButton(
+        "app-button settings-desktop-wallpaper-reset",
+        t("settings.desktop.wallpaperReset"),
+      );
+      resetWallpaperButton.disabled = desktop.wallpaper === undefined;
+      resetWallpaperButton.addEventListener("click", () => {
+        if (system.setDesktopWallpaper?.(desktop.id, null)) {
+          setStatus(
+            t("settings.desktop.wallpaperResetDone", { name: desktop.name }),
+          );
+        } else {
+          setStatus(t("settings.desktop.wallpaperFailed"));
+        }
+      });
+      wallpaperControl.append(wallpaperLabel, resetWallpaperButton);
+      row.append(wallpaperControl, renameButton, deleteButton);
       desktopList.append(row);
     }
   };
@@ -1395,6 +1464,7 @@ function createSettingsView(ctx: AppContext): AppInstance {
     sessionToggle.checked = settings.restoreSession;
     soundsToggle.checked = settings.sounds;
     reducedMotionToggle.checked = settings.reducedMotion;
+    compactTaskbarToggle.checked = settings.compactTaskbar;
     languageSelect.value = settings.language;
     updateClock();
   };

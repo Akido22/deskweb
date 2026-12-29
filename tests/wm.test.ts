@@ -748,6 +748,57 @@ describe("WindowManager virtual desktops", () => {
     expect(env.wm.getActiveDesktopId()).toBe("desktop-1");
   });
 
+  it("stores per-desktop wallpaper in the layout and applies it on switch", async () => {
+    const env = setupEnvironment();
+    const extra = env.wm.createDesktop("Studio");
+    if (!extra) {
+      throw new Error("Desktop was not created");
+    }
+    expect(env.wm.setDesktopWallpaper(extra.id, "#336699")).toBe(true);
+    expect(env.wm.setDesktopWallpaper(extra.id, "not-a-color")).toBe(false);
+    env.wm.switchDesktop(extra.id);
+    const desktopEl = env.root.querySelector<HTMLElement>(".wm-desktop");
+    if (!desktopEl) {
+      throw new Error("Desktop element is missing");
+    }
+    expect(desktopEl.style.backgroundColor).toMatch(
+      /#336699|rgb\(51, 102, 153\)/i,
+    );
+
+    expect((await env.wm.saveLayout()).ok).toBe(true);
+    expect((await env.wm.restoreLayout()).ok).toBe(true);
+    expect(env.wm.getActiveDesktopId()).toBe(extra.id);
+    expect(
+      env.wm.listDesktops().find((desktop) => desktop.id === extra.id)
+        ?.wallpaper,
+    ).toBe("#336699");
+    expect(desktopEl.style.backgroundColor).toMatch(
+      /#336699|rgb\(51, 102, 153\)/i,
+    );
+
+    env.wm.switchDesktop("desktop-1");
+    expect(desktopEl.style.backgroundColor).toBe("");
+    expect(env.wm.setDesktopWallpaper(extra.id, null)).toBe(true);
+    expect(
+      env.wm.listDesktops().find((desktop) => desktop.id === extra.id)
+        ?.wallpaper,
+    ).toBeUndefined();
+  });
+
+  it("applies the compact taskbar preference live from settings", () => {
+    const env = setupEnvironment();
+    const taskbar = env.root.querySelector<HTMLElement>(".wm-taskbar");
+    if (!taskbar) {
+      throw new Error("Taskbar element is missing");
+    }
+    expect(taskbar.classList.contains("wm-taskbar-compact")).toBe(false);
+    changeSettings({ compactTaskbar: true });
+    expect(loadSettings().compactTaskbar).toBe(true);
+    expect(taskbar.classList.contains("wm-taskbar-compact")).toBe(true);
+    changeSettings({ compactTaskbar: false });
+    expect(taskbar.classList.contains("wm-taskbar-compact")).toBe(false);
+  });
+
   it("switches desktops with Ctrl+Alt+ArrowRight", () => {
     const env = setupEnvironment();
     const extra = env.wm.createDesktop("Second");

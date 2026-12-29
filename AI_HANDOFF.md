@@ -385,7 +385,35 @@
   `pnpm build` — зелёный. **`pnpm verify:perf` сейчас красный:** entry
   120.53 kB gzip > 120 kB (total JS 122.67 kB, CSS 8.23 kB); решение по
   перф-бюджету/оптимизации нужно согласовать до релиза (шаг 7). Версия,
-  CHANGELOG и тег не менялись; шаги 6–7 впереди.
+  CHANGELOG и тег не менялись; шаг 6 — отдельным коммитом.
+
+- **Шаг 6 (рабочие столы и taskbar) — сделан.** `DesktopRecord.wallpaper?`
+  (`src/wm/desktops.ts`) хранит собственный цвет стола; `normalizeDesktopWallpaper`
+  и `normalizeDesktops` валидируют его, `serializeLayout`/`parseLayout`
+  сохраняют в `deskweb.wm.layout`. WM получил `setDesktopWallpaper(desktopId,
+  color | null)` и одноимённый optional-метод в экспериментальном `SystemApi`;
+  `applyDesktopWallpaper()` выставляет inline `backgroundColor` активного
+  стола (или снимает его для глобальных обоев), синхронизирует
+  `meta[name="theme-color"]` и вызывается при switch/restore/reset/смене
+  настроек/установке обоев. Переименование столов уже было реализовано в
+  Settings и сохранено. В `WindowView` click-фокус игнорирует уже скрытое окно:
+  это исправило найденный при smoke баг, когда Settings-кнопка «Switch»
+  возвращала активный стол обратно из-за всплывающего click-фокуса. В Settings
+  → Desktops у каждой строки появились color-input обоев и кнопка «Use
+  global»/«Как у всех»; подписи EN/RU и ARIA. В Settings → Appearance добавлен
+  переключатель «Compact taskbar»/«Компактная панель задач» (`compactTaskbar`,
+  default false, нормализуется для старых профилей): Taskbar получает класс
+  `wm-taskbar-compact`, CSS оставляет только значки и сужает кнопки, высота и
+  доступные `title`/`aria-label` сохраняются. Unit-тесты в `tests/wm.test.ts`
+  (2): сохранение/применение обоев через save/restore и live-применение
+  compact taskbar. Ручной Chromium smoke: включение compact, создание стола
+  Studio, установка обоев `#336699`, переключение через Settings, reload —
+  активный Studio с `rgb(51, 102, 153)`, compact-класс и настройка сохранены,
+  ошибок страницы/консоли нет. `pnpm check` — 503 unit-теста (35 файлов),
+  `pnpm build` — зелёный. **`pnpm verify:perf` по-прежнему красный:** entry
+  121.59 kB gzip > 120 kB (total JS 123.74 kB, CSS 8.30 kB); бюджет/оптимизация
+  всё ещё требуют согласования до релиза. Версия, CHANGELOG и тег не менялись;
+  шаг 7 впереди.
 
 ## 1. Суть проекта
 
@@ -397,9 +425,10 @@ DeskWeb — локальное ретро-«ОС» в браузере: BIOS-з�
 
 - Репозиторий: `D:\ProgramFiles\ProjectDir\LLMProjectDir\deskweb-os\deskweb`
 - Текущая ветка: `release/1.3.0-amber` (от `v1.2.0`; 1.2.0 выпущен;
-  1.3 «Workspace UX» — в работе, шаги 1–5 выполнены (тёмная тема; звуки и
-  reduced-motion; touch/mobile; видео в Media Viewer; напоминания
-  Календаря), шаги 6–7 впереди; тестовая политика в `docs/ROADMAP.md`)
+  1.3 «Workspace UX» — в работе, шаги 1–6 выполнены (тёмная тема; звуки и
+  reduced-motion; touch/mobile; видео в Media Viewer; напоминания Календаря;
+  обои столов и компактная панель задач), шаг 7 впереди; тестовая политика в
+  `docs/ROADMAP.md`)
 - Последний релиз: тег `v1.2.0` (предыдущий — `v1.1.0`)
 - Версия: `1.2.0`; кодовое имя: `«Amber»`; App SDK 1.1.0 (additive к v1)
 - Ветка `main`: релиз 1.2.0 + GitHub Pages деплой + актуальный ROADMAP;

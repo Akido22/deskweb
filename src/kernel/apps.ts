@@ -47,6 +47,8 @@ export interface SystemApi {
   switchDesktop?(desktopId: string): boolean;
   createDesktop?(name?: string): DesktopRecord | null;
   renameDesktop?(desktopId: string, name: string): boolean;
+  /** Set an own desktop colour, or pass null to inherit the global wallpaper. */
+  setDesktopWallpaper?(desktopId: string, wallpaper: string | null): boolean;
   deleteDesktop?(desktopId: string): boolean;
 }
 
