@@ -5,6 +5,7 @@ import {
   THEMES,
   THEME_ORDER,
   WALLPAPER_PRESETS,
+  isThemeName,
   type ColorPreset,
   type DeskwebSettings,
   type Language,
@@ -215,8 +216,9 @@ function createSettingsView(ctx: AppContext): AppInstance {
   }
   themeSelect.value = settings.theme;
   themeSelect.addEventListener("change", () => {
-    const theme: ThemeName =
-      themeSelect.value === "classic" ? "classic" : "beige";
+    const theme: ThemeName = isThemeName(themeSelect.value)
+      ? themeSelect.value
+      : settings.theme;
     applyChange(
       { theme },
       t("settings.status.theme", { theme: themeLabel(theme) }),

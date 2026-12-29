@@ -4,7 +4,7 @@
   z-index: 100;
   font-family: "Courier New", monospace;
   font-size: 12px;
-  color: #000000;
+  color: var(--color-text);
 }
 
 .wm-desktop {
@@ -64,7 +64,7 @@
   margin-top: 2px;
   font-size: 12px;
   line-height: 14px;
-  color: #000000;
+  color: var(--color-text);
   text-align: center;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -90,10 +90,10 @@
   height: 24px;
   flex: 0 0 64px;
   padding: 0;
-  border: 2px solid #000000;
+  border: 2px solid var(--color-window-border);
   border-radius: 0;
   background: var(--color-button-bg);
-  color: #000000;
+  color: var(--color-text);
   font-family: "Courier New", monospace;
   font-size: 12px;
   line-height: 16px;
@@ -121,10 +121,10 @@
   align-items: center;
   gap: 3px;
   padding: 0 4px;
-  border: 1px solid #000000;
+  border: 1px solid var(--color-window-border);
   border-radius: 0;
   background: var(--color-button-bg);
-  color: #000000;
+  color: var(--color-text);
   font-family: "Courier New", monospace;
   font-size: 12px;
   line-height: 16px;
@@ -180,10 +180,10 @@
   align-items: center;
   gap: 4px;
   padding: 0 4px;
-  border: 1px solid #000000;
+  border: 1px solid var(--color-window-border);
   border-radius: 0;
   background: var(--color-taskbar-bg);
-  color: #000000;
+  color: var(--color-text);
   font-family: "Courier New", monospace;
   font-size: 12px;
   cursor: pointer;
@@ -240,7 +240,7 @@
   background: var(--color-taskbar-bg);
   border: 2px solid var(--color-taskbar-border);
   border-radius: 0;
-  box-shadow: 2px 2px 0 #000000;
+  box-shadow: 2px 2px 0 var(--color-window-border);
 }
 
 .start-menu-search {
@@ -249,10 +249,10 @@
   width: calc(100% - 8px);
   margin: 2px 4px 4px;
   padding: 3px 6px;
-  border: 1px solid #000000;
+  border: 1px solid var(--color-window-border);
   border-radius: 0;
-  background: var(--ega-white);
-  color: #000000;
+  background: var(--color-field-bg);
+  color: var(--color-text);
   font-family: "Courier New", monospace;
   font-size: 12px;
   line-height: 16px;
@@ -264,7 +264,7 @@
 
 .start-menu-empty {
   padding: 4px 8px;
-  color: #000000;
+  color: var(--color-text);
   font-family: "Courier New", monospace;
   font-size: 12px;
   line-height: 16px;
@@ -277,7 +277,7 @@
   border: 0;
   border-radius: 0;
   background: transparent;
-  color: #000000;
+  color: var(--color-text);
   font-family: "Courier New", monospace;
   font-size: 12px;
   line-height: 16px;
@@ -287,7 +287,7 @@
 
 .start-menu-item:hover {
   background: var(--color-accent);
-  color: var(--ega-white);
+  color: var(--color-on-accent);
 }
 
 .start-menu-separator {
@@ -368,10 +368,10 @@
   width: 16px;
   height: 16px;
   padding: 0;
-  border: 1px solid #000000;
+  border: 1px solid var(--color-window-border);
   border-radius: 0;
   background: var(--color-button-bg);
-  color: #000000;
+  color: var(--color-text);
   font-family: "Courier New", monospace;
   font-size: 10px;
   line-height: 12px;
@@ -416,10 +416,10 @@
   height: 24px;
   margin: 0 4px;
   padding: 0;
-  border: 1px solid #000000;
+  border: 1px solid var(--color-window-border);
   border-radius: 0;
   background: var(--color-button-bg);
-  color: #000000;
+  color: var(--color-text);
   font-family: "Courier New", monospace;
   font-size: 12px;
   line-height: 20px;
@@ -441,15 +441,15 @@
   font-family: "Courier New", monospace;
   font-size: 10px;
   line-height: 13px;
-  color: #000000;
+  color: var(--color-text);
 }
 
 .wm-snap-preview {
   position: absolute;
   z-index: 1;
-  border: 2px solid #000000;
+  border: 2px solid var(--color-window-border);
   border-radius: 0;
-  background: rgba(0, 0, 0, 0.12);
+  background: var(--color-snap-bg);
   pointer-events: none;
 }
 
@@ -461,7 +461,7 @@
   background: var(--color-taskbar-bg);
   border: 2px solid var(--color-taskbar-border);
   border-radius: 0;
-  box-shadow: 2px 2px 0 #000000;
+  box-shadow: 2px 2px 0 var(--color-window-border);
 }
 
 .context-menu-item {
@@ -471,7 +471,7 @@
   border: 0;
   border-radius: 0;
   background: transparent;
-  color: #000000;
+  color: var(--color-text);
   font-family: "Courier New", monospace;
   font-size: 12px;
   line-height: 16px;
@@ -482,11 +482,11 @@
 
 .context-menu-item:hover:not(:disabled) {
   background: var(--color-accent);
-  color: var(--ega-white);
+  color: var(--color-on-accent);
 }
 
 .context-menu-item:disabled {
-  color: #808080;
+  color: var(--color-disabled);
   cursor: default;
 }
 
@@ -501,7 +501,7 @@
   background: var(--color-taskbar-bg);
   border: 2px solid var(--color-taskbar-border);
   border-radius: 0;
-  box-shadow: 2px 2px 0 #000000;
+  box-shadow: 2px 2px 0 var(--color-window-border);
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
@@ -511,7 +511,7 @@
   font-family: "Courier New", monospace;
   font-size: 12px;
   line-height: 16px;
-  color: #000000;
+  color: var(--color-text);
 }
 
 .window-switcher-item {
@@ -519,7 +519,7 @@
   font-family: "Courier New", monospace;
   font-size: 12px;
   line-height: 16px;
-  color: #000000;
+  color: var(--color-text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -527,7 +527,7 @@
 
 .window-switcher-item.window-switcher-active {
   background: var(--color-accent);
-  color: var(--ega-white);
+  color: var(--color-on-accent);
 }
 
 .wm-toasts {
@@ -545,14 +545,14 @@
 
 .wm-toast {
   padding: 4px 8px;
-  border: 1px solid #000000;
+  border: 1px solid var(--color-window-border);
   border-radius: 0;
   background: var(--color-button-bg);
-  color: #000000;
+  color: var(--color-text);
   font-family: "Courier New", monospace;
   font-size: 12px;
   line-height: 16px;
-  box-shadow: 2px 2px 0 #000000;
+  box-shadow: 2px 2px 0 var(--color-window-border);
   pointer-events: none;
 }
 
@@ -570,7 +570,7 @@
   border: 1px solid var(--color-taskbar-border);
   border-radius: 0;
   background: var(--color-taskbar-bg);
-  color: #000000;
+  color: var(--color-text);
   font: inherit;
   white-space: nowrap;
   cursor: pointer;
@@ -583,7 +583,7 @@
 .taskbar-desktop-active {
   border-color: var(--color-window-border);
   background: var(--color-accent);
-  color: var(--ega-white);
+  color: var(--color-on-accent);
 }
 
 .start-menu-desktops {
@@ -595,7 +595,7 @@
 
 .start-menu-desktops-label {
   padding: 4px 10px 0;
-  color: #404040;
+  color: var(--color-text-muted);
   font-size: 10px;
   text-transform: uppercase;
 }

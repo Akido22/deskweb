@@ -268,6 +268,24 @@
   качества. Создан аннотированный тег `v1.2.0`; ветка и `main` запушены,
   GitHub Pages показывает 1.2.0. Критерий готовности 1.2 выполнен.
 
+## 0.3. Прогресс вехи 1.3 (ветка `release/1.3.0-amber`)
+
+- **Шаг 1 (тёмная тема) — сделан.** `ThemeName` расширен значением `dark`,
+  `THEMES.dark` задаёт тёмную палитру (рабочий стол, taskbar, окна, поля,
+  текст, ошибки, ссылки, focus-ring, overlay, области canvas/media, баннер
+  предупреждений). Нейтральные цвета приложений и WM вынесены в семантические
+  CSS-переменные (`--color-text`, `--color-field-bg`, `--color-app-bg`,
+  `--color-border`, `--color-focus-ring` и др.): значения `LIGHT_THEME_VARIABLES`
+  для Beige/Classic Gray совпадают с прежними, поэтому светлые темы не
+  меняются. `THEME_ORDER` — Beige, Classic Gray, Dark; Settings показывает
+  `Dark`/`Тёмная`, переключает тему без reload и сохраняет её в профиле через
+  существующий `deskweb.settings.v3`; `applySettings` также обновляет
+  `meta[name="theme-color"]`. `:root[data-theme="dark"]` включает
+  `color-scheme: dark` для нативных контролов. Unit-тест —
+  `tests/settings.test.ts` (живое переключение, запись в профиль, чтение после
+  reload, fallback неизвестной темы). `pnpm check` — 494 unit-теста (31 файл),
+  `pnpm build` — зелёный. Версия, CHANGELOG и тег не менялись; шаги 2–7 впереди.
+
 ## 1. Суть проекта
 
 DeskWeb — локальное ретро-«ОС» в браузере: BIOS-загрузка, DOS-shell,
@@ -367,7 +385,7 @@ service worker; offline-режим после первой загрузки по
   Start menu, закрепление приложений на taskbar (ПКМ по пункту Start menu).
 - Приложения (12): `terminal`, `notepad`, `calc`, `fm`, `paint`, `media`,
   `about`, `settings`, `taskmgr`, `clock`, `recycle`, `search`.
-- Settings: темы Beige/Classic Gray, обои, акцент, стартовый режим DOS/GUI,
+- Settings: темы Beige/Classic Gray/Dark, обои, акцент, стартовый режим DOS/GUI,
   12/24-часовой формат, живое переключение языка EN/RU, сброс VFS/раскладки,
   VFS backup/restore, file associations. Схема настроек — v2 с миграцией v1.
 - PWA: manifest, иконки, service worker в prompt-режиме, баннер обновления

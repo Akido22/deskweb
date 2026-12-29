@@ -8,7 +8,7 @@
 
 import { getActiveProfileId, profileKey } from "../profiles/store";
 
-export type ThemeName = "beige" | "classic";
+export type ThemeName = "beige" | "classic" | "dark";
 export type StartMode = "dos" | "gui";
 export type Language = "en" | "ru";
 
@@ -122,6 +122,42 @@ export interface ThemeDefinition {
   variables: Readonly<Record<string, string>>;
 }
 
+/**
+ * Neutral semantic tokens shared by the light themes. They keep Beige and
+ * Classic Gray compatible with the pre-1.3 look while giving every surface a
+ * named role that the dark palette can override.
+ */
+const LIGHT_THEME_VARIABLES: Readonly<Record<string, string>> = {
+  "--color-text": "#000000",
+  "--color-text-muted": "#404040",
+  "--color-disabled": "#808080",
+  "--color-on-accent": "#ffffff",
+  "--color-field-bg": "#ffffff",
+  "--color-app-bg": "#c0c0c0",
+  "--color-border": "#808080",
+  "--color-border-subtle": "#c0c0c0",
+  "--color-window-border": "#000000",
+  "--color-window-shadow": "#808080",
+  "--color-window-bg": "#c0c0c0",
+  "--color-window-content-bg": "#ffffff",
+  "--color-window-active-fg": "#ffffff",
+  "--color-window-inactive-fg": "#000000",
+  "--color-button-bg": "#c0c0c0",
+  "--color-button-hover": "#e0e0e0",
+  "--color-danger": "#800000",
+  "--color-link": "var(--color-accent)",
+  "--color-focus-ring": "var(--color-accent)",
+  "--color-code-bg": "#f0f0f0",
+  "--color-panel-alt": "#d6d6d6",
+  "--color-tab-bg": "#b0b0b0",
+  "--color-terminal-bg": "#000000",
+  "--color-terminal-fg": "#00aa00",
+  "--color-overlay-bg": "#808080",
+  "--color-work-area-bg": "#808080",
+  "--color-warning-bg": "#fff7d6",
+  "--color-snap-bg": "rgba(0, 0, 0, 0.12)",
+};
+
 /** Theme palettes are applied as inline custom properties on <html>. */
 export const THEMES: Readonly<Record<ThemeName, ThemeDefinition>> = {
   beige: {
@@ -129,19 +165,12 @@ export const THEMES: Readonly<Record<ThemeName, ThemeDefinition>> = {
     label: "Beige",
     desktop: "#c3b091",
     variables: {
+      ...LIGHT_THEME_VARIABLES,
       "--deskweb-beige": "#c3b091",
       "--color-desktop-bg": "#c3b091",
       "--color-taskbar-bg": "#c0c0c0",
       "--color-taskbar-border": "#808080",
-      "--color-window-border": "#000000",
-      "--color-window-shadow": "#808080",
-      "--color-window-bg": "#c0c0c0",
-      "--color-window-content-bg": "#ffffff",
-      "--color-window-active-fg": "#ffffff",
       "--color-window-inactive-bg": "#c3b091",
-      "--color-window-inactive-fg": "#000000",
-      "--color-button-bg": "#c0c0c0",
-      "--color-button-hover": "#e0e0e0",
     },
   },
   classic: {
@@ -149,24 +178,57 @@ export const THEMES: Readonly<Record<ThemeName, ThemeDefinition>> = {
     label: "Classic Gray",
     desktop: "#808080",
     variables: {
+      ...LIGHT_THEME_VARIABLES,
       "--deskweb-beige": "#c0c0c0",
       "--color-desktop-bg": "#808080",
       "--color-taskbar-bg": "#c0c0c0",
       "--color-taskbar-border": "#808080",
-      "--color-window-border": "#000000",
-      "--color-window-shadow": "#808080",
-      "--color-window-bg": "#c0c0c0",
-      "--color-window-content-bg": "#ffffff",
-      "--color-window-active-fg": "#ffffff",
       "--color-window-inactive-bg": "#c0c0c0",
-      "--color-window-inactive-fg": "#000000",
-      "--color-button-bg": "#c0c0c0",
-      "--color-button-hover": "#e0e0e0",
+    },
+  },
+  dark: {
+    id: "dark",
+    label: "Dark",
+    desktop: "#15161a",
+    variables: {
+      "--deskweb-beige": "#3d3e48",
+      "--color-desktop-bg": "#15161a",
+      "--color-taskbar-bg": "#212227",
+      "--color-taskbar-border": "#4a4b55",
+      "--color-window-border": "#000000",
+      "--color-window-shadow": "#000000",
+      "--color-window-bg": "#2a2b31",
+      "--color-window-content-bg": "#1c1d21",
+      "--color-window-active-fg": "#ffffff",
+      "--color-window-inactive-bg": "#3d3e48",
+      "--color-window-inactive-fg": "#e8e4db",
+      "--color-button-bg": "#34353c",
+      "--color-button-hover": "#45464f",
+      "--color-text": "#ece8df",
+      "--color-text-muted": "#aca89f",
+      "--color-disabled": "#85858d",
+      "--color-on-accent": "#ffffff",
+      "--color-field-bg": "#191a1e",
+      "--color-app-bg": "#2f3036",
+      "--color-border": "#5b5c65",
+      "--color-border-subtle": "#46474f",
+      "--color-danger": "#ff9388",
+      "--color-link": "#93b7ff",
+      "--color-focus-ring": "#ffd166",
+      "--color-code-bg": "#26272c",
+      "--color-panel-alt": "#35363d",
+      "--color-tab-bg": "#3a3b42",
+      "--color-terminal-bg": "#000000",
+      "--color-terminal-fg": "#00aa00",
+      "--color-overlay-bg": "rgba(0, 0, 0, 0.62)",
+      "--color-work-area-bg": "#101115",
+      "--color-warning-bg": "#3f3720",
+      "--color-snap-bg": "rgba(255, 255, 255, 0.14)",
     },
   },
 };
 
-export const THEME_ORDER: readonly ThemeName[] = ["beige", "classic"];
+export const THEME_ORDER: readonly ThemeName[] = ["beige", "classic", "dark"];
 
 export interface ColorPreset {
   label: string;
@@ -211,6 +273,11 @@ export function normalizeHexColor(value: unknown, fallback: string): string {
     return `#${r}${r}${g}${g}${b}${b}`.toLowerCase();
   }
   return fallback;
+}
+
+/** True for the built-in theme ids (unknown values fall back to Beige). */
+export function isThemeName(value: unknown): value is ThemeName {
+  return value === "beige" || value === "classic" || value === "dark";
 }
 
 function normalizeWallpaper(value: unknown): string {
@@ -293,10 +360,9 @@ export function normalizeSettings(value: unknown): DeskwebSettings {
   if (!isRecord(value)) {
     return cloneDefaults();
   }
-  const theme: ThemeName =
-    value["theme"] === "classic" || value["theme"] === "beige"
-      ? value["theme"]
-      : DEFAULT_SETTINGS.theme;
+  const theme: ThemeName = isThemeName(value["theme"])
+    ? value["theme"]
+    : DEFAULT_SETTINGS.theme;
   const startMode: StartMode =
     value["startMode"] === "gui" || value["startMode"] === "dos"
       ? value["startMode"]
@@ -437,6 +503,8 @@ export function applySettings(
 ): void {
   const normalized = normalizeSettings(settings);
   const theme = THEMES[normalized.theme];
+  const desktopBackground =
+    normalized.wallpaper === "auto" ? theme.desktop : normalized.wallpaper;
   const root = doc.documentElement;
   for (const [name, value] of Object.entries(theme.variables)) {
     root.style.setProperty(name, value);
@@ -444,12 +512,17 @@ export function applySettings(
   root.style.setProperty("--color-accent", normalized.accent);
   root.style.setProperty("--color-window-active-bg", normalized.accent);
   root.style.setProperty("--color-icon-selected", normalized.accent);
-  root.style.setProperty(
-    "--color-desktop-bg",
-    normalized.wallpaper === "auto" ? theme.desktop : normalized.wallpaper,
-  );
+  root.style.setProperty("--color-desktop-bg", desktopBackground);
   root.dataset["theme"] = normalized.theme;
   root.lang = normalized.language;
+  // Keep the browser/PWA chrome (address bar, task switcher) in sync with the
+  // live wallpaper, including the dark theme. The static manifest stays Beige.
+  const themeColor = doc.querySelector<HTMLMetaElement>(
+    'meta[name="theme-color"]',
+  );
+  if (themeColor) {
+    themeColor.content = desktopBackground;
+  }
 }
 
 /** Load and apply settings; called once during application start-up. */

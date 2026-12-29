@@ -17,7 +17,7 @@
   --ega-yellow: #ffff00;
   --ega-white: #ffffff;
 
-  /* DeskWeb 0.9 «Beige» */
+  /* DeskWeb 0.9 «Beige» — fallback values before stored settings are applied. */
   --deskweb-beige: #c3b091;
   --color-beige: var(--deskweb-beige);
   --color-desktop-bg: var(--deskweb-beige);
@@ -36,4 +36,32 @@
   --color-button-bg: var(--ega-lightgray);
   --color-button-hover: #e0e0e0;
   --color-icon-selected: var(--color-accent);
+
+  /* Semantic surface tokens. THEMES in src/settings/store.ts overrides them
+     for Beige, Classic Gray and Dark; the names below are the Beige fallback. */
+  --color-text: var(--ega-black);
+  --color-text-muted: #404040;
+  --color-disabled: var(--ega-darkgray);
+  --color-on-accent: var(--ega-white);
+  --color-field-bg: var(--ega-white);
+  --color-app-bg: var(--ega-lightgray);
+  --color-border: var(--ega-darkgray);
+  --color-border-subtle: var(--ega-lightgray);
+  --color-danger: var(--ega-red);
+  --color-link: var(--color-accent);
+  --color-focus-ring: var(--color-accent);
+  --color-code-bg: #f0f0f0;
+  --color-panel-alt: #d6d6d6;
+  --color-tab-bg: #b0b0b0;
+  --color-terminal-bg: var(--ega-black);
+  --color-terminal-fg: #00aa00;
+  --color-overlay-bg: var(--ega-darkgray);
+  --color-work-area-bg: var(--ega-darkgray);
+  --color-warning-bg: #fff7d6;
+  --color-snap-bg: rgba(0, 0, 0, 0.12);
+}
+
+/* Native form controls and scrollbars follow the dark palette as well. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }

@@ -13,6 +13,7 @@ import {
   RELOAD_REQUEST_EVENT,
   SETTINGS_CHANGED_EVENT,
   SETTINGS_STORAGE_KEY,
+  THEMES,
   WM_RESET_LAYOUT_EVENT,
   applyStoredSettings,
   changeSettings,
@@ -156,6 +157,40 @@ describe("settings store", () => {
       wallpaper: "#008080",
       accent: "#ff0000",
     });
+  });
+
+  it("switches to the dark theme live, stores it and restores it on reload", () => {
+    const { root } = openSettings();
+    const themeSelect = root.querySelector<HTMLSelectElement>(
+      ".settings-theme-select",
+    );
+    expect(themeSelect).not.toBeNull();
+    if (!themeSelect) {
+      return;
+    }
+    expect(Array.from(themeSelect.options, (option) => option.value)).toEqual([
+      "beige",
+      "classic",
+      "dark",
+    ]);
+
+    themeSelect.value = "dark";
+    themeSelect.dispatchEvent(new Event("change", { bubbles: true }));
+
+    const style = document.documentElement.style;
+    expect(document.documentElement.dataset["theme"]).toBe("dark");
+    expect(style.getPropertyValue("--color-window-content-bg")).toBe(
+      THEMES.dark.variables["--color-window-content-bg"],
+    );
+    expect(style.getPropertyValue("--color-text")).toBe(
+      THEMES.dark.variables["--color-text"],
+    );
+    expect(
+      JSON.parse(localStorage.getItem(SETTINGS_STORAGE_KEY) ?? "{}"),
+    ).toMatchObject({ theme: "dark", wallpaper: "auto" });
+    // A fresh read (the reload path) keeps Dark; unknown ids still fall back.
+    expect(loadSettings().theme).toBe("dark");
+    expect(normalizeSettings({ theme: "neon" }).theme).toBe("beige");
   });
 
   it("migrates legacy v1 settings to the current record", () => {
