@@ -14,6 +14,7 @@ import {
   type WindowManagerImpl,
   type WindowState,
 } from "../src/wm/wm";
+import { MOBILE_WINDOW_MARGIN } from "../src/wm/layout";
 import { TOAST_TTL_MS } from "../src/wm/toast";
 
 interface AppCounters {
@@ -500,6 +501,28 @@ describe("WindowManager drag and resize", () => {
       w: maximized.w,
       h: maximized.h,
     });
+  });
+});
+
+describe("WindowManager responsive layout", () => {
+  it("fits new windows inside a narrow touch viewport", () => {
+    vi.spyOn(window, "innerWidth", "get").mockReturnValue(390);
+    vi.spyOn(window, "innerHeight", "get").mockReturnValue(800);
+    const env = setupEnvironment();
+    const handle = env.wm.open("notepad");
+    const area = env.wm.getWorkArea();
+    expect(area).toEqual({ w: 390, h: 768 });
+    expect(stateOf(env.wm, handle.id)).toMatchObject({
+      x: MOBILE_WINDOW_MARGIN,
+      y: MOBILE_WINDOW_MARGIN,
+      w: area.w - MOBILE_WINDOW_MARGIN * 2,
+      h: area.h - MOBILE_WINDOW_MARGIN * 2,
+    });
+
+    dragWindow(env.root, handle.id, 100, 100, 10000, 10000);
+    const clamped = stateOf(env.wm, handle.id);
+    expect(clamped.x).toBe(area.w - clamped.w);
+    expect(clamped.y).toBe(area.h - clamped.h);
   });
 });
 

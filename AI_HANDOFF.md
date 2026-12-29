@@ -308,7 +308,35 @@
   (дефолты, нормализация флагов, data-атрибут). `pnpm check` — 496
   unit-тестов (32 файла), `pnpm build` — зелёный; `pnpm verify:perf` — 7/7
   (entry 118.61 kB gzip ≤ 120, total JS 120.76 kB, CSS 7.84 kB, boot 470 ms).
-  Версия, CHANGELOG и тег не менялись; шаги 3–7 впереди.
+  Версия, CHANGELOG и тег не менялись; шаг 3 — отдельным коммитом.
+
+- **Шаг 3 (touch/mobile) — сделан.** `src/wm/drag.ts` использует Pointer
+  Events для мыши, touch и pen: захватывает указатель
+  (`setPointerCapture`/`releasePointerCapture`, если API доступен), игнорирует
+  события чужих `pointerId` (второй палец не перехватывает drag), обрабатывает
+  `pointercancel` и потерю capture, возвращает идемпотентную очистку. В
+  `wm.ts` drag/resize игнорируют не-основные указатели и кнопки, а blur окна
+  отменяет активный drag. CSS: `touch-action: none` на `.wm-titlebar` и
+  `.wm-resize-handle`, базовая hit-area ручки увеличена до 24×24 px
+  (36×36 при `(max-width: 768px), (any-pointer: coarse)`), заголовок и кнопки
+  окон на мобильном — 36 px / 30 px. Taskbar получил высоту через
+  `--wm-taskbar-height` (32 px на десктопе, 44 px на узком/touch-экране),
+  `getTaskbarHeight()` в WM измеряет фактическую высоту для working area;
+  классы `wm-desktop`, `start-menu`, `wm-toasts` используют ту же переменную.
+  На узком вьюпорте (≤ 768 px) новые окна открываются почти на весь рабочий
+  стол с отступом 6 px (`MOBILE_BREAKPOINT`/`MOBILE_WINDOW_MARGIN`), кнопки
+  taskbar становятся гибкими и icon-only (подписи остаются в `title`/
+  `aria-label`), Start menu/контекстные меню получают увеличенные пункты.
+  Обработчик `resize` пересчитывает tiled-раскладку и заново ограничивает
+  floating/maximized окна в рабочей области. Unit-тесты: `tests/pointer-drag.test.ts`
+  (capture, игнор второго указателя, release, идемпотентная очистка) и
+  `tests/wm.test.ts` (мобильная геометрия окна и clamp при drag). Ручной
+  Chromium smoke на 390×844 с `hasTouch`: taskbar 44 px, titlebar 36 px,
+  handle 36 px, окно 378×788 с отступом 6 px; touch-ресайз и touch-drag
+  меняют геометрию без ошибок страницы. `pnpm check` — 498 unit-тестов
+  (33 файла), `pnpm build` — зелёный; `pnpm verify:perf` — 7/7 (entry
+  119.02 kB gzip, total JS 121.17 kB, CSS 8.18 kB, boot 484 ms). Версия,
+  CHANGELOG и тег не менялись; шаги 4–7 впереди.
 
 ## 1. Суть проекта
 
@@ -320,8 +348,9 @@ DeskWeb — локальное ретро-«ОС» в браузере: BIOS-з�
 
 - Репозиторий: `D:\ProgramFiles\ProjectDir\LLMProjectDir\deskweb-os\deskweb`
 - Текущая ветка: `release/1.3.0-amber` (от `v1.2.0`; 1.2.0 выпущен;
-  1.3 «Workspace UX» — в работе, шаги 1–2 выполнены (тёмная тема; звуки и
-  reduced-motion), шаги 3–7 впереди; тестовая политика в `docs/ROADMAP.md`)
+  1.3 «Workspace UX» — в работе, шаги 1–3 выполнены (тёмная тема; звуки и
+  reduced-motion; touch/mobile), шаги 4–7 впереди; тестовая политика в
+  `docs/ROADMAP.md`)
 - Последний релиз: тег `v1.2.0` (предыдущий — `v1.1.0`)
 - Версия: `1.2.0`; кодовое имя: `«Amber»`; App SDK 1.1.0 (additive к v1)
 - Ветка `main`: релиз 1.2.0 + GitHub Pages деплой + актуальный ROADMAP;

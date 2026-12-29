@@ -8,6 +8,10 @@ export type WindowMode = "floating" | "tiled";
 
 export const WM_LAYOUT_STORAGE_KEY = "deskweb.wm.layout";
 export const TASKBAR_HEIGHT = 32;
+/** Keep in sync with the `max-width: 768px` media query in wm/styles.css. */
+export const MOBILE_BREAKPOINT = 768;
+/** Gap between a fresh mobile window and the edges of the work area. */
+export const MOBILE_WINDOW_MARGIN = 6;
 export const WM_LAYOUT_VERSION = 2;
 
 export interface LayoutWindow {

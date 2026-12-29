@@ -20,6 +20,8 @@ import { Desktop } from "./desktop";
 import { beginPointerDrag } from "./drag";
 import { ContextMenu, type ContextMenuItem } from "./contextmenu";
 import {
+  MOBILE_BREAKPOINT,
+  MOBILE_WINDOW_MARGIN,
   computeTiledRects,
   parseLayout,
   serializeLayout,
@@ -328,6 +330,7 @@ export class WindowManagerImpl implements WindowManager {
     this.doc.addEventListener("keydown", this.handleKeyDown);
     this.doc.addEventListener("keyup", this.handleKeyUp);
     this.win.addEventListener("blur", this.handleWindowBlur);
+    this.win.addEventListener("resize", this.handleViewportResize);
     this.language = loadSettings().language;
     this.win.addEventListener(
       SETTINGS_CHANGED_EVENT,
@@ -425,6 +428,58 @@ export class WindowManagerImpl implements WindowManager {
 
   private readonly handleWindowBlur = (): void => {
     this.endSwitcher();
+    this.cancelActivePointer();
+  };
+
+  /**
+   * Keep windows inside the work area after the viewport (or the adaptive
+   * taskbar height) changes, e.g. when rotating a phone or opening devtools.
+   */
+  private readonly handleViewportResize = (): void => {
+    if (this.disposed || !this.mounted || this.restoring) {
+      return;
+    }
+    if (this.mode === "tiled") {
+      this.applyTiledLayout();
+      this.scheduleSave();
+      return;
+    }
+    const area = this.getWorkArea();
+    let changed = false;
+    for (const win of this.windows.values()) {
+      if (win.state.maximized) {
+        if (
+          win.state.x !== 0 ||
+          win.state.y !== 0 ||
+          win.state.w !== area.w ||
+          win.state.h !== area.h
+        ) {
+          win.state.x = 0;
+          win.state.y = 0;
+          win.state.w = area.w;
+          win.state.h = area.h;
+          changed = true;
+        }
+        continue;
+      }
+      const rect = this.clampFloatingRect(win.def, win.state);
+      if (
+        rect.x !== win.state.x ||
+        rect.y !== win.state.y ||
+        rect.w !== win.state.w ||
+        rect.h !== win.state.h
+      ) {
+        win.state.x = rect.x;
+        win.state.y = rect.y;
+        win.state.w = rect.w;
+        win.state.h = rect.h;
+        changed = true;
+      }
+    }
+    if (changed) {
+      this.updateWindowViews();
+      this.scheduleSave();
+    }
   };
 
   private closeTransientUi(): boolean {
@@ -1297,6 +1352,7 @@ export class WindowManagerImpl implements WindowManager {
     this.doc?.removeEventListener("keydown", this.handleKeyDown);
     this.doc?.removeEventListener("keyup", this.handleKeyUp);
     this.win?.removeEventListener("blur", this.handleWindowBlur);
+    this.win?.removeEventListener("resize", this.handleViewportResize);
     this.win?.removeEventListener(
       SETTINGS_CHANGED_EVENT,
       this.handleSettingsChanged,
@@ -1369,8 +1425,19 @@ export class WindowManagerImpl implements WindowManager {
       rect.height || this.root.clientHeight || this.win.innerHeight;
     return {
       w: Math.max(0, rootWidth),
-      h: Math.max(0, rootHeight - TASKBAR_HEIGHT),
+      h: Math.max(0, rootHeight - this.getTaskbarHeight()),
     };
+  }
+
+  /** Measure the adaptive taskbar; fall back to the classic 32 px in tests. */
+  private getTaskbarHeight(): number {
+    const element = this.taskbar?.element;
+    if (!element) {
+      return TASKBAR_HEIGHT;
+    }
+    const measured =
+      element.getBoundingClientRect().height || element.offsetHeight;
+    return measured > 0 ? measured : TASKBAR_HEIGHT;
   }
 
   private minimize(windowId: string): void {
@@ -1570,7 +1637,8 @@ export class WindowManagerImpl implements WindowManager {
       this.mode === "tiled" ||
       win.state.maximized ||
       win.state.minimized ||
-      event.button !== 0
+      event.button !== 0 ||
+      event.isPrimary === false
     ) {
       return;
     }
@@ -1719,7 +1787,8 @@ export class WindowManagerImpl implements WindowManager {
       win.state.maximized ||
       win.state.minimized ||
       win.def.resizable === false ||
-      event.button !== 0
+      event.button !== 0 ||
+      event.isPrimary === false
     ) {
       return;
     }
@@ -1930,6 +1999,21 @@ export class WindowManagerImpl implements WindowManager {
     const offset =
       CASCADE_START + (this.openSequence % CASCADE_MODULO) * CASCADE_STEP;
     this.openSequence += 1;
+    if (area.w <= MOBILE_BREAKPOINT) {
+      // Phones get a compact "almost full-screen" window with a small gap so
+      // the desktop and the taskbar stay visible around it.
+      const margin = Math.min(
+        MOBILE_WINDOW_MARGIN,
+        Math.floor(area.w / 2),
+        Math.floor(area.h / 2),
+      );
+      return {
+        x: margin,
+        y: margin,
+        w: Math.max(0, area.w - margin * 2),
+        h: Math.max(0, area.h - margin * 2),
+      };
+    }
     const w = Math.min(def.defaultSize.w, area.w);
     const h = Math.min(def.defaultSize.h, area.h);
     const x = Math.min(offset, Math.max(0, area.w - w));

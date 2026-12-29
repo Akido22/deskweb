@@ -583,9 +583,9 @@ seed-файлах, тестах, скриптах и актуальной док
 
 ### 1.3 — Workspace UX
 
-Статус: в работе, шаги 1–2 выполнены (тёмная тема; звуки и reduced-motion).
-Ветка `release/1.3.0-amber` (от `v1.2.0`). Оценка 5–7 рабочих дней, цель
-18.02.2027.
+Статус: в работе, шаги 1–3 выполнены (тёмная тема; звуки и reduced-motion;
+touch/mobile). Ветка `release/1.3.0-amber` (от `v1.2.0`). Оценка 5–7 рабочих
+дней, цель 18.02.2027.
 
 **Тестовая политика вехи — минимальная.** На шаг не больше 1–2 сфокусированных
 unit-тестов на критичный инвариант/регрессию; без тестов на тривиальный UI и
@@ -660,7 +660,27 @@ enable/жест, генератор, no-op без AudioContext) и `tests/settin
 (дефолты, флаги, data-атрибут). `pnpm check` — 496 unit-тестов (32 файла),
 `pnpm build` — зелёный; `pnpm verify:perf` — 7/7 (entry 118.61 kB gzip,
 total JS 120.76 kB, CSS 7.84 kB, boot 470 ms). Версия, CHANGELOG и тег не
-менялись; шаги 3–7 не начаты.
+менялись; шаг 3 реализован отдельным коммитом.
+
+**Статус шага 3: реализовано.** `beginPointerDrag` (`src/wm/drag.ts`) работает
+с mouse/touch/pen через Pointer Events, захватывает указатель, игнорирует
+чужие `pointerId` и корректно завершает drag при `pointercancel`/потере
+capture. В WM drag/resize отклоняют не-основные указатели и кнопки, blur
+отменяет активный drag. CSS: `touch-action: none` на titlebar и resize-handle,
+hit-area ручки 24×24 px (36×36 на узком/touch-вьюпорте), увеличенные
+titlebar-кнопки; taskbar использует `--wm-taskbar-height` (32 px / 44 px),
+а `getTaskbarHeight()` измеряет её фактическую высоту для рабочей области.
+На ширине ≤ 768 px новые окна открываются почти на весь рабочий стол с
+отступом 6 px; taskbar-кнопки становятся гибкими и icon-only (доступные
+подписи сохраняются), Start menu и контекстные меню — крупнее для touch.
+`resize` пересчитывает tiled-раскладку и ограничивает floating/maximized окна
+новой рабочей областью. Unit-тесты: `tests/pointer-drag.test.ts` и
+`tests/wm.test.ts` (мобильная геометрия и clamp). Ручной Chromium smoke
+390×844 с `hasTouch`: taskbar 44 px, titlebar 36 px, handle 36 px, окно
+378×788, touch-ресайз и touch-drag работают без ошибок. `pnpm check` — 498
+unit-тестов (33 файла), `pnpm build` — зелёный; `pnpm verify:perf` — 7/7
+(entry 119.02 kB gzip, total JS 121.17 kB, CSS 8.18 kB, boot 484 ms). Версия,
+CHANGELOG и тег не менялись; шаги 4–7 не начаты.
 
 **Приёмка:** touch-вьюпорт E2E; a11y-проверки зелёные; reduced-motion
 отключает анимации; видео воспроизводится; напоминание срабатывает.
