@@ -9,6 +9,8 @@ export const FILE_OPEN_EVENT = "file:open";
 export const POWER_OFF_EVENT = "system:power-off";
 /** Emitted by the WM whenever the open window list or its state changes. */
 export const WINDOW_CHANGE_EVENT = "wm:windows-changed";
+/** In-app toast request for any app via AppContext.bus. */
+export const NOTIFICATION_EVENT = "system:notify";
 
 export interface AppOpenEvent {
   appId: string;
@@ -19,6 +21,17 @@ export interface FileOpenEvent {
   path: string;
   /** Explicit handler (e.g. "Open With"); omitted means use the association. */
   appId?: string;
+}
+
+export interface NotificationAction {
+  label: string;
+  onClick: () => void;
+}
+
+export interface NotificationMessage {
+  message: string;
+  action?: NotificationAction;
+  durationMs?: number;
 }
 
 export class EventBus {

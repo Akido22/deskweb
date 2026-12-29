@@ -560,6 +560,32 @@
   pointer-events: none;
 }
 
+.wm-toast-actionable {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.wm-toast-text {
+  min-width: 0;
+}
+
+.wm-toast-action {
+  flex: 0 0 auto;
+  padding: 3px 8px;
+  border: 1px solid var(--color-window-border);
+  border-radius: 0;
+  background: var(--color-button-bg);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.wm-toast-action:hover {
+  background: var(--color-button-hover);
+}
+
 /* Virtual desktops (workspaces) quick switcher and Start menu list. */
 .taskbar-desktops {
   display: flex;

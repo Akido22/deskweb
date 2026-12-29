@@ -1,8 +1,16 @@
 import type { AppDefinition } from "../kernel/apps";
+import { NOTIFICATION_EVENT, type NotificationMessage } from "../kernel/bus";
 import { t } from "../i18n";
 import type { AppStorage } from "../kernel/services";
 import { buildCalendarMonth, shiftMonth } from "../settings/calendar";
 import { formatClockTime } from "../settings/time";
+import {
+  REMINDER_SNOOZE_MS,
+  REMINDER_TOAST_MS,
+  findDueReminder,
+  reminderDueKey,
+  type ReminderEvent,
+} from "./calendar-reminders";
 
 const EVENTS_STORAGE_KEY = "calendarEvents";
 const EVENTS_SCHEMA_VERSION = 1;
@@ -16,6 +24,10 @@ interface CalendarEvent {
   /** Optional local time in HH:MM (24h) form, or "". */
   time: string;
   note: string;
+  /** Due key already delivered, used to suppress duplicates after reload. */
+  remindedFor?: string;
+  /** Persisted snooze deadline (epoch milliseconds). */
+  snoozeUntil?: number;
 }
 
 interface StoredEvents {
@@ -107,6 +119,15 @@ function loadCalendarEvents(storage: AppStorage): CalendarEvent[] {
       date: record.date,
       time: normalizeTime(record.time),
       note: typeof record.note === "string" ? record.note : "",
+      remindedFor:
+        typeof record.remindedFor === "string" && record.remindedFor !== ""
+          ? record.remindedFor
+          : undefined,
+      snoozeUntil:
+        typeof record.snoozeUntil === "number" &&
+        Number.isFinite(record.snoozeUntil)
+          ? record.snoozeUntil
+          : undefined,
     });
   }
   return result;
@@ -150,6 +171,8 @@ export const clockApp: AppDefinition = {
 
     let clock24 = ctx.settings.get().clock24;
     let now = new Date();
+    const reminderOpenedAt = Date.now();
+    let disposed = false;
     let viewYear = now.getFullYear();
     let viewMonth = now.getMonth();
     let followToday = true;
@@ -475,10 +498,15 @@ export const clockApp: AppDefinition = {
       if (editingEventId !== null) {
         const existing = events.find((entry) => entry.id === editingEventId);
         if (existing) {
+          const previousKey = reminderDueKey(existing);
           existing.title = title;
           existing.date = date;
           existing.time = time;
           existing.note = note;
+          if (previousKey !== reminderDueKey(existing)) {
+            existing.remindedFor = undefined;
+            existing.snoozeUntil = undefined;
+          }
         }
       } else {
         events = [...events, { id: newEventId(), title, date, time, note }];
@@ -508,6 +536,85 @@ export const clockApp: AppDefinition = {
       }
       eventsStatus.textContent = t("clock.eventDeleted");
       renderAll();
+    };
+
+    const snoozeReminder = (eventId: string, dueKey: string): void => {
+      if (disposed) {
+        return;
+      }
+      const event = events.find((entry) => entry.id === eventId);
+      if (
+        !event ||
+        reminderDueKey(event) !== dueKey ||
+        event.remindedFor !== dueKey
+      ) {
+        return;
+      }
+      event.snoozeUntil = Date.now() + REMINDER_SNOOZE_MS;
+      persistCalendarEvents(ctx.storage, events);
+      eventsStatus.textContent = t("clock.reminderSnoozed", {
+        minutes: String(REMINDER_SNOOZE_MS / 60_000),
+      });
+    };
+
+    const notifyReminder = (event: ReminderEvent): void => {
+      const dueKey = reminderDueKey(event);
+      const minutes = String(REMINDER_SNOOZE_MS / 60_000);
+      const note = event.note ?? "";
+      const body =
+        note === ""
+          ? `${event.title} — ${event.time}`
+          : `${event.title} — ${event.time}\n${note}`;
+      if (
+        typeof Notification !== "undefined" &&
+        Notification.permission === "granted"
+      ) {
+        try {
+          new Notification(t("clock.reminderTitle"), {
+            body,
+            tag: `deskweb-calendar-${event.id}-${dueKey}`,
+          });
+          return;
+        } catch {
+          // Some browsers reject notifications even with permission; use toast.
+        }
+      }
+      const message: NotificationMessage = {
+        message: t("clock.reminderMessage", {
+          title: event.title,
+          time: event.time,
+        }),
+        durationMs: REMINDER_TOAST_MS,
+        action: {
+          label: t("clock.reminderSnooze", { minutes }),
+          onClick: () => snoozeReminder(event.id, dueKey),
+        },
+      };
+      ctx.bus.emit(NOTIFICATION_EVENT, message);
+    };
+
+    const checkReminders = (): void => {
+      if (disposed) {
+        return;
+      }
+      let delivered = false;
+      for (let count = 0; count <= events.length; count += 1) {
+        const due = findDueReminder(events, now.getTime(), reminderOpenedAt);
+        if (!due) {
+          break;
+        }
+        if (due.kind === "snooze") {
+          due.event.snoozeUntil = undefined;
+          due.event.remindedFor = reminderDueKey(due.event);
+        } else {
+          due.event.remindedFor = reminderDueKey(due.event);
+        }
+        delivered = true;
+        notifyReminder(due.event);
+      }
+      if (delivered) {
+        persistCalendarEvents(ctx.storage, events);
+      }
     };
 
     addEventButton.addEventListener("click", () => {
@@ -542,6 +649,7 @@ export const clockApp: AppDefinition = {
         }
         renderAll();
       }
+      checkReminders();
     };
 
     prevButton.addEventListener("click", () => {
@@ -617,6 +725,7 @@ export const clockApp: AppDefinition = {
         renderAll();
       },
       dispose: () => {
+        disposed = true;
         clearInterval(timer);
         unsubscribeSettings();
       },

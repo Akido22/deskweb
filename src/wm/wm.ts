@@ -5,7 +5,12 @@ import type {
   AppRegistry,
   WindowHandle,
 } from "../kernel/apps";
-import { WINDOW_CHANGE_EVENT, kernelBus } from "../kernel/bus";
+import {
+  NOTIFICATION_EVENT,
+  WINDOW_CHANGE_EVENT,
+  kernelBus,
+  type NotificationMessage,
+} from "../kernel/bus";
 import { createAppServices } from "../kernel/services";
 import { t } from "../i18n";
 import { profileKey } from "../profiles/store";
@@ -35,7 +40,7 @@ import {
 import { beginResize } from "./resize";
 import { StartMenu } from "./startmenu";
 import { Taskbar } from "./taskbar";
-import { ToastStack } from "./toast";
+import { ToastStack, type ToastOptions } from "./toast";
 import { WindowView } from "./window";
 import { UiSoundService, type UiSoundName } from "../sound/ui-sounds";
 import {
@@ -175,6 +180,40 @@ function failure(message: string): Result<void> {
   return { ok: false, error: { code: "E_IO", message } };
 }
 
+function parseNotification(payload: unknown): NotificationMessage | null {
+  if (typeof payload !== "object" || payload === null) {
+    return null;
+  }
+  const raw = payload as {
+    message?: unknown;
+    durationMs?: unknown;
+    action?: unknown;
+  };
+  if (typeof raw.message !== "string" || raw.message.trim() === "") {
+    return null;
+  }
+  let action: NotificationMessage["action"];
+  if (typeof raw.action === "object" && raw.action !== null) {
+    const candidate = raw.action as { label?: unknown; onClick?: unknown };
+    if (
+      typeof candidate.label === "string" &&
+      typeof candidate.onClick === "function"
+    ) {
+      action = {
+        label: candidate.label,
+        onClick: candidate.onClick as () => void,
+      };
+    }
+  }
+  const durationMs =
+    typeof raw.durationMs === "number" &&
+    Number.isFinite(raw.durationMs) &&
+    raw.durationMs > 0
+      ? raw.durationMs
+      : undefined;
+  return { message: raw.message, action, durationMs };
+}
+
 /**
  * Desktop + floating/tiled window manager implementation.
  * App code is created through AppRegistry and receives an AppContext.
@@ -216,6 +255,7 @@ export class WindowManagerImpl implements WindowManager {
   private activePointerCleanup: (() => void) | null = null;
   private sounds: UiSoundService | null = null;
   private soundSuppressed = false;
+  private unsubscribeNotifications: (() => void) | null = null;
 
   constructor(deps: WindowManagerDeps) {
     this.vfs = deps.vfs;
@@ -306,6 +346,19 @@ export class WindowManagerImpl implements WindowManager {
     });
 
     this.toasts = new ToastStack(this.doc);
+    this.unsubscribeNotifications = kernelBus.on(
+      NOTIFICATION_EVENT,
+      (payload) => {
+        const notification = parseNotification(payload);
+        if (!notification) {
+          return;
+        }
+        this.showToast(notification.message, {
+          action: notification.action,
+          durationMs: notification.durationMs,
+        });
+      },
+    );
     this.snapPreview = this.doc.createElement("div");
     this.snapPreview.className = "wm-snap-preview";
     this.snapPreview.hidden = true;
@@ -1210,10 +1263,19 @@ export class WindowManagerImpl implements WindowManager {
   }
 
   notify(message: string): void {
-    if (this.disposed || !this.toasts || typeof message !== "string") {
+    this.showToast(message);
+  }
+
+  private showToast(message: string, options: ToastOptions = {}): void {
+    if (
+      this.disposed ||
+      !this.toasts ||
+      typeof message !== "string" ||
+      message.trim() === ""
+    ) {
       return;
     }
-    this.toasts.show(message);
+    this.toasts.show(message, options);
     this.playSound("notify");
   }
 
@@ -1357,6 +1419,8 @@ export class WindowManagerImpl implements WindowManager {
       SETTINGS_CHANGED_EVENT,
       this.handleSettingsChanged,
     );
+    this.unsubscribeNotifications?.();
+    this.unsubscribeNotifications = null;
     this.sounds?.dispose();
     this.sounds = null;
     this.endSwitcher();

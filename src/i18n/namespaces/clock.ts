@@ -32,6 +32,10 @@ export const clockNamespace: TranslationNamespace = {
     "clock.eventSaved": "Event saved",
     "clock.eventDeleted": "Event deleted",
     "clock.eventsCount": "{count} events",
+    "clock.reminderTitle": "Calendar reminder",
+    "clock.reminderMessage": "Reminder: {title} at {time}",
+    "clock.reminderSnooze": "Snooze {minutes} min",
+    "clock.reminderSnoozed": "Reminder snoozed for {minutes} minutes",
   },
   ru: {
     "app.clock.title": "Часы",
@@ -64,5 +68,9 @@ export const clockNamespace: TranslationNamespace = {
     "clock.eventSaved": "Событие сохранено",
     "clock.eventDeleted": "Событие удалено",
     "clock.eventsCount": "Событий: {count}",
+    "clock.reminderTitle": "Напоминание календаря",
+    "clock.reminderMessage": "Напоминание: {title} в {time}",
+    "clock.reminderSnooze": "Отложить на {minutes} мин",
+    "clock.reminderSnoozed": "Напоминание отложено на {minutes} минут",
   },
 };

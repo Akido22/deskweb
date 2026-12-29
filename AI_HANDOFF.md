@@ -357,7 +357,35 @@
   ошибок страницы нет. `pnpm check` — 499 unit-тестов (34 файла), `pnpm build`
   — зелёный; `pnpm verify:perf` — 7/7 (entry 119.51 kB gzip, total JS
   121.66 kB, CSS 8.20 kB, boot 474 ms). Версия, CHANGELOG и тег не менялись;
-  шаги 5–7 впереди.
+  шаг 5 — отдельным коммитом.
+
+- **Шаг 5 (напоминания Календаря) — сделан.** `src/apps/calendar-reminders.ts`
+  содержит чистые функции напоминаний (`reminderDueAt`, `reminderDueKey`,
+  `findDueReminder`, `REMINDER_SNOOZE_MS = 5 мин`, `REMINDER_TOAST_MS`).
+  Clock использует существующий секундный тик: событие со временем срабатывает,
+  только если его момент попадает в текущую открытую сессию (`openedAt`);
+  отложенные/пропущенные события при следующем запуске не воспроизводятся.
+  Доставленный ключ `remindedFor` сохраняется в событии и защищает от дублей
+  после reload, `snoozeUntil` переживает reload; изменение даты/времени
+  события сбрасывает его reminder-состояние. При
+  `Notification.permission === "granted"` создаётся системное `Notification`
+  (`tag` на событие/время); иначе (или если конструктор бросил ошибку)
+  приложение эмитит `NOTIFICATION_EVENT` через `ctx.bus`. В `src/kernel/bus.ts`
+  добавлены событие/типы уведомлений; `ToastStack.show` принимает
+  `action`/`durationMs`, action-тост получает кнопку «Snooze 5 min»/
+  «Отложить на 5 мин» и `pointer-events: auto`; `WindowManager` подписан на
+  `NOTIFICATION_EVENT` в `mount`, проверяет payload и снимает подписку в
+  `dispose`; публичный `notify()` не изменился. EN/RU-ключи —
+  `clock.reminder*`. Unit-тесты — `tests/calendar-reminders.test.ts` (2:
+  окно открытой сессии и дедупликация/snooze после reload). Ручной Chromium
+  smoke: событие на следующую минуту → toast в нужный момент → клик «Snooze
+  5 min» → после reload с укороченным snooze напоминание срабатывает снова →
+  следующий reload без дубля, `remindedFor`/`snoozeUntil` корректно
+  сохраняются, ошибок страницы нет. `pnpm check` — 501 unit-тест (35 файлов),
+  `pnpm build` — зелёный. **`pnpm verify:perf` сейчас красный:** entry
+  120.53 kB gzip > 120 kB (total JS 122.67 kB, CSS 8.23 kB); решение по
+  перф-бюджету/оптимизации нужно согласовать до релиза (шаг 7). Версия,
+  CHANGELOG и тег не менялись; шаги 6–7 впереди.
 
 ## 1. Суть проекта
 
@@ -369,9 +397,9 @@ DeskWeb — локальное ретро-«ОС» в браузере: BIOS-з�
 
 - Репозиторий: `D:\ProgramFiles\ProjectDir\LLMProjectDir\deskweb-os\deskweb`
 - Текущая ветка: `release/1.3.0-amber` (от `v1.2.0`; 1.2.0 выпущен;
-  1.3 «Workspace UX» — в работе, шаги 1–4 выполнены (тёмная тема; звуки и
-  reduced-motion; touch/mobile; видео в Media Viewer), шаги 5–7 впереди;
-  тестовая политика в `docs/ROADMAP.md`)
+  1.3 «Workspace UX» — в работе, шаги 1–5 выполнены (тёмная тема; звуки и
+  reduced-motion; touch/mobile; видео в Media Viewer; напоминания
+  Календаря), шаги 6–7 впереди; тестовая политика в `docs/ROADMAP.md`)
 - Последний релиз: тег `v1.2.0` (предыдущий — `v1.1.0`)
 - Версия: `1.2.0`; кодовое имя: `«Amber»`; App SDK 1.1.0 (additive к v1)
 - Ветка `main`: релиз 1.2.0 + GitHub Pages деплой + актуальный ROADMAP;
