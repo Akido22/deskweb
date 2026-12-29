@@ -17,13 +17,16 @@ export const mediaNamespace: TranslationNamespace = {
     "media.rotate": "Rotate",
     "media.play": "Play",
     "media.pause": "Pause",
+    "media.videoAria": "Video playback",
+    "media.videoError":
+      "Could not play {name}: the video codec is not supported by this browser.",
     "media.seek": "Seek",
     "media.volume": "Volume:",
     "media.volumeAria": "Volume",
     "media.audioAria": "Audio playback",
     "media.opened": "Opened {name}",
     "media.unsupported":
-      "Unsupported file: {name}. Supported formats: PNG, JPEG, WebP, GIF, MP3, WAV, OGG.",
+      "Unsupported file: {name}. Supported formats: PNG, JPEG, WebP, GIF, MP3, WAV, OGG, MP4, WebM, OGV.",
     "media.invalid":
       "Could not open {name}: the file content does not match its extension.",
     "media.openFailed": "Could not open {name}",
@@ -48,13 +51,16 @@ export const mediaNamespace: TranslationNamespace = {
     "media.rotate": "Повернуть",
     "media.play": "Воспроизвести",
     "media.pause": "Пауза",
+    "media.videoAria": "Воспроизведение видео",
+    "media.videoError":
+      "Не удалось воспроизвести {name}: кодек видео не поддерживается этим браузером.",
     "media.seek": "Перемотка",
     "media.volume": "Громкость:",
     "media.volumeAria": "Громкость",
     "media.audioAria": "Воспроизведение звука",
     "media.opened": "Открыто: {name}",
     "media.unsupported":
-      "Неподдерживаемый файл: {name}. Поддерживаются: PNG, JPEG, WebP, GIF, MP3, WAV, OGG.",
+      "Неподдерживаемый файл: {name}. Поддерживаются: PNG, JPEG, WebP, GIF, MP3, WAV, OGG, MP4, WebM, OGV.",
     "media.invalid":
       "Не удалось открыть {name}: содержимое файла не соответствует расширению.",
     "media.openFailed": "Не удалось открыть {name}",

@@ -336,7 +336,28 @@
   меняют геометрию без ошибок страницы. `pnpm check` — 498 unit-тестов
   (33 файла), `pnpm build` — зелёный; `pnpm verify:perf` — 7/7 (entry
   119.02 kB gzip, total JS 121.17 kB, CSS 8.18 kB, boot 484 ms). Версия,
-  CHANGELOG и тег не менялись; шаги 4–7 впереди.
+  CHANGELOG и тег не менялись; шаг 4 — отдельным коммитом.
+
+- **Шаг 4 (видео в Media Viewer) — сделан.** `src/vfs/binary.ts` получил
+  `VideoKind`, `detectVideoKind`, `isOggContainer` и `hasOggTheoraVideo`:
+  MP4 определяется по `ftyp` в ISO BMFF, WebM — по EBML-заголовку, Ogg-видео —
+  по `OggS` + сигнатуре Theora. В `src/apps/media.ts` добавлен режим `video`:
+  `<video controls playsinline preload="metadata">` получает Blob URL (MIME
+  `video/mp4`, `video/webm`, `video/ogg`), кастомные image/audio-контролы на
+  это время скрываются; `dispose`/переключение файла останавливают и очищают
+  видео. Обычный `.ogg` остаётся аудио, если в нём нет Theora; `.ogv` с
+  Ogg-контейнером пробуется как видео и при неподдерживаемом кодеке показывает
+  понятную ошибку `media.videoError` (событие `error` у `<video>`), а не падает.
+  Дефолтные ассоциации расширены `mp4`, `webm`, `ogv` → `media`; i18n EN/RU
+  дополнен `media.videoAria`, `media.videoError` и списком форматов в
+  `media.unsupported`. Unit-тест — `tests/media-video.test.ts` (MP4/WebM/
+  Theora-Ogg, сохранение Ogg-аудио аудио, ассоциации). Ручной Chromium smoke:
+  WebM, записанный `MediaRecorder`, импортирован через File Manager, открыт из
+  него, нативные контролы видимы, `video.play()` идёт, `videoWidth=160`,
+  ошибок страницы нет. `pnpm check` — 499 unit-тестов (34 файла), `pnpm build`
+  — зелёный; `pnpm verify:perf` — 7/7 (entry 119.51 kB gzip, total JS
+  121.66 kB, CSS 8.20 kB, boot 474 ms). Версия, CHANGELOG и тег не менялись;
+  шаги 5–7 впереди.
 
 ## 1. Суть проекта
 
@@ -348,9 +369,9 @@ DeskWeb — локальное ретро-«ОС» в браузере: BIOS-з�
 
 - Репозиторий: `D:\ProgramFiles\ProjectDir\LLMProjectDir\deskweb-os\deskweb`
 - Текущая ветка: `release/1.3.0-amber` (от `v1.2.0`; 1.2.0 выпущен;
-  1.3 «Workspace UX» — в работе, шаги 1–3 выполнены (тёмная тема; звуки и
-  reduced-motion; touch/mobile), шаги 4–7 впереди; тестовая политика в
-  `docs/ROADMAP.md`)
+  1.3 «Workspace UX» — в работе, шаги 1–4 выполнены (тёмная тема; звуки и
+  reduced-motion; touch/mobile; видео в Media Viewer), шаги 5–7 впереди;
+  тестовая политика в `docs/ROADMAP.md`)
 - Последний релиз: тег `v1.2.0` (предыдущий — `v1.1.0`)
 - Версия: `1.2.0`; кодовое имя: `«Amber»`; App SDK 1.1.0 (additive к v1)
 - Ветка `main`: релиз 1.2.0 + GitHub Pages деплой + актуальный ROADMAP;

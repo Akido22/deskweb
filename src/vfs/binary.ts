@@ -179,6 +179,42 @@ export function detectImageKind(bytes: Uint8Array): ImageKind | null {
 
 export type AudioKind = "mp3" | "wav" | "ogg";
 
+/** True for the "OggS" capture pattern (audio or video Ogg container). */
+export function isOggContainer(bytes: Uint8Array): boolean {
+  return (
+    bytes.length >= 4 &&
+    bytes[0] === 0x4f &&
+    bytes[1] === 0x67 &&
+    bytes[2] === 0x67 &&
+    bytes[3] === 0x53
+  );
+}
+
+/**
+ * Best-effort Ogg video check: Theora streams carry a "\x80theora"
+ * identification packet near the start of the container.
+ */
+export function hasOggTheoraVideo(bytes: Uint8Array): boolean {
+  if (!isOggContainer(bytes)) {
+    return false;
+  }
+  const needle = "theora";
+  const limit = Math.min(bytes.length, 4096) - needle.length;
+  for (let offset = 0; offset <= limit; offset += 1) {
+    let match = true;
+    for (let index = 0; index < needle.length; index += 1) {
+      if (bytes[offset + index] !== needle.charCodeAt(index)) {
+        match = false;
+        break;
+      }
+    }
+    if (match) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /** Best-effort audio format detection from magic bytes. */
 export function detectAudioKind(bytes: Uint8Array): AudioKind | null {
   if (
@@ -194,13 +230,7 @@ export function detectAudioKind(bytes: Uint8Array): AudioKind | null {
   ) {
     return "wav";
   }
-  if (
-    bytes.length >= 4 &&
-    bytes[0] === 0x4f &&
-    bytes[1] === 0x67 &&
-    bytes[2] === 0x67 &&
-    bytes[3] === 0x53
-  ) {
+  if (isOggContainer(bytes)) {
     return "ogg";
   }
   if (
@@ -218,6 +248,36 @@ export function detectAudioKind(bytes: Uint8Array): AudioKind | null {
     ((bytes[1] ?? 0) & 0xe0) === 0xe0
   ) {
     return "mp3";
+  }
+  return null;
+}
+
+export type VideoKind = "mp4" | "webm" | "ogv";
+
+/** Best-effort video container detection from magic bytes. */
+export function detectVideoKind(bytes: Uint8Array): VideoKind | null {
+  // ISO BMFF (MP4/MOV family): a box whose type is "ftyp" starts at byte 4.
+  if (
+    bytes.length >= 12 &&
+    bytes[4] === 0x66 &&
+    bytes[5] === 0x74 &&
+    bytes[6] === 0x79 &&
+    bytes[7] === 0x70
+  ) {
+    return "mp4";
+  }
+  // WebM/Matroska EBML header.
+  if (
+    bytes.length >= 4 &&
+    bytes[0] === 0x1a &&
+    bytes[1] === 0x45 &&
+    bytes[2] === 0xdf &&
+    bytes[3] === 0xa3
+  ) {
+    return "webm";
+  }
+  if (hasOggTheoraVideo(bytes)) {
+    return "ogv";
   }
   return null;
 }

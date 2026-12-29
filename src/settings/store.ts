@@ -97,6 +97,9 @@ export const DEFAULT_FILE_ASSOCIATIONS: Readonly<Record<string, string>> = {
   mp3: "media",
   wav: "media",
   ogg: "media",
+  mp4: "media",
+  webm: "media",
+  ogv: "media",
 };
 
 /** Dispatched on `window` after any setting changed and was applied. */

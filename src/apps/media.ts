@@ -4,13 +4,19 @@ import { formatVfsError } from "../shell/format";
 import {
   detectAudioKind,
   detectImageKind,
+  detectVideoKind,
   encodeDataUrl,
+  hasOggTheoraVideo,
+  isOggContainer,
   type AudioKind,
   type ImageKind,
+  type VideoKind,
 } from "../vfs/binary";
 
 const IMAGE_PATTERN = /\.(png|jpe?g|webp|gif)$/i;
 const AUDIO_PATTERN = /\.(mp3|wav|ogg)$/i;
+const VIDEO_PATTERN = /\.(mp4|webm|ogg|ogv)$/i;
+const OGV_PATTERN = /\.ogv$/i;
 const IMAGE_MIME: Readonly<Record<ImageKind, string>> = {
   png: "image/png",
   jpeg: "image/jpeg",
@@ -22,11 +28,16 @@ const AUDIO_MIME: Readonly<Record<AudioKind, string>> = {
   wav: "audio/wav",
   ogg: "audio/ogg",
 };
+const VIDEO_MIME: Readonly<Record<VideoKind, string>> = {
+  mp4: "video/mp4",
+  webm: "video/webm",
+  ogv: "video/ogg",
+};
 const ZOOM_STEP = 25;
 const ZOOM_MIN = 25;
 const ZOOM_MAX = 400;
 
-type MediaMode = "image" | "audio" | null;
+type MediaMode = "image" | "audio" | "video" | null;
 
 function filePathFromArgs(args: unknown): string | null {
   if (typeof args === "string") {
@@ -56,7 +67,11 @@ function directoryName(filePath: string): string {
 }
 
 function isSupportedMedia(filePath: string): boolean {
-  return IMAGE_PATTERN.test(filePath) || AUDIO_PATTERN.test(filePath);
+  return (
+    IMAGE_PATTERN.test(filePath) ||
+    AUDIO_PATTERN.test(filePath) ||
+    VIDEO_PATTERN.test(filePath)
+  );
 }
 
 function formatTime(seconds: number): string {
@@ -222,12 +237,20 @@ export const mediaApp: AppDefinition = {
     audio.hidden = true;
     audio.setAttribute("aria-label", t("media.audioAria"));
 
+    const video = document.createElement("video");
+    video.className = "media-video";
+    video.controls = true;
+    video.preload = "metadata";
+    video.playsInline = true;
+    video.hidden = true;
+    video.setAttribute("aria-label", t("media.videoAria"));
+
     const error = document.createElement("div");
     error.className = "media-error";
     error.setAttribute("role", "alert");
     error.hidden = true;
 
-    stage.append(image, audio, error);
+    stage.append(image, audio, video, error);
 
     const status = document.createElement("div");
     status.className = "media-status";
@@ -271,6 +294,17 @@ export const mediaApp: AppDefinition = {
       audio.removeAttribute("src");
     };
 
+    const stopVideo = (): void => {
+      try {
+        if (!video.paused) {
+          video.pause();
+        }
+      } catch {
+        // Media methods are optional in test environments.
+      }
+      video.removeAttribute("src");
+    };
+
     const applyImageTransform = (): void => {
       image.style.transform = `rotate(${rotation}deg) scale(${
         fit ? 1 : zoom / 100
@@ -284,12 +318,15 @@ export const mediaApp: AppDefinition = {
       mode = next;
       imageControls.hidden = next !== "image";
       audioControls.hidden = next !== "audio";
+      controls.hidden = next !== "image" && next !== "audio";
     };
 
     const showError = (key: string, params?: Record<string, string>): void => {
+      stopVideo();
       setMode(null);
       image.hidden = true;
       audio.hidden = true;
+      video.hidden = true;
       error.textContent = t(key, params);
       error.hidden = false;
     };
@@ -355,11 +392,14 @@ export const mediaApp: AppDefinition = {
 
       if (!isSupportedMedia(filePath)) {
         stopAudio();
+        stopVideo();
         releaseObjectUrl();
         currentPath = null;
         image.removeAttribute("src");
         image.hidden = true;
         audio.hidden = true;
+        video.hidden = true;
+        video.removeAttribute("src");
         siblings = [];
         siblingIndex = -1;
         updateSiblingButtons();
@@ -384,16 +424,48 @@ export const mediaApp: AppDefinition = {
 
       const imageKind = detectImageKind(bytes);
       const audioKind = detectAudioKind(bytes);
+      const videoKind = detectVideoKind(bytes);
       const wantsImage = IMAGE_PATTERN.test(filePath);
       const wantsAudio = AUDIO_PATTERN.test(filePath);
+      const wantsVideo = VIDEO_PATTERN.test(filePath);
       const resolvedImage = wantsImage ? imageKind : null;
-      const resolvedAudio = wantsAudio ? audioKind : null;
-      if (resolvedImage === null && resolvedAudio === null) {
+      let resolvedAudio: AudioKind | null = wantsAudio ? audioKind : null;
+      let resolvedVideo: VideoKind | null = wantsVideo ? videoKind : null;
+      // A .ogv file with an Ogg container is tried in the video element even
+      // when the codec is not Theora, so an unsupported codec yields a clear
+      // video error instead of a misleading "wrong extension" message.
+      if (
+        wantsVideo &&
+        resolvedVideo === null &&
+        OGV_PATTERN.test(filePath) &&
+        isOggContainer(bytes)
+      ) {
+        resolvedVideo = "ogv";
+      }
+      // Plain .ogg files stay audio unless they actually carry a Theora stream.
+      if (
+        resolvedVideo === "ogv" &&
+        !OGV_PATTERN.test(filePath) &&
+        !hasOggTheoraVideo(bytes)
+      ) {
+        resolvedVideo = null;
+      }
+      if (resolvedVideo !== null) {
+        resolvedAudio = null;
+      }
+      if (
+        resolvedImage === null &&
+        resolvedAudio === null &&
+        resolvedVideo === null
+      ) {
         stopAudio();
+        stopVideo();
         releaseObjectUrl();
         image.removeAttribute("src");
         image.hidden = true;
         audio.hidden = true;
+        video.hidden = true;
+        video.removeAttribute("src");
         currentPath = filePath;
         showError("media.invalid", { name: displayName });
         setStatus(error.textContent ?? "");
@@ -404,13 +476,16 @@ export const mediaApp: AppDefinition = {
       const mime =
         resolvedImage !== null
           ? IMAGE_MIME[resolvedImage]
-          : AUDIO_MIME[resolvedAudio as AudioKind];
+          : resolvedAudio !== null
+            ? AUDIO_MIME[resolvedAudio]
+            : VIDEO_MIME[resolvedVideo as VideoKind];
       const payload = new Blob([bytes as unknown as BlobPart], {
         type: mime,
       });
       const canUseObjectUrl =
         typeof URL !== "undefined" && typeof URL.createObjectURL === "function";
       stopAudio();
+      stopVideo();
       releaseObjectUrl();
       const source = canUseObjectUrl
         ? URL.createObjectURL(payload)
@@ -425,6 +500,8 @@ export const mediaApp: AppDefinition = {
 
       if (resolvedImage !== null) {
         audio.hidden = true;
+        video.hidden = true;
+        video.removeAttribute("src");
         image.hidden = false;
         image.alt = displayName;
         zoom = 100;
@@ -434,14 +511,24 @@ export const mediaApp: AppDefinition = {
         applyImageTransform();
         image.src = source;
         setStatus(t("media.opened", { name: displayName }));
-      } else {
+      } else if (resolvedAudio !== null) {
         image.hidden = true;
         image.removeAttribute("src");
+        video.hidden = true;
+        video.removeAttribute("src");
         audio.hidden = false;
         setMode("audio");
         resetAudioUi();
         audio.volume = Number.parseFloat(volumeInput.value);
         audio.src = source;
+        setStatus(t("media.opened", { name: displayName }));
+      } else {
+        image.hidden = true;
+        image.removeAttribute("src");
+        audio.hidden = true;
+        video.hidden = false;
+        setMode("video");
+        video.src = source;
         setStatus(t("media.opened", { name: displayName }));
       }
       void refreshSiblings(filePath, generation);
@@ -555,6 +642,15 @@ export const mediaApp: AppDefinition = {
         setStatus(error.textContent ?? "");
       }
     });
+    video.addEventListener("error", () => {
+      if (mode !== "video" || !video.getAttribute("src")) {
+        return;
+      }
+      showError("media.videoError", {
+        name: currentPath ? baseName(currentPath) : "",
+      });
+      setStatus(error.textContent ?? "");
+    });
 
     prevButton.addEventListener("click", () => {
       stepFile(-1);
@@ -582,6 +678,7 @@ export const mediaApp: AppDefinition = {
       dispose: () => {
         navGeneration += 1;
         stopAudio();
+        stopVideo();
         releaseObjectUrl();
       },
       onLanguageChange: () => {
@@ -602,6 +699,7 @@ export const mediaApp: AppDefinition = {
         seekInput.setAttribute("aria-label", t("media.seek"));
         volumeInput.setAttribute("aria-label", t("media.volumeAria"));
         audio.setAttribute("aria-label", t("media.audioAria"));
+        video.setAttribute("aria-label", t("media.videoAria"));
         if (mode === "image") {
           applyImageTransform();
         }

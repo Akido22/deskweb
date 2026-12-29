@@ -583,9 +583,9 @@ seed-файлах, тестах, скриптах и актуальной док
 
 ### 1.3 — Workspace UX
 
-Статус: в работе, шаги 1–3 выполнены (тёмная тема; звуки и reduced-motion;
-touch/mobile). Ветка `release/1.3.0-amber` (от `v1.2.0`). Оценка 5–7 рабочих
-дней, цель 18.02.2027.
+Статус: в работе, шаги 1–4 выполнены (тёмная тема; звуки и reduced-motion;
+touch/mobile; видео в Media Viewer). Ветка `release/1.3.0-amber` (от
+`v1.2.0`). Оценка 5–7 рабочих дней, цель 18.02.2027.
 
 **Тестовая политика вехи — минимальная.** На шаг не больше 1–2 сфокусированных
 unit-тестов на критичный инвариант/регрессию; без тестов на тривиальный UI и
@@ -680,7 +680,25 @@ titlebar-кнопки; taskbar использует `--wm-taskbar-height` (32 px
 378×788, touch-ресайз и touch-drag работают без ошибок. `pnpm check` — 498
 unit-тестов (33 файла), `pnpm build` — зелёный; `pnpm verify:perf` — 7/7
 (entry 119.02 kB gzip, total JS 121.17 kB, CSS 8.18 kB, boot 484 ms). Версия,
-CHANGELOG и тег не менялись; шаги 4–7 не начаты.
+CHANGELOG и тег не менялись; шаг 4 реализован отдельным коммитом.
+
+**Статус шага 4: реализовано.** В `src/vfs/binary.ts` добавлены
+`detectVideoKind`, `isOggContainer`, `hasOggTheoraVideo` и `VideoKind`:
+MP4 (`ftyp`), WebM (EBML), Ogg Theora. Media Viewer получил режим `video`:
+стандартный `<video controls playsinline>` с Blob URL (`video/mp4`,
+`video/webm`, `video/ogg`), скрытие кастомных image/audio-контролов,
+остановка/очистка при смене файла и `dispose`. Ogg-аудио без Theora остаётся
+аудио; `.ogv` в Ogg-контейнере пробуется как видео, а неподдерживаемый кодек
+даёт понятную `media.videoError` через событие `error`. Дефолтные ассоциации:
+`mp4`, `webm`, `ogv` → `media`; EN/RU-ключи `media.videoAria`,
+`media.videoError` и обновлённый список форматов добавлены. Unit-тест —
+`tests/media-video.test.ts` (детекция MP4/WebM/Theora-Ogg, Ogg-аудио и
+ассоциации). Ручной Chromium smoke на записанном `MediaRecorder` WebM:
+импорт через File Manager → открытие в Media Viewer → нативные контролы,
+`play()` и `videoWidth=160` без ошибок страницы. `pnpm check` — 499
+unit-тестов (34 файла), `pnpm build` — зелёный; `pnpm verify:perf` — 7/7
+(entry 119.51 kB gzip, total JS 121.66 kB, CSS 8.20 kB, boot 474 ms). Версия,
+CHANGELOG и тег не менялись; шаги 5–7 не начаты.
 
 **Приёмка:** touch-вьюпорт E2E; a11y-проверки зелёные; reduced-motion
 отключает анимации; видео воспроизводится; напоминание срабатывает.
