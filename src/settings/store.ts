@@ -32,6 +32,10 @@ export interface DeskwebSettings {
   fileAssociations: Record<string, string>;
   /** Reopen the windows of the previous session after a page reload. */
   restoreSession: boolean;
+  /** Play short synthesized UI sounds. Off by default. */
+  sounds: boolean;
+  /** Disable window/DOM motion regardless of the OS preference. */
+  reducedMotion: boolean;
 }
 
 export const SETTINGS_STORAGE_KEY = "deskweb.settings.v3";
@@ -113,6 +117,8 @@ export const DEFAULT_SETTINGS: DeskwebSettings = {
   pinnedApps: [],
   fileAssociations: { ...DEFAULT_FILE_ASSOCIATIONS },
   restoreSession: true,
+  sounds: false,
+  reducedMotion: false,
 };
 
 export interface ThemeDefinition {
@@ -379,6 +385,14 @@ export function normalizeSettings(value: unknown): DeskwebSettings {
     typeof value["restoreSession"] === "boolean"
       ? value["restoreSession"]
       : DEFAULT_SETTINGS.restoreSession;
+  const sounds =
+    typeof value["sounds"] === "boolean"
+      ? value["sounds"]
+      : DEFAULT_SETTINGS.sounds;
+  const reducedMotion =
+    typeof value["reducedMotion"] === "boolean"
+      ? value["reducedMotion"]
+      : DEFAULT_SETTINGS.reducedMotion;
 
   return {
     version: SETTINGS_SCHEMA_VERSION,
@@ -391,6 +405,8 @@ export function normalizeSettings(value: unknown): DeskwebSettings {
     pinnedApps: normalizePinnedApps(value["pinnedApps"]),
     fileAssociations: normalizeFileAssociations(value["fileAssociations"]),
     restoreSession,
+    sounds,
+    reducedMotion,
   };
 }
 
@@ -514,6 +530,7 @@ export function applySettings(
   root.style.setProperty("--color-icon-selected", normalized.accent);
   root.style.setProperty("--color-desktop-bg", desktopBackground);
   root.dataset["theme"] = normalized.theme;
+  root.dataset["reducedMotion"] = normalized.reducedMotion ? "true" : "false";
   root.lang = normalized.language;
   // Keep the browser/PWA chrome (address bar, task switcher) in sync with the
   // live wallpaper, including the dark theme. The static manifest stays Beige.

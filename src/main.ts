@@ -5,6 +5,7 @@ import "./apps/apps.css";
 import "./wm/styles.css";
 import "./styles/pwa.css";
 import "./styles/a11y.css";
+import "./styles/motion.css";
 import { registerSW } from "virtual:pwa-register";
 import { registerBuiltinApps } from "./apps";
 import { runBoot } from "./boot/boot";

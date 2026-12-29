@@ -41,6 +41,16 @@ export const settingsNamespace: TranslationNamespace = {
       "When enabled, open windows and their files are restored after a reload or profile switch. Turn it off to start with an empty desktop.",
     "settings.status.restoreSessionOn": "Session restore: enabled.",
     "settings.status.restoreSessionOff": "Session restore: disabled.",
+    "settings.sounds": "UI sounds",
+    "settings.sounds.help":
+      "Play short synthesized WebAudio tones for windows and notifications. Off by default; no audio files or network requests are used.",
+    "settings.status.soundsOn": "UI sounds: enabled.",
+    "settings.status.soundsOff": "UI sounds: disabled.",
+    "settings.reducedMotion": "Reduce motion",
+    "settings.reducedMotion.help":
+      "Disable window animations and other motion effects, regardless of the system setting.",
+    "settings.status.reducedMotionOn": "Reduced motion: enabled.",
+    "settings.status.reducedMotionOff": "Reduced motion: disabled.",
     "settings.installApp": "Install app",
     "settings.install": "Install DeskWeb",
     "settings.installed": "Installed",
@@ -251,6 +261,16 @@ export const settingsNamespace: TranslationNamespace = {
       "Если включено, открытые окна и их файлы восстанавливаются после перезагрузки или смены профиля. Отключите, чтобы начинать с пустого рабочего стола.",
     "settings.status.restoreSessionOn": "Восстановление сессии: включено.",
     "settings.status.restoreSessionOff": "Восстановление сессии: выключено.",
+    "settings.sounds": "Звуки интерфейса",
+    "settings.sounds.help":
+      "Короткие синтезированные сигналы WebAudio для окон и уведомлений. По умолчанию выключены; аудиофайлы и сеть не используются.",
+    "settings.status.soundsOn": "Звуки интерфейса: включены.",
+    "settings.status.soundsOff": "Звуки интерфейса: выключены.",
+    "settings.reducedMotion": "Уменьшить движение",
+    "settings.reducedMotion.help":
+      "Отключить анимации окон и другие эффекты движения независимо от системной настройки.",
+    "settings.status.reducedMotionOn": "Уменьшение движения: включено.",
+    "settings.status.reducedMotionOff": "Уменьшение движения: выключено.",
     "settings.installApp": "Установка приложения",
     "settings.install": "Установить DeskWeb",
     "settings.installed": "Установлено",

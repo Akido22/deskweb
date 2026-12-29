@@ -408,6 +408,45 @@ function createSettingsView(ctx: AppContext): AppInstance {
   sessionLabel.append(sessionToggle, t("settings.restoreSession"));
   system.append(sessionLabel, createHelp(t("settings.restoreSession.help")));
 
+  const soundsToggle = make(
+    "input",
+    "settings-sounds-toggle",
+  ) as HTMLInputElement;
+  soundsToggle.type = "checkbox";
+  soundsToggle.checked = settings.sounds;
+  soundsToggle.addEventListener("change", () => {
+    applyChange(
+      { sounds: soundsToggle.checked },
+      soundsToggle.checked
+        ? t("settings.status.soundsOn")
+        : t("settings.status.soundsOff"),
+    );
+  });
+  const soundsLabel = make("label", "settings-check-label");
+  soundsLabel.append(soundsToggle, t("settings.sounds"));
+  system.append(soundsLabel, createHelp(t("settings.sounds.help")));
+
+  const reducedMotionToggle = make(
+    "input",
+    "settings-reduced-motion-toggle",
+  ) as HTMLInputElement;
+  reducedMotionToggle.type = "checkbox";
+  reducedMotionToggle.checked = settings.reducedMotion;
+  reducedMotionToggle.addEventListener("change", () => {
+    applyChange(
+      { reducedMotion: reducedMotionToggle.checked },
+      reducedMotionToggle.checked
+        ? t("settings.status.reducedMotionOn")
+        : t("settings.status.reducedMotionOff"),
+    );
+  });
+  const reducedMotionLabel = make("label", "settings-check-label");
+  reducedMotionLabel.append(reducedMotionToggle, t("settings.reducedMotion"));
+  system.append(
+    reducedMotionLabel,
+    createHelp(t("settings.reducedMotion.help")),
+  );
+
   // Installability is captured by the PWA controller in main.ts. Settings
   // only reflects the current state and offers the browser prompt.
   const installControl = make("div", "settings-install");
@@ -1354,6 +1393,8 @@ function createSettingsView(ctx: AppContext): AppInstance {
     }
     clockToggle.checked = settings.clock24;
     sessionToggle.checked = settings.restoreSession;
+    soundsToggle.checked = settings.sounds;
+    reducedMotionToggle.checked = settings.reducedMotion;
     languageSelect.value = settings.language;
     updateClock();
   };

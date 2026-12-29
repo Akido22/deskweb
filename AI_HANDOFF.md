@@ -284,7 +284,31 @@
   `color-scheme: dark` для нативных контролов. Unit-тест —
   `tests/settings.test.ts` (живое переключение, запись в профиль, чтение после
   reload, fallback неизвестной темы). `pnpm check` — 494 unit-теста (31 файл),
-  `pnpm build` — зелёный. Версия, CHANGELOG и тег не менялись; шаги 2–7 впереди.
+  `pnpm build` — зелёный. Версия, CHANGELOG и тег не менялись; шаг 2 —
+  отдельным коммитом.
+
+- **Шаг 2 (звуки и reduced-motion) — сделан.** `src/sound/ui-sounds.ts` —
+  `UiSoundService`: короткие WebAudio-сигналы (`open`, `close`, `minimize`,
+  `restore`, `notify`) синтезируются осциллятором с короткой огибающей, без
+  аудиофайлов и сети. Настройка `sounds` по умолчанию выключена; AudioContext
+  создаётся только после жеста пользователя (`pointerdown`/`keydown`) и при
+  включённой настройке. Без AudioContext, в suspended-состоянии или при ошибке
+  звук молча пропускается. `WindowManager` проигрывает звуки открытия,
+  закрытия, сворачивания, восстановления и уведомлений; массовые операции
+  (minimize/restore all) подавляют дубли и дают один сигнал. В Settings →
+  System добавлены чекбоксы `sounds` и `reducedMotion` с EN/RU-подписями и
+  help-текстами; старые профили без этих полей получают `false` через
+  `normalizeSettings` без смены ключа настроек. `applySettings` выставляет
+  `data-reduced-motion` на `<html>`, а `src/styles/motion.css` включает
+  короткую анимацию появления окна (`wm-window-opening`) только при
+  `prefers-reduced-motion: no-preference` и полностью отключает
+  animation/transition при `prefers-reduced-motion: reduce` и
+  `reducedMotion: true`. Unit-тесты: `tests/ui-sounds.test.ts` (тишина до
+  enable/жеста, генератор, no-op без AudioContext) и `tests/settings.test.ts`
+  (дефолты, нормализация флагов, data-атрибут). `pnpm check` — 496
+  unit-тестов (32 файла), `pnpm build` — зелёный; `pnpm verify:perf` — 7/7
+  (entry 118.61 kB gzip ≤ 120, total JS 120.76 kB, CSS 7.84 kB, boot 470 ms).
+  Версия, CHANGELOG и тег не менялись; шаги 3–7 впереди.
 
 ## 1. Суть проекта
 
@@ -296,8 +320,8 @@ DeskWeb — локальное ретро-«ОС» в браузере: BIOS-з�
 
 - Репозиторий: `D:\ProgramFiles\ProjectDir\LLMProjectDir\deskweb-os\deskweb`
 - Текущая ветка: `release/1.3.0-amber` (от `v1.2.0`; 1.2.0 выпущен;
-  1.3 «Workspace UX» — работа ещё не начата; шаги и тестовая политика в
-  `docs/ROADMAP.md`)
+  1.3 «Workspace UX» — в работе, шаги 1–2 выполнены (тёмная тема; звуки и
+  reduced-motion), шаги 3–7 впереди; тестовая политика в `docs/ROADMAP.md`)
 - Последний релиз: тег `v1.2.0` (предыдущий — `v1.1.0`)
 - Версия: `1.2.0`; кодовое имя: `«Amber»`; App SDK 1.1.0 (additive к v1)
 - Ветка `main`: релиз 1.2.0 + GitHub Pages деплой + актуальный ROADMAP;
@@ -386,8 +410,9 @@ service worker; offline-режим после первой загрузки по
 - Приложения (12): `terminal`, `notepad`, `calc`, `fm`, `paint`, `media`,
   `about`, `settings`, `taskmgr`, `clock`, `recycle`, `search`.
 - Settings: темы Beige/Classic Gray/Dark, обои, акцент, стартовый режим DOS/GUI,
-  12/24-часовой формат, живое переключение языка EN/RU, сброс VFS/раскладки,
-  VFS backup/restore, file associations. Схема настроек — v2 с миграцией v1.
+  12/24-часовой формат, звуки интерфейса (по умолчанию выкл.), reduced-motion,
+  живое переключение языка EN/RU, сброс VFS/раскладки, VFS backup/restore,
+  file associations. Схема настроек — v3 с миграциями v2/v1.
 - PWA: manifest, иконки, service worker в prompt-режиме, баннер обновления
   Reload/Later, offline-ready уведомление, install prompt в Settings.
 - Качество: ESLint flat config, Prettier, CI workflow (браузерные проверки в

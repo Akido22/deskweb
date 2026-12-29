@@ -35,6 +35,7 @@ import { StartMenu } from "./startmenu";
 import { Taskbar } from "./taskbar";
 import { ToastStack } from "./toast";
 import { WindowView } from "./window";
+import { UiSoundService, type UiSoundName } from "../sound/ui-sounds";
 import {
   DEFAULT_DESKTOP_ID,
   DESKTOPS_CHANGED_EVENT,
@@ -211,6 +212,8 @@ export class WindowManagerImpl implements WindowManager {
 
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
   private activePointerCleanup: (() => void) | null = null;
+  private sounds: UiSoundService | null = null;
+  private soundSuppressed = false;
 
   constructor(deps: WindowManagerDeps) {
     this.vfs = deps.vfs;
@@ -229,6 +232,8 @@ export class WindowManagerImpl implements WindowManager {
     this.container = this.doc.createElement("div");
     this.container.id = "wm";
     this.container.className = "wm-root";
+    this.sounds = new UiSoundService(this.win);
+    this.sounds.setEnabled(loadSettings(this.win.localStorage).sounds);
 
     this.desktop = new Desktop(this.doc, {
       apps: this.apps,
@@ -758,6 +763,7 @@ export class WindowManagerImpl implements WindowManager {
     }
     this.focus(id);
     this.scheduleSave();
+    this.playSound("open");
     return handle;
   }
 
@@ -801,6 +807,7 @@ export class WindowManagerImpl implements WindowManager {
       }
     }
     this.scheduleSave();
+    this.playSound("close");
   }
 
   focus(windowId: string): void {
@@ -844,6 +851,9 @@ export class WindowManagerImpl implements WindowManager {
     this.focusWindowDom(win);
 
     this.scheduleSave();
+    if (wasMinimized) {
+      this.playSound("restore");
+    }
   }
 
   /**
@@ -1149,6 +1159,14 @@ export class WindowManagerImpl implements WindowManager {
       return;
     }
     this.toasts.show(message);
+    this.playSound("notify");
+  }
+
+  private playSound(name: UiSoundName): void {
+    if (this.disposed || this.restoring || this.soundSuppressed) {
+      return;
+    }
+    this.sounds?.play(name);
   }
 
   refreshApps(): void {
@@ -1283,6 +1301,8 @@ export class WindowManagerImpl implements WindowManager {
       SETTINGS_CHANGED_EVENT,
       this.handleSettingsChanged,
     );
+    this.sounds?.dispose();
+    this.sounds = null;
     this.endSwitcher();
     this.cancelActivePointer();
     this.clearSaveTimer();
@@ -1388,6 +1408,7 @@ export class WindowManagerImpl implements WindowManager {
         this.updateWindowViews();
       }
     }
+    this.playSound("minimize");
     this.scheduleSave();
   }
 
@@ -1456,13 +1477,14 @@ export class WindowManagerImpl implements WindowManager {
     this.scheduleSave();
   }
 
-  /** React to any settings change, but do real work only on a language switch. */
+  /** Sync the sound preference and refresh labels on a live language switch. */
   private readonly handleSettingsChanged = (): void => {
-    const language = loadSettings().language;
-    if (language === this.language) {
+    const settings = loadSettings();
+    this.sounds?.setEnabled(settings.sounds);
+    if (settings.language === this.language) {
       return;
     }
-    this.language = language;
+    this.language = settings.language;
     this.refreshLanguage();
   };
 
@@ -1835,9 +1857,15 @@ export class WindowManagerImpl implements WindowManager {
       return;
     }
     this.minimizeAllIds = visible.map((win) => win.state.id);
-    for (const win of visible) {
-      this.minimize(win.state.id);
+    this.soundSuppressed = true;
+    try {
+      for (const win of visible) {
+        this.minimize(win.state.id);
+      }
+    } finally {
+      this.soundSuppressed = false;
     }
+    this.playSound("minimize");
     this.taskbar?.setMinimizeAllActive(true);
     this.toasts?.show(t("wm.toast.minimized"));
   }
@@ -1847,14 +1875,20 @@ export class WindowManagerImpl implements WindowManager {
     this.minimizeAllIds = null;
     this.taskbar?.setMinimizeAllActive(false);
     let restored = 0;
-    for (const id of ids) {
-      const win = this.windows.get(id);
-      if (win?.state.minimized) {
-        this.focus(id);
-        restored += 1;
+    this.soundSuppressed = true;
+    try {
+      for (const id of ids) {
+        const win = this.windows.get(id);
+        if (win?.state.minimized) {
+          this.focus(id);
+          restored += 1;
+        }
       }
+    } finally {
+      this.soundSuppressed = false;
     }
     if (restored > 0) {
+      this.playSound("restore");
       this.toasts?.show(t("wm.toast.restored"));
     }
     this.scheduleSave();
@@ -1870,9 +1904,15 @@ export class WindowManagerImpl implements WindowManager {
     if (minimized.length === 0) {
       return;
     }
-    for (const win of minimized) {
-      this.focus(win.state.id);
+    this.soundSuppressed = true;
+    try {
+      for (const win of minimized) {
+        this.focus(win.state.id);
+      }
+    } finally {
+      this.soundSuppressed = false;
     }
+    this.playSound("restore");
     this.toasts?.show(t("wm.toast.restored"));
     this.scheduleSave();
   }

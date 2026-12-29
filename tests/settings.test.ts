@@ -15,6 +15,7 @@ import {
   SETTINGS_STORAGE_KEY,
   THEMES,
   WM_RESET_LAYOUT_EVENT,
+  applySettings,
   applyStoredSettings,
   changeSettings,
   loadSettings,
@@ -191,6 +192,20 @@ describe("settings store", () => {
     // A fresh read (the reload path) keeps Dark; unknown ids still fall back.
     expect(loadSettings().theme).toBe("dark");
     expect(normalizeSettings({ theme: "neon" }).theme).toBe("beige");
+  });
+
+  it("defaults sounds and reduced motion to off and keeps stored flags", () => {
+    const legacy = normalizeSettings({ theme: "dark" });
+    expect(legacy.sounds).toBe(false);
+    expect(legacy.reducedMotion).toBe(false);
+
+    const stored = normalizeSettings({ sounds: true, reducedMotion: true });
+    expect(stored).toMatchObject({ sounds: true, reducedMotion: true });
+
+    applySettings(stored, document);
+    expect(document.documentElement.dataset["reducedMotion"]).toBe("true");
+    applySettings(DEFAULT_SETTINGS, document);
+    expect(document.documentElement.dataset["reducedMotion"]).toBe("false");
   });
 
   it("migrates legacy v1 settings to the current record", () => {

@@ -61,7 +61,9 @@ export class WindowView {
     callbacks: WindowViewCallbacks,
   ) {
     this.element = doc.createElement("div");
-    this.element.className = "wm-window";
+    // The opening animation is pure CSS and is disabled by reduced motion
+    // (OS preference or the persisted reducedMotion setting).
+    this.element.className = "wm-window wm-window-opening";
     this.element.dataset["windowId"] = state.id;
     this.element.setAttribute("role", "dialog");
     this.element.setAttribute("aria-modal", "false");

@@ -583,8 +583,9 @@ seed-файлах, тестах, скриптах и актуальной док
 
 ### 1.3 — Workspace UX
 
-Статус: в работе, шаг 1 выполнен (тёмная тема). Ветка `release/1.3.0-amber`
-(от `v1.2.0`). Оценка 5–7 рабочих дней, цель 18.02.2027.
+Статус: в работе, шаги 1–2 выполнены (тёмная тема; звуки и reduced-motion).
+Ветка `release/1.3.0-amber` (от `v1.2.0`). Оценка 5–7 рабочих дней, цель
+18.02.2027.
 
 **Тестовая политика вехи — минимальная.** На шаг не больше 1–2 сфокусированных
 unit-тестов на критичный инвариант/регрессию; без тестов на тривиальный UI и
@@ -638,7 +639,28 @@ focus-ring, overlay и области canvas/media; `color-scheme: dark` вкл�
 стола. Unit-тест (`tests/settings.test.ts`) проверяет живое переключение,
 запись, чтение после reload и fallback неизвестного id. `pnpm check` — 494
 unit-теста (31 файл), `pnpm build` — зелёный. Версия, CHANGELOG и тег не
-менялись. Шаги 2–7 не начаты.
+менялись. Шаг 2 реализован отдельным коммитом.
+
+**Статус шага 2: реализовано.** `src/sound/ui-sounds.ts` (`UiSoundService`)
+синтезирует короткие WebAudio-сигналы открытия/закрытия окна, сворачивания,
+восстановления и уведомления без внешних файлов и сети. `sounds` в
+`DeskwebSettings` по умолчанию `false`; AudioContext создаётся лениво только
+после жеста пользователя (`pointerdown`/`keydown`) и при включённой настройке,
+а при отсутствии WebAudio, suspended-контексте или ошибке звук безопасно
+пропускается. `WindowManager` проигрывает сигналы и подавляет дубли в
+массовых minimize/restore all. В Settings → System добавлены чекбоксы
+«UI sounds»/«Звуки интерфейса» и «Reduce motion»/«Уменьшить движение» с
+help-текстами и статусом; старые профили получают новые поля `false` через
+нормализацию без смены ключа настроек. `applySettings` выставляет
+`data-reduced-motion` на `<html>`; `src/styles/motion.css` добавляет
+анимацию появления окна только при `prefers-reduced-motion: no-preference` и
+отключает animation/transition при `prefers-reduced-motion: reduce` и
+`reducedMotion: true`. Unit-тесты: `tests/ui-sounds.test.ts` (гейт
+enable/жест, генератор, no-op без AudioContext) и `tests/settings.test.ts`
+(дефолты, флаги, data-атрибут). `pnpm check` — 496 unit-тестов (32 файла),
+`pnpm build` — зелёный; `pnpm verify:perf` — 7/7 (entry 118.61 kB gzip,
+total JS 120.76 kB, CSS 7.84 kB, boot 470 ms). Версия, CHANGELOG и тег не
+менялись; шаги 3–7 не начаты.
 
 **Приёмка:** touch-вьюпорт E2E; a11y-проверки зелёные; reduced-motion
 отключает анимации; видео воспроизводится; напоминание срабатывает.
