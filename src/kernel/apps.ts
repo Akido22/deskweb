@@ -34,6 +34,14 @@ export interface SystemWindow {
   focused: boolean;
 }
 
+/** Input for creating a desktop shortcut through the experimental system API. */
+export interface SystemShortcutInput {
+  kind: "app" | "file";
+  appId?: string;
+  path?: string;
+  label?: string;
+}
+
 /**
  * Minimal window-manager surface for system applications such as Task Manager.
  * Applications must not inspect the DOM to discover or close other windows.
@@ -50,6 +58,8 @@ export interface SystemApi {
   /** Set an own desktop colour, or pass null to inherit the global wallpaper. */
   setDesktopWallpaper?(desktopId: string, wallpaper: string | null): boolean;
   deleteDesktop?(desktopId: string): boolean;
+  /** Add an application or file shortcut to the active desktop. */
+  createDesktopShortcut?(input: SystemShortcutInput): boolean;
 }
 
 export interface AppContext {

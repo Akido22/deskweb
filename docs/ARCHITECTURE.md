@@ -16,7 +16,7 @@ App SDK (`src/sdk/`, см. `docs/APP_SDK.md`).
 | Kernel | `src/kernel/` | `AppRegistry`, `AppContext`, типы `AppDefinition`/`AppInstance`, event bus, host-сервисы (`services.ts`), файловый буфер и drag |
 | VFS | `src/vfs/` | Пути, лимиты, `BaseVfs`, `MemoryVfs`, `IndexedDbVfs`, recycle, миграции снапшотов, `BlobStore`/`OpfsBlobStore`/`IndexedDbBlobStore`, `host-folder` (File System Access), `archive` (ZIP/TAR), `history` (версии), бинарные хелперы |
 | Shell | `src/shell/` | Парсер (`;`, `&&`, `|`, `>`), команды, история, env/aliases, дополнение, `TerminalIO` |
-| WM | `src/wm/` | Окна, Pointer Events drag/resize/snap (mouse/touch/pen), taskbar (адаптивная/компактная), Start menu, system menu и menu bar (`windowmenu.ts`), desktops с собственными обоями, layout, toasts (включая action-toast), switcher |
+| WM | `src/wm/` | Окна, Pointer Events drag/resize/snap (mouse/touch/pen), taskbar (адаптивная/компактная), Start menu, system menu и menu bar (`windowmenu.ts`), ярлыки рабочего стола (`shortcuts.ts`, `shortcut-dialog.ts`), desktops с собственными обоями, layout, toasts (включая action-toast), switcher |
 | UI | `src/ui/` | Собственные пиксельные SVG-иконки 16/32 (16-цветная палитра, inline `<rect>`, emoji-fallback для внешних приложений) |
 | Apps | `src/apps/` | 12 встроенных приложений; `index.ts` — `registerBuiltinApps` |
 | SDK | `src/sdk/` | Публичный контракт v1 и additive 1.1: `defineApp`, external registry, `.dapp`-загрузка, permission bridge, `window.DeskWeb`, `SDK_VERSION` |
@@ -152,7 +152,9 @@ geometry, создаёт `WindowView`, собирает `AppContext` (`vfs`, `sh
   перезагружает страницу.
 - `deskweb.wm.layout` — раскладка WM v2 (`desktopId`, `args`, `desktops` с
   optional `wallpaper`, `activeDesktopId`), запись с debounce; `deskweb.shell.history`,
-  `deskweb.shell.state`, `deskweb.notepad.recent` — синхронные ключи.
+  `deskweb.shell.state`, `deskweb.notepad.recent` — синхронные ключи;
+  `deskweb.desktop.shortcuts` (`{version:1, shortcuts}`) — ярлыки рабочего стола,
+  префиксуются по профилю как остальные ключи.
 - Backup: `exportJson()` (VFS snapshot v3) → скачивание
   `deskweb-backup.json`; restore — `importJson` + `flush()` с возвратом
   ошибки в Settings. Старые v1/v2 backup-файлы импортируются через цепочку

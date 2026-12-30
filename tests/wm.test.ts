@@ -14,6 +14,7 @@ import {
   loadSettings,
 } from "../src/settings/store";
 import { hasPixelIcon } from "../src/ui/app-icons";
+import { DESKTOP_SHORTCUTS_STORAGE_KEY } from "../src/wm/shortcuts";
 import {
   createWindowManager,
   type WindowManagerImpl,
@@ -1739,5 +1740,117 @@ describe("WindowManager pixel icons", () => {
         `.taskbar-window-button[data-window-id="${probe.id}"] .taskbar-window-icon`,
       )?.textContent,
     ).toBe("🧩");
+  });
+});
+
+describe("WindowManager desktop shortcuts", () => {
+  it("creates app/file shortcuts, persists them per profile and launches by keyboard", () => {
+    const env = setupEnvironment();
+    const startButton =
+      env.root.querySelector<HTMLButtonElement>(".taskbar-start");
+    startButton?.click();
+    const startItem = env.root.querySelector<HTMLElement>(
+      '.start-menu-item[data-app-id="notepad"]',
+    );
+    if (!startItem) {
+      throw new Error("Notepad Start menu item is missing");
+    }
+    contextClick(startItem, 200, 200);
+    const createAction = env.root.querySelector<HTMLButtonElement>(
+      '.context-menu .context-menu-item[data-action="create-shortcut"]',
+    );
+    expect(createAction?.textContent).toBe("Create desktop shortcut");
+    createAction?.click();
+
+    const shortcut = env.root.querySelector<HTMLElement>(
+      '.desktop-shortcut[data-kind="app"][data-target="notepad"]',
+    );
+    expect(shortcut).not.toBeNull();
+    expect(shortcut?.getAttribute("role")).toBe("button");
+    expect(shortcut?.getAttribute("aria-label")).toBe("Open Notepad");
+    expect(shortcut?.tabIndex).toBe(0);
+    expect(shortcut?.style.left).toBe("104px");
+    expect(env.root.querySelector(".start-menu")?.hasAttribute("hidden")).toBe(
+      true,
+    );
+    const stored = JSON.parse(
+      localStorage.getItem(DESKTOP_SHORTCUTS_STORAGE_KEY) ?? "{}",
+    ) as { version?: number; shortcuts?: Array<Record<string, unknown>> };
+    expect(stored.version).toBe(1);
+    expect(stored.shortcuts).toEqual([
+      expect.objectContaining({
+        id: "shortcut-1",
+        kind: "app",
+        target: "notepad",
+        label: "Notepad",
+        column: 1,
+        row: 0,
+      }),
+    ]);
+    if (shortcut) {
+      pressKey("Enter", {}, shortcut);
+    }
+    expect(env.wm.list().map((info) => info.appId)).toEqual(["notepad"]);
+
+    // A fresh WM instance simulates a reload of the same profile.
+    env.wm.dispose();
+    env.root.remove();
+    const index = environments.indexOf(env);
+    if (index >= 0) {
+      environments.splice(index, 1);
+    }
+    const reloaded = setupEnvironment();
+    const persisted = reloaded.root.querySelector<HTMLElement>(
+      '.desktop-shortcut[data-kind="app"][data-target="notepad"]',
+    );
+    expect(persisted).not.toBeNull();
+    persisted?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    expect(reloaded.wm.list().map((info) => info.appId)).toEqual(["notepad"]);
+
+    // Desktop context menu → modal form → file shortcut launched by association.
+    const desktop = reloaded.root.querySelector<HTMLElement>(".wm-desktop");
+    if (!desktop) {
+      throw new Error("Desktop is missing");
+    }
+    contextClick(desktop, 500, 300);
+    const newAction = reloaded.root.querySelector<HTMLButtonElement>(
+      '.context-menu .context-menu-item[data-action="new-shortcut"]',
+    );
+    expect(newAction?.textContent).toBe("New shortcut...");
+    newAction?.click();
+    const overlay = reloaded.root.querySelector<HTMLElement>(
+      ".desktop-shortcut-dialog-overlay",
+    );
+    expect(overlay?.hidden).toBe(false);
+    expect(
+      overlay?.querySelector(".desktop-shortcut-dialog")?.getAttribute("role"),
+    ).toBe("dialog");
+    const fileRadio = overlay?.querySelector<HTMLInputElement>(
+      'input[data-role="type-file"]',
+    );
+    if (fileRadio) {
+      fileRadio.checked = true;
+      fileRadio.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    const pathInput = overlay?.querySelector<HTMLInputElement>(
+      ".desktop-shortcut-dialog-path",
+    );
+    if (pathInput) {
+      pathInput.value = "C:\\DOCS\\README.TXT";
+    }
+    overlay
+      ?.querySelector<HTMLFormElement>("form")
+      ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    expect(overlay?.hidden).toBe(true);
+    const fileShortcut = reloaded.root.querySelector<HTMLElement>(
+      '.desktop-shortcut[data-kind="file"]',
+    );
+    expect(fileShortcut?.getAttribute("aria-label")).toBe("Open README.TXT");
+    if (fileShortcut) {
+      pressKey(" ", {}, fileShortcut);
+    }
+    expect(reloaded.counters.get("notepad")?.args.at(-1)).toEqual({
+      path: "C:\\DOCS\\README.TXT",
+    });
   });
 });

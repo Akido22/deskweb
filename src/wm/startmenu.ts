@@ -12,6 +12,7 @@ import type { DesktopRecord } from "./desktops";
 
 export interface StartMenuOptions {
   onOpenApp(appId: string): void;
+  onCreateShortcut?(appId: string): void;
   onToggleMode(): void;
   onShutdown(): void;
   getModeLabel(): string;
@@ -379,12 +380,19 @@ export class StartMenu {
           label: pinned ? t("start.unpin") : t("start.pin"),
           action: "toggle-pin",
         },
+        {
+          label: t("start.createShortcut"),
+          action: "create-shortcut",
+        },
       ],
       event.clientX,
       event.clientY,
       (action) => {
         if (action === "toggle-pin") {
           this.togglePin(appId);
+        } else if (action === "create-shortcut") {
+          this.options.onCreateShortcut?.(appId);
+          this.close();
         }
       },
     );

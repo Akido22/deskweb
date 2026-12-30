@@ -1985,6 +1985,26 @@ export const fileManagerApp: AppDefinition = {
                   label: t("fm.menu.openWith"),
                   action: () => openWithDialog(entry),
                 },
+                ...(ctx.system?.createDesktopShortcut
+                  ? [
+                      {
+                        label: t("fm.createShortcut"),
+                        action: () => {
+                          const created = ctx.system?.createDesktopShortcut?.({
+                            kind: "file",
+                            path: resolveEntry(entry),
+                          });
+                          setStatus(() =>
+                            created
+                              ? t("fm.status.shortcutCreated", {
+                                  name: entry.name,
+                                })
+                              : t("fm.status.shortcutFailed"),
+                          );
+                        },
+                      },
+                    ]
+                  : []),
               ]
             : []),
           { label: t("fm.rename"), action: () => openRenameDialog() },

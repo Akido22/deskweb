@@ -11,9 +11,9 @@ https://akido22.github.io/deskweb/): Workspace UX завершён, все 7 ш�
 
 Выпущенная ветка 1.3: `release/1.3.0-amber` (от `v1.2.0`).
 
-Веха 1.4 в работе: ветка `release/1.4.0-amber` создана от `v1.3.0`, шаги 1–3
-(каркас темы `win311`, системный хром окон/меню, пиксельные SVG-иконки)
-выполнены; релиз 1.4.0 ещё не выпущен.
+Веха 1.4 в работе: ветка `release/1.4.0-amber` создана от `v1.3.0`, шаги 1–4
+(каркас темы `win311`, системный хром окон/меню, пиксельные SVG-иконки, ярлыки
+рабочего стола) выполнены; релиз 1.4.0 ещё не выпущен.
 
 ## Принципы
 
@@ -838,6 +838,21 @@ desktop (32 px), Start menu (16 px), taskbar pinned/window и title bar;
 местах chrome и fallback. `pnpm check` — 507 unit-тестов, `pnpm build` —
 зелёный, Chromium smoke успешен. Версия, CHANGELOG и тег не менялись; шаг 4
 не начат.
+
+**Статус шага 4: реализовано.** `src/wm/shortcuts.ts` — профильное хранение
+`deskweb.desktop.shortcuts` (`version:1`) с валидацией, уникальными именами и
+безопасным чтением повреждённых данных; `src/wm/shortcut-dialog.ts` —
+accessible-форма создания ярлыка приложения/файла. `Desktop` получил сетку
+ярлыков (старые шесть иконок остаются в колонке 0), создание из Start menu,
+File Manager (`SystemApi.createDesktopShortcut`, только файлы) и контекстного
+меню рабочего стола, запуск по Enter/двойному клику (файл — через
+`resolveFileApp`), inline-переименование, удаление, контекстное меню,
+Pointer Events drag с привязкой к свободной ячейке, авто-перекладку при resize
+и ARIA/focus-visible. 2 unit-теста (`tests/wm.test.ts`,
+`tests/desktop-shortcuts.test.ts`) покрывают создание, per-profile изоляцию,
+reload, открытие файла и повреждённые данные. `pnpm check` — 510 unit-тестов
+(36 файлов), `pnpm build` — зелёный, Chromium smoke успешен. Версия, CHANGELOG
+и тег не менялись; шаг 5 не начат.
 
 ### 1.5 — Terminal 2.0 (SP1, часть 2)
 

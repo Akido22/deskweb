@@ -3,6 +3,7 @@ import type {
   AppDefinition,
   AppInstance,
   AppRegistry,
+  SystemShortcutInput,
   WindowHandle,
 } from "../kernel/apps";
 import {
@@ -17,6 +18,7 @@ import { profileKey } from "../profiles/store";
 import {
   SETTINGS_CHANGED_EVENT,
   loadSettings,
+  resolveFileApp,
   type Language,
 } from "../settings/store";
 import type { Shell } from "../shell/shell";
@@ -291,6 +293,15 @@ export class WindowManagerImpl implements WindowManager {
       onOpenApp: (appId) => {
         this.openFromUi(appId);
       },
+      onOpenFile: (path) => {
+        this.openFileFromUi(path);
+      },
+      onDesktopContextMenu: (x, y) => {
+        this.showDesktopMenu(x, y);
+      },
+      onShortcutContextMenu: (shortcutId, x, y) => {
+        this.showShortcutMenu(shortcutId, x, y);
+      },
     });
 
     this.contextMenu = new ContextMenu(this.doc);
@@ -299,6 +310,9 @@ export class WindowManagerImpl implements WindowManager {
     this.startMenu = new StartMenu(this.doc, {
       onOpenApp: (appId) => {
         this.openFromUi(appId);
+      },
+      onCreateShortcut: (appId) => {
+        this.createAppShortcut(appId);
       },
       onToggleMode: () => {
         this.setMode(this.mode === "floating" ? "tiled" : "floating");
@@ -869,6 +883,8 @@ export class WindowManagerImpl implements WindowManager {
         setDesktopWallpaper: (desktopId: string, wallpaper: string | null) =>
           this.setDesktopWallpaper(desktopId, wallpaper),
         deleteDesktop: (desktopId: string) => this.deleteDesktop(desktopId),
+        createDesktopShortcut: (input: SystemShortcutInput) =>
+          this.createDesktopShortcut(input),
       },
     };
 
@@ -2267,6 +2283,75 @@ export class WindowManagerImpl implements WindowManager {
     this.playSound("restore");
     this.toasts?.show(t("wm.toast.restored"));
     this.scheduleSave();
+  }
+
+  private openFileFromUi(path: string): void {
+    const appId = resolveFileApp(path);
+    try {
+      this.open(appId, { path });
+    } catch (error) {
+      console.error(
+        `[wm] Could not open file ${path}: ${describeError(error)}`,
+      );
+    }
+  }
+
+  private createAppShortcut(appId: string): boolean {
+    const created = this.desktop?.createShortcut({
+      kind: "app",
+      target: appId,
+    });
+    return created !== null && created !== undefined;
+  }
+
+  private createDesktopShortcut(input: SystemShortcutInput): boolean {
+    const target = input.kind === "app" ? input.appId : input.path;
+    if (typeof target !== "string" || target.trim() === "") {
+      return false;
+    }
+    const created = this.desktop?.createShortcut({
+      kind: input.kind,
+      target,
+      label: input.label,
+    });
+    return created !== null && created !== undefined;
+  }
+
+  private showDesktopMenu(x: number, y: number): void {
+    if (!this.contextMenu) {
+      return;
+    }
+    const items: ContextMenuItem[] = [
+      { label: t("desktop.shortcut.new"), action: "new-shortcut" },
+      { label: t("desktop.menu.arrange"), action: "arrange-shortcuts" },
+    ];
+    this.contextMenu.show(items, x, y, (action) => {
+      if (action === "new-shortcut") {
+        this.desktop?.openNewShortcutDialog();
+      } else if (action === "arrange-shortcuts") {
+        this.desktop?.arrangeShortcuts();
+      }
+    });
+  }
+
+  private showShortcutMenu(shortcutId: string, x: number, y: number): void {
+    if (!this.contextMenu) {
+      return;
+    }
+    const items: ContextMenuItem[] = [
+      { label: t("desktop.shortcut.open"), action: "shortcut-open" },
+      { label: t("desktop.shortcut.rename"), action: "shortcut-rename" },
+      { label: t("desktop.shortcut.delete"), action: "shortcut-delete" },
+    ];
+    this.contextMenu.show(items, x, y, (action) => {
+      if (action === "shortcut-open") {
+        this.desktop?.openShortcut(shortcutId);
+      } else if (action === "shortcut-rename") {
+        this.desktop?.renameShortcut(shortcutId);
+      } else if (action === "shortcut-delete") {
+        this.desktop?.deleteShortcut(shortcutId);
+      }
+    });
   }
 
   private openFromUi(appId: string): void {

@@ -79,6 +79,146 @@
   white-space: nowrap;
 }
 
+/* Createable shortcuts sit on the same 96×80 grid as the legacy icons. */
+.desktop-shortcuts {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.desktop-shortcut {
+  position: absolute;
+  width: 96px;
+  height: 80px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border: 1px solid transparent;
+  cursor: default;
+  outline: none;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.desktop-shortcut-selected {
+  border-color: var(--color-icon-selected);
+}
+
+.desktop-shortcut-dragging {
+  z-index: 5;
+}
+
+.desktop-shortcut-label {
+  display: block;
+}
+
+.desktop-shortcut-rename {
+  width: 88px;
+  height: 20px;
+  margin-top: 2px;
+  padding: 1px 2px;
+  border: 1px solid var(--color-window-border);
+  border-radius: 0;
+  background: var(--color-field-bg);
+  color: var(--color-text);
+  font-family: var(--font-ui, "Courier New", monospace);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.desktop-shortcut-dialog-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 3000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  background: var(--color-overlay-bg);
+}
+
+.desktop-shortcut-dialog {
+  width: min(100%, 360px);
+  padding: 10px;
+  border: 2px solid var(--color-window-border);
+  border-radius: 0;
+  background: var(--color-app-bg);
+  color: var(--color-text);
+  box-shadow: 2px 2px 0 var(--color-window-border);
+  font-family: var(--font-ui, "Courier New", monospace);
+  font-size: 12px;
+}
+
+.desktop-shortcut-dialog-title {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.desktop-shortcut-dialog-types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: 0 0 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--color-border);
+}
+
+.desktop-shortcut-dialog-types legend {
+  padding: 0 4px;
+}
+
+.desktop-shortcut-dialog-radio {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.desktop-shortcut-dialog-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.desktop-shortcut-dialog-field select,
+.desktop-shortcut-dialog-field input {
+  width: 100%;
+  padding: 3px 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 0;
+  background: var(--color-field-bg);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.desktop-shortcut-dialog-error {
+  margin: 0 0 8px;
+  color: var(--color-danger);
+}
+
+.desktop-shortcut-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.desktop-shortcut-dialog-actions button {
+  min-height: 24px;
+  padding: 3px 10px;
+  border: 1px solid var(--color-window-border);
+  border-radius: 0;
+  background: var(--color-button-bg);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.desktop-shortcut-dialog-actions button:hover {
+  background: var(--color-button-hover);
+}
+
 .wm-taskbar {
   position: absolute;
   left: 0;
