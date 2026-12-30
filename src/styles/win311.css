@@ -1,0 +1,185 @@
+/*
+ * Windows 3.11 skin (Service Pack 1, part 1).
+ * Every colour, bevel, title bar and the UI font comes from the win311
+ * custom properties defined by THEMES in src/settings/store.ts. Other themes
+ * never match these rules, so Beige / Classic Gray / Dark stay unchanged.
+ */
+:root[data-theme="win311"] .wm-root {
+  font-family: var(--win311-font);
+  font-size: var(--win311-font-size);
+}
+
+/* Desktop: teal background, white captions and a classic selection. */
+:root[data-theme="win311"] .desktop-icon {
+  border: 1px solid transparent;
+}
+
+:root[data-theme="win311"] .desktop-icon-label {
+  color: var(--win311-desktop-fg);
+  text-shadow: 1px 1px 0 var(--win311-black);
+}
+
+:root[data-theme="win311"] .desktop-icon-selected {
+  border-color: var(--win311-desktop-fg);
+  border-style: dotted;
+}
+
+:root[data-theme="win311"] .desktop-icon-selected .desktop-icon-label {
+  background: var(--win311-titlebar-active-bg);
+  color: var(--win311-titlebar-active-fg);
+  text-shadow: none;
+}
+
+:root[data-theme="win311"] .desktop-icon:focus-visible {
+  outline-color: var(--win311-black);
+  box-shadow: inset 0 0 0 1px var(--win311-white);
+}
+
+/* Taskbar and its buttons use raised/sunken 3D bevels. */
+:root[data-theme="win311"] .wm-taskbar {
+  gap: 2px;
+  padding: 0 3px;
+  border-top: 0;
+  box-shadow: var(--win311-bevel-raised);
+}
+
+:root[data-theme="win311"] .taskbar-start,
+:root[data-theme="win311"] .taskbar-pinned-button,
+:root[data-theme="win311"] .taskbar-window-button,
+:root[data-theme="win311"] .taskbar-desktop-button,
+:root[data-theme="win311"] .taskbar-minimize-all {
+  border: 0;
+  box-shadow: var(--win311-bevel-raised);
+  background: var(--color-button-bg);
+}
+
+:root[data-theme="win311"] .taskbar-start {
+  font-weight: 700;
+}
+
+:root[data-theme="win311"] .taskbar-start[aria-expanded="true"],
+:root[data-theme="win311"] .taskbar-window-button.taskbar-window-active,
+:root[data-theme="win311"] .taskbar-minimize-all.taskbar-minimize-all-active,
+:root[data-theme="win311"] .taskbar-desktop-button.taskbar-desktop-active {
+  background: var(--color-button-bg);
+  color: var(--color-text);
+  box-shadow: var(--win311-bevel-sunken);
+  font-weight: 700;
+}
+
+:root[data-theme="win311"] .taskbar-pinned-button:hover,
+:root[data-theme="win311"] .taskbar-window-button:hover,
+:root[data-theme="win311"] .taskbar-desktop-button:hover,
+:root[data-theme="win311"] .taskbar-minimize-all:hover {
+  background: var(--color-button-hover);
+}
+
+/* Menus, the switcher and toasts share the same raised panel bevel. */
+:root[data-theme="win311"] .start-menu,
+:root[data-theme="win311"] .context-menu,
+:root[data-theme="win311"] .window-switcher {
+  border: 0;
+  box-shadow:
+    var(--win311-bevel-raised),
+    2px 2px 0 var(--win311-black);
+}
+
+:root[data-theme="win311"] .start-menu {
+  padding: 4px 3px;
+}
+
+:root[data-theme="win311"] .start-menu-search {
+  border: 0;
+  box-shadow: var(--win311-bevel-field);
+}
+
+:root[data-theme="win311"] .start-menu-item:hover,
+:root[data-theme="win311"] .context-menu-item:hover:not(:disabled) {
+  background: var(--win311-titlebar-active-bg);
+  color: var(--win311-titlebar-active-fg);
+}
+
+:root[data-theme="win311"] .wm-toast {
+  border: 0;
+  box-shadow:
+    var(--win311-bevel-raised),
+    2px 2px 0 var(--win311-black);
+}
+
+:root[data-theme="win311"] .wm-toast-action {
+  border: 0;
+  box-shadow: var(--win311-bevel-raised);
+}
+
+:root[data-theme="win311"] .wm-toast-action:active {
+  box-shadow: var(--win311-bevel-sunken);
+}
+
+/* Window frame and title bar tokens. */
+:root[data-theme="win311"] .wm-window {
+  border-color: var(--win311-black);
+  background: var(--win311-lightgray);
+  box-shadow: var(--win311-bevel-window);
+}
+
+:root[data-theme="win311"] .wm-titlebar {
+  gap: 6px;
+  background: var(--win311-titlebar-inactive-bg);
+  color: var(--win311-titlebar-inactive-fg);
+}
+
+:root[data-theme="win311"] .wm-window-active .wm-titlebar {
+  background: var(--win311-titlebar-active-bg);
+  color: var(--win311-titlebar-active-fg);
+}
+
+:root[data-theme="win311"] .wm-title {
+  font-weight: 700;
+}
+
+:root[data-theme="win311"] .wm-window:not(.wm-window-active) .wm-title {
+  font-weight: 400;
+}
+
+:root[data-theme="win311"] .wm-controls {
+  gap: 0;
+  padding-right: 0;
+}
+
+:root[data-theme="win311"] .wm-btn {
+  border: 0;
+  background: var(--color-button-bg);
+  box-shadow: var(--win311-bevel-raised);
+}
+
+:root[data-theme="win311"] .wm-btn:hover {
+  background: var(--color-button-hover);
+}
+
+:root[data-theme="win311"] .wm-btn:active {
+  box-shadow: var(--win311-bevel-sunken);
+}
+
+:root[data-theme="win311"] .wm-window-tiled {
+  box-shadow: var(--win311-bevel-window);
+}
+
+/* Host dialogs and PWA banners use the same system face. */
+:root[data-theme="win311"] .deskweb-dialog,
+:root[data-theme="win311"] .deskweb-dialog-input {
+  border-color: var(--win311-darkgray);
+}
+
+:root[data-theme="win311"] .pwa-banner {
+  border-color: var(--win311-black);
+  background: var(--win311-lightgray);
+}
+
+:root[data-theme="win311"] .pwa-banner-action {
+  border: 0;
+  box-shadow: var(--win311-bevel-raised);
+}
+
+:root[data-theme="win311"] .pwa-banner-action:hover:not(:disabled) {
+  background: var(--color-button-hover);
+}

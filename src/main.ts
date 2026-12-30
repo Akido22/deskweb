@@ -6,6 +6,7 @@ import "./wm/styles.css";
 import "./styles/pwa.css";
 import "./styles/a11y.css";
 import "./styles/motion.css";
+import "./styles/win311.css";
 import { registerSW } from "virtual:pwa-register";
 import { runBoot } from "./boot/boot";
 import {

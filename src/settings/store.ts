@@ -2,13 +2,13 @@
  * Persisted DeskWeb settings: appearance and start-up behaviour.
  *
  * All values are validated on read so that a damaged localStorage entry can
- * never break the desktop. Defaults reproduce the stock DeskWeb 1.3.0 «Amber»
- * look and the classic DOS start-up.
+ * never break the desktop. Defaults reproduce the stock DeskWeb look and the
+ * classic DOS start-up.
  */
 
 import { getActiveProfileId, profileKey } from "../profiles/store";
 
-export type ThemeName = "beige" | "classic" | "dark";
+export type ThemeName = "beige" | "classic" | "dark" | "win311";
 export type StartMode = "dos" | "gui";
 export type Language = "en" | "ru";
 
@@ -170,6 +170,50 @@ const LIGHT_THEME_VARIABLES: Readonly<Record<string, string>> = {
   "--color-snap-bg": "rgba(0, 0, 0, 0.12)",
 };
 
+/** Windows 3.11 16-colour palette, exposed as `--win311-<name>` tokens. */
+export const WIN311_PALETTE = {
+  black: "#000000",
+  blue: "#000080",
+  green: "#008000",
+  cyan: "#008080",
+  red: "#800000",
+  magenta: "#800080",
+  brown: "#808000",
+  lightgray: "#c0c0c0",
+  darkgray: "#808080",
+  lightblue: "#0000ff",
+  lightgreen: "#00ff00",
+  lightcyan: "#00ffff",
+  lightred: "#ff0000",
+  lightmagenta: "#ff00ff",
+  yellow: "#ffff00",
+  white: "#ffffff",
+} as const;
+
+const WIN311_PALETTE_VARIABLES: Readonly<Record<string, string>> =
+  Object.fromEntries(
+    Object.entries(WIN311_PALETTE).map(([name, color]) => [
+      `--win311-${name}`,
+      color,
+    ]),
+  );
+
+/** Tokenised 3D bevels shared by the Windows 3.11 chrome. */
+const WIN311_BEVEL_VARIABLES: Readonly<Record<string, string>> = {
+  "--win311-bevel-raised":
+    "inset 1px 1px 0 var(--win311-white), inset -1px -1px 0 var(--win311-black), inset 2px 2px 0 var(--win311-lightgray), inset -2px -2px 0 var(--win311-darkgray)",
+  "--win311-bevel-sunken":
+    "inset 1px 1px 0 var(--win311-darkgray), inset -1px -1px 0 var(--win311-white), inset 2px 2px 0 var(--win311-black), inset -2px -2px 0 var(--win311-lightgray)",
+  "--win311-bevel-window":
+    "inset 1px 1px 0 var(--win311-lightgray), inset -1px -1px 0 var(--win311-darkgray)",
+  "--win311-bevel-field":
+    "inset 1px 1px 0 var(--win311-darkgray), inset -1px -1px 0 var(--win311-white)",
+};
+
+/** Local system font stack for the Windows 3.11 skin (no web fonts). */
+export const WIN311_FONT =
+  '"MS Sans Serif", "Microsoft Sans Serif", Tahoma, "Segoe UI", system-ui, sans-serif';
+
 /** Theme palettes are applied as inline custom properties on <html>. */
 export const THEMES: Readonly<Record<ThemeName, ThemeDefinition>> = {
   beige: {
@@ -238,9 +282,63 @@ export const THEMES: Readonly<Record<ThemeName, ThemeDefinition>> = {
       "--color-snap-bg": "rgba(255, 255, 255, 0.14)",
     },
   },
+  win311: {
+    id: "win311",
+    label: "Windows 3.11",
+    desktop: "#008080",
+    variables: {
+      ...LIGHT_THEME_VARIABLES,
+      ...WIN311_PALETTE_VARIABLES,
+      ...WIN311_BEVEL_VARIABLES,
+      "--win311-titlebar-active-bg": "var(--color-window-active-bg)",
+      "--win311-titlebar-active-fg": "#ffffff",
+      "--win311-titlebar-inactive-bg": "#808080",
+      "--win311-titlebar-inactive-fg": "#c0c0c0",
+      "--win311-desktop-bg": "#008080",
+      "--win311-desktop-fg": "#ffffff",
+      "--win311-font": WIN311_FONT,
+      "--win311-font-size": "12px",
+      "--font-ui": "var(--win311-font)",
+      "--deskweb-beige": "#c0c0c0",
+      "--color-desktop-bg": "#008080",
+      "--color-taskbar-bg": "#c0c0c0",
+      "--color-taskbar-border": "#000000",
+      "--color-window-border": "#000000",
+      "--color-window-shadow": "#000000",
+      "--color-window-bg": "#c0c0c0",
+      "--color-window-content-bg": "#ffffff",
+      "--color-window-active-fg": "#ffffff",
+      "--color-window-inactive-bg": "#808080",
+      "--color-window-inactive-fg": "#c0c0c0",
+      "--color-button-bg": "#c0c0c0",
+      "--color-button-hover": "#dfdfdf",
+      "--color-text": "#000000",
+      "--color-text-muted": "#404040",
+      "--color-disabled": "#808080",
+      "--color-field-bg": "#ffffff",
+      "--color-app-bg": "#c0c0c0",
+      "--color-border": "#808080",
+      "--color-border-subtle": "#c0c0c0",
+      "--color-danger": "#800000",
+      "--color-link": "#000080",
+      "--color-focus-ring": "#000000",
+      "--color-code-bg": "#ffffff",
+      "--color-panel-alt": "#dfdfdf",
+      "--color-tab-bg": "#c0c0c0",
+      "--color-overlay-bg": "rgba(0, 0, 0, 0.35)",
+      "--color-work-area-bg": "#008080",
+      "--color-warning-bg": "#ffff00",
+      "--color-snap-bg": "rgba(255, 255, 255, 0.25)",
+    },
+  },
 };
 
-export const THEME_ORDER: readonly ThemeName[] = ["beige", "classic", "dark"];
+export const THEME_ORDER: readonly ThemeName[] = [
+  "beige",
+  "classic",
+  "dark",
+  "win311",
+];
 
 export interface ColorPreset {
   label: string;
@@ -289,7 +387,12 @@ export function normalizeHexColor(value: unknown, fallback: string): string {
 
 /** True for the built-in theme ids (unknown values fall back to Beige). */
 export function isThemeName(value: unknown): value is ThemeName {
-  return value === "beige" || value === "classic" || value === "dark";
+  return (
+    value === "beige" ||
+    value === "classic" ||
+    value === "dark" ||
+    value === "win311"
+  );
 }
 
 function normalizeWallpaper(value: unknown): string {
@@ -533,6 +636,14 @@ export function applySettings(
   const desktopBackground =
     normalized.wallpaper === "auto" ? theme.desktop : normalized.wallpaper;
   const root = doc.documentElement;
+  // A skin can add tokens the other themes do not use (for example the
+  // Windows 3.11 bevels, palette and UI font). Clear every theme token first
+  // so switching back never leaves the previous skin behind.
+  for (const themeDefinition of Object.values(THEMES)) {
+    for (const name of Object.keys(themeDefinition.variables)) {
+      root.style.removeProperty(name);
+    }
+  }
   for (const [name, value] of Object.entries(theme.variables)) {
     root.style.setProperty(name, value);
   }

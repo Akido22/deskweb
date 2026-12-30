@@ -26,7 +26,7 @@ App SDK (`src/sdk/`, см. `docs/APP_SDK.md`).
 | Persistence | `src/persistence/` | Координация `pagehide`/`visibilitychange`: pending-снапшот VFS, flush, layout |
 | i18n | `src/i18n/` | Неймспейсы EN/RU, `t()`, live-переключение языка |
 | PWA | `src/pwa/` | Install prompt, баннеры update/offline, `SystemNoticeBanner` |
-| Styles | `src/styles/`, `src/apps/apps.css`, `src/wm/styles.css` | Палитра, базовые стили, диалоги, a11y, PWA, приложения, WM |
+| Styles | `src/styles/`, `src/apps/apps.css`, `src/wm/styles.css` | Палитра, базовые стили, диалоги, a11y, PWA, скин `win311.css`, приложения, WM |
 
 ## Поток запуска
 
@@ -137,9 +137,10 @@ geometry, создаёт `WindowView`, собирает `AppContext` (`vfs`, `sh
 
 ## Настройки, профили и раскладка
 
-- `deskweb.settings.v3` — настройки (тема Beige/Classic Gray/Dark, обои,
-  акцент, язык, `startMode`, `restoreSession`, `sounds`, `reducedMotion`,
-  `compactTaskbar`, раскладка, file associations, pinned apps и др.);
+- `deskweb.settings.v3` — настройки (тема Beige/Classic Gray/Dark/Windows
+  3.11, обои, акцент, язык, `startMode`, `restoreSession`, `sounds`,
+  `reducedMotion`, `compactTaskbar`, раскладка, file associations, pinned apps
+  и др.);
   миграции из v2/v1 выполняются при загрузке. Событие
   `SETTINGS_CHANGED_EVENT` обновляет WM, баннеры и приложения через
   `onLanguageChange`.

@@ -173,6 +173,7 @@ describe("settings store", () => {
       "beige",
       "classic",
       "dark",
+      "win311",
     ]);
 
     themeSelect.value = "dark";
@@ -192,6 +193,54 @@ describe("settings store", () => {
     // A fresh read (the reload path) keeps Dark; unknown ids still fall back.
     expect(loadSettings().theme).toBe("dark");
     expect(normalizeSettings({ theme: "neon" }).theme).toBe("beige");
+  });
+
+  it("switches to the Windows 3.11 skin live, stores it and clears its tokens when leaving", () => {
+    const { root } = openSettings();
+    const themeSelect = root.querySelector<HTMLSelectElement>(
+      ".settings-theme-select",
+    );
+    expect(themeSelect).not.toBeNull();
+    if (!themeSelect) {
+      return;
+    }
+
+    themeSelect.value = "win311";
+    themeSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    const style = document.documentElement.style;
+    const win = THEMES.win311;
+    expect(document.documentElement.dataset["theme"]).toBe("win311");
+    for (const [name, value] of Object.entries(win.variables)) {
+      expect(style.getPropertyValue(name)).toBe(value);
+    }
+    expect(style.getPropertyValue("--win311-black")).toBe("#000000");
+    expect(style.getPropertyValue("--win311-lightgray")).toBe("#c0c0c0");
+    expect(style.getPropertyValue("--win311-bevel-raised")).toContain("inset");
+    expect(style.getPropertyValue("--win311-titlebar-active-bg")).toBe(
+      "var(--color-window-active-bg)",
+    );
+    expect(style.getPropertyValue("--win311-font")).toContain("MS Sans Serif");
+    expect(style.getPropertyValue("--color-desktop-bg")).toBe("#008080");
+    expect(style.getPropertyValue("--font-ui")).toBe("var(--win311-font)");
+    expect(
+      JSON.parse(localStorage.getItem(SETTINGS_STORAGE_KEY) ?? "{}"),
+    ).toMatchObject({ theme: "win311", wallpaper: "auto" });
+
+    // Reload path: a fresh read restores the skin, and switching back to a
+    // stock theme removes every win311-only token (including the UI font).
+    expect(loadSettings().theme).toBe("win311");
+    applyStoredSettings(document);
+    expect(document.documentElement.dataset["theme"]).toBe("win311");
+    themeSelect.value = "classic";
+    themeSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(document.documentElement.dataset["theme"]).toBe("classic");
+    for (const name of Object.keys(win.variables)) {
+      if (!(name in THEMES.classic.variables)) {
+        expect(style.getPropertyValue(name)).toBe("");
+      }
+    }
+    expect(style.getPropertyValue("--color-desktop-bg")).toBe("#808080");
+    expect(style.getPropertyValue("--win311-font")).toBe("");
   });
 
   it("defaults sounds and reduced motion to off and keeps stored flags", () => {

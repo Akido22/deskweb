@@ -3,7 +3,7 @@
   position: fixed;
   inset: 0;
   z-index: 100;
-  font-family: "Courier New", monospace;
+  font-family: var(--font-ui, "Courier New", monospace);
   font-size: 12px;
   color: var(--color-text);
 }
@@ -83,7 +83,7 @@
   align-items: center;
   background: var(--color-taskbar-bg);
   border-top: 1px solid var(--color-taskbar-border);
-  font-family: "Courier New", monospace;
+  font-family: var(--font-ui, "Courier New", monospace);
 }
 
 .taskbar-start {
@@ -95,7 +95,7 @@
   border-radius: 0;
   background: var(--color-button-bg);
   color: var(--color-text);
-  font-family: "Courier New", monospace;
+  font-family: var(--font-ui, "Courier New", monospace);
   font-size: 12px;
   line-height: 16px;
   cursor: pointer;
@@ -126,7 +126,7 @@
   border-radius: 0;
   background: var(--color-button-bg);
   color: var(--color-text);
-  font-family: "Courier New", monospace;
+  font-family: var(--font-ui, "Courier New", monospace);
   font-size: 12px;
   line-height: 16px;
   cursor: pointer;
@@ -185,7 +185,7 @@
   border-radius: 0;
   background: var(--color-taskbar-bg);
   color: var(--color-text);
-  font-family: "Courier New", monospace;
+  font-family: var(--font-ui, "Courier New", monospace);
   font-size: 12px;
   cursor: pointer;
   overflow: hidden;
@@ -225,7 +225,7 @@
 .taskbar-clock {
   flex: 0 0 auto;
   padding-right: 8px;
-  font-family: "Courier New", monospace;
+  font-family: var(--font-ui, "Courier New", monospace);
   font-size: 14px;
   line-height: 24px;
   white-space: nowrap;
@@ -255,7 +255,7 @@
   border-radius: 0;
   background: var(--color-field-bg);
   color: var(--color-text);
-  font-family: "Courier New", monospace;
+  font-family: var(--font-ui, "Courier New", monospace);
   font-size: 12px;
   line-height: 16px;
 }
@@ -267,7 +267,7 @@
 .start-menu-empty {
   padding: 4px 8px;
   color: var(--color-text);
-  font-family: "Courier New", monospace;
+  font-family: var(--font-ui, "Courier New", monospace);
   font-size: 12px;
   line-height: 16px;
 }
@@ -280,7 +280,7 @@
   border-radius: 0;
   background: transparent;
   color: var(--color-text);
-  font-family: "Courier New", monospace;
+  font-family: var(--font-ui, "Courier New", monospace);
   font-size: 12px;
   line-height: 16px;
   text-align: left;
@@ -306,7 +306,7 @@
   border-radius: 0;
   background: var(--color-window-bg);
   box-shadow: 1px 1px 0 var(--color-window-shadow);
-  font-family: "Courier New", monospace;
+  font-family: var(--font-ui, "Courier New", monospace);
   font-size: 12px;
 }
 
@@ -353,7 +353,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-family: "Courier New", monospace;
+  font-family: var(--font-ui, "Courier New", monospace);
   font-size: 12px;
   line-height: 20px;
   text-align: left;
@@ -375,7 +375,7 @@
   border-radius: 0;
   background: var(--color-button-bg);
   color: var(--color-text);
-  font-family: "Courier New", monospace;
+  font-family: var(--font-ui, "Courier New", monospace);
   font-size: 10px;
   line-height: 12px;
   cursor: pointer;
@@ -424,7 +424,7 @@
   border-radius: 0;
   background: var(--color-button-bg);
   color: var(--color-text);
-  font-family: "Courier New", monospace;
+  font-family: var(--font-ui, "Courier New", monospace);
   font-size: 12px;
   line-height: 20px;
   cursor: pointer;
@@ -442,7 +442,7 @@
   margin-top: 2px;
   padding: 4px 8px;
   border-top: 1px solid var(--color-taskbar-border);
-  font-family: "Courier New", monospace;
+  font-family: var(--font-ui, "Courier New", monospace);
   font-size: 10px;
   line-height: 13px;
   color: var(--color-text);
@@ -476,7 +476,7 @@
   border-radius: 0;
   background: transparent;
   color: var(--color-text);
-  font-family: "Courier New", monospace;
+  font-family: var(--font-ui, "Courier New", monospace);
   font-size: 12px;
   line-height: 16px;
   text-align: left;
@@ -512,7 +512,7 @@
 
 .window-switcher-title {
   padding: 2px 6px 4px;
-  font-family: "Courier New", monospace;
+  font-family: var(--font-ui, "Courier New", monospace);
   font-size: 12px;
   line-height: 16px;
   color: var(--color-text);
@@ -520,7 +520,7 @@
 
 .window-switcher-item {
   padding: 4px 8px;
-  font-family: "Courier New", monospace;
+  font-family: var(--font-ui, "Courier New", monospace);
   font-size: 12px;
   line-height: 16px;
   color: var(--color-text);
@@ -553,7 +553,7 @@
   border-radius: 0;
   background: var(--color-button-bg);
   color: var(--color-text);
-  font-family: "Courier New", monospace;
+  font-family: var(--font-ui, "Courier New", monospace);
   font-size: 12px;
   line-height: 16px;
   box-shadow: 2px 2px 0 var(--color-window-border);

@@ -59,6 +59,52 @@
   --color-work-area-bg: var(--ega-darkgray);
   --color-warning-bg: #fff7d6;
   --color-snap-bg: rgba(0, 0, 0, 0.12);
+
+  /* UI font token: the stock themes use the classic monospace stack, while
+     the Windows 3.11 skin swaps in its local system font via THEMES.win311. */
+  --font-ui: "Courier New", monospace;
+
+  /* Windows 3.11 skin fallbacks (THEMES.win311 overrides them at runtime). */
+  --win311-black: var(--ega-black);
+  --win311-blue: var(--ega-blue);
+  --win311-green: var(--ega-green);
+  --win311-cyan: var(--ega-cyan);
+  --win311-red: var(--ega-red);
+  --win311-magenta: var(--ega-magenta);
+  --win311-brown: var(--ega-brown);
+  --win311-lightgray: var(--ega-lightgray);
+  --win311-darkgray: var(--ega-darkgray);
+  --win311-lightblue: var(--ega-lightblue);
+  --win311-lightgreen: var(--ega-lightgreen);
+  --win311-lightcyan: var(--ega-lightcyan);
+  --win311-lightred: var(--ega-lightred);
+  --win311-lightmagenta: var(--ega-lightmagenta);
+  --win311-yellow: var(--ega-yellow);
+  --win311-white: var(--ega-white);
+  --win311-bevel-raised:
+    inset 1px 1px 0 var(--win311-white), inset -1px -1px 0 var(--win311-black),
+    inset 2px 2px 0 var(--win311-lightgray),
+    inset -2px -2px 0 var(--win311-darkgray);
+  --win311-bevel-sunken:
+    inset 1px 1px 0 var(--win311-darkgray),
+    inset -1px -1px 0 var(--win311-white), inset 2px 2px 0 var(--win311-black),
+    inset -2px -2px 0 var(--win311-lightgray);
+  --win311-bevel-window:
+    inset 1px 1px 0 var(--win311-lightgray),
+    inset -1px -1px 0 var(--win311-darkgray);
+  --win311-bevel-field:
+    inset 1px 1px 0 var(--win311-darkgray),
+    inset -1px -1px 0 var(--win311-white);
+  --win311-titlebar-active-bg: var(--color-window-active-bg);
+  --win311-titlebar-active-fg: var(--ega-white);
+  --win311-titlebar-inactive-bg: var(--ega-darkgray);
+  --win311-titlebar-inactive-fg: var(--ega-lightgray);
+  --win311-desktop-bg: var(--ega-cyan);
+  --win311-desktop-fg: var(--ega-white);
+  --win311-font:
+    "MS Sans Serif", "Microsoft Sans Serif", Tahoma, "Segoe UI", system-ui,
+    sans-serif;
+  --win311-font-size: 12px;
 }
 
 /* Native form controls and scrollbars follow the dark palette as well. */

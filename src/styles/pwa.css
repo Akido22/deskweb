@@ -14,7 +14,7 @@
   background: var(--color-button-bg);
   color: var(--color-text, #000000);
   box-shadow: 2px 2px 0 #000000;
-  font-family: "Courier New", monospace;
+  font-family: var(--font-ui, "Courier New", monospace);
   font-size: 12px;
   line-height: 16px;
   transform: translateX(-50%);
@@ -32,7 +32,7 @@
   border-radius: 0;
   background: var(--color-button-bg);
   color: var(--color-text, #000000);
-  font-family: "Courier New", monospace;
+  font-family: var(--font-ui, "Courier New", monospace);
   font-size: 12px;
   line-height: 16px;
   cursor: pointer;
