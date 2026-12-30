@@ -16,6 +16,17 @@ Applications входят нативные кнопки, подписанные 
 нативные button/select/input, `role="dialog"`, `role="status"` и закрываются
 клавишей `Escape`; отдельный a11y-сценарий для них не раздувался.
 
+**Актуализация 1.3.0 (2026-12-30).** `pnpm verify:a11y` — 32 проверки,
+7 экранов, 0 нарушений axe (critical/serious). Новые элементы Workspace UX
+используют нативные контролы и подписи: чекбоксы `sounds`/`reducedMotion`
+и `compactTaskbar`, color-input и кнопка «Use global» для обоев столов,
+кнопка snooze в action-toast (`button` внутри `role="status"`),
+нативные контролы `<video>`; theme/sound/desktop labels переведены EN/RU.
+На узком/touch-вьюпорте увеличены кнопки заголовка, hit-area resize-ручки
+(36×36), пункты меню и taskbar-кнопки с сохранёнными `aria-label`/`title`.
+`prefers-reduced-motion` и настройка `reducedMotion` отключают анимации;
+`verify:a11y` по-прежнему проверяет исходные 32 пункта без раздувания.
+
 ## Инструменты
 
 - **axe-core 4.14.1** (dev-зависимость, только для проверок; в production-бандл

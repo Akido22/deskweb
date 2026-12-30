@@ -63,6 +63,24 @@ permissions в его context не нужны.
 `verify:offline` и `verify:perf` в CI идут на Chromium; Firefox-прогоны
 offline/a11y выполнялись локально (см. ниже).
 
+## Локальные результаты на 1.3.0
+
+Прогоны 2026-12-30, Windows, Node 24, headless Playwright:
+
+| Проверка | Chromium | Firefox |
+| --- | --- | --- |
+| `verify:acceptance` | 370 checks PASS | 370 checks PASS |
+| `verify:a11y` | 32 checks PASS, 7 экранов, 0 axe | не перепроверялось в этом цикле |
+| `verify:offline` | PASS | не перепроверялось в этом цикле |
+| `verify:perf` | 7 checks PASS (entry 21.26 kB gzip) | не входит в CI-бюджеты |
+
+Новый acceptance-блок 1.3 проходит Workspace UX: тёмная тема → touch-вьюпорт
+390×844 (resize/drag) → WebM в Media Viewer → напоминание Календаря →
+переименование стола и собственные обои → reload. В Chromium touch-жесты
+отправляются через CDP (`Input.dispatchTouchEvent`), в Firefox —
+синтетическими Pointer Events с `pointerType: "touch"`; контекст с
+`hasTouch: true` работает в обоих движках. Ошибок консоли/страницы нет.
+
 ## Локальные результаты на 1.2.0
 
 Прогоны 2026-12-26, Windows, Node 24, headless Playwright:

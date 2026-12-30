@@ -1,4 +1,4 @@
-# Архитектура DeskWeb 1.2 «Amber»
+# Архитектура DeskWeb 1.3 «Amber»
 
 DeskWeb — локальное веб-приложение без бэкенда. Обычный рантайм не использует
 сеть, кроме загрузки статики и service worker; установка пакета по URL и
@@ -16,11 +16,12 @@ App SDK (`src/sdk/`, см. `docs/APP_SDK.md`).
 | Kernel | `src/kernel/` | `AppRegistry`, `AppContext`, типы `AppDefinition`/`AppInstance`, event bus, host-сервисы (`services.ts`), файловый буфер и drag |
 | VFS | `src/vfs/` | Пути, лимиты, `BaseVfs`, `MemoryVfs`, `IndexedDbVfs`, recycle, миграции снапшотов, `BlobStore`/`OpfsBlobStore`/`IndexedDbBlobStore`, `host-folder` (File System Access), `archive` (ZIP/TAR), `history` (версии), бинарные хелперы |
 | Shell | `src/shell/` | Парсер (`;`, `&&`, `|`, `>`), команды, история, env/aliases, дополнение, `TerminalIO` |
-| WM | `src/wm/` | Окна, фокус/z-order, drag/resize/snap, taskbar, Start menu, desktops, layout, toasts, switcher |
+| WM | `src/wm/` | Окна, Pointer Events drag/resize/snap (mouse/touch/pen), taskbar (адаптивная/компактная), Start menu, desktops с собственными обоями, layout, toasts (включая action-toast), switcher |
 | Apps | `src/apps/` | 12 встроенных приложений; `index.ts` — `registerBuiltinApps` |
 | SDK | `src/sdk/` | Публичный контракт v1 и additive 1.1: `defineApp`, external registry, `.dapp`-загрузка, permission bridge, `window.DeskWeb`, `SDK_VERSION` |
 | Dapps | `src/dapps/` | `.dapp` manifest/контейнеры, профильный реестр, per-app storage, разрешения, iframe-песочница и RPC-broker |
 | Settings | `src/settings/` | Схема настроек v3 и миграции, темы, время, file associations, backup/restore, reset, события |
+| Sound | `src/sound/` | `UiSoundService`: короткие WebAudio-сигналы без файлов и сети, ленивый AudioContext после жеста |
 | Profiles | `src/profiles/` | Реестр профилей, активный профиль, namespaces ключей и имена БД |
 | Persistence | `src/persistence/` | Координация `pagehide`/`visibilitychange`: pending-снапшот VFS, flush, layout |
 | i18n | `src/i18n/` | Неймспейсы EN/RU, `t()`, live-переключение языка |
@@ -33,7 +34,9 @@ App SDK (`src/sdk/`, см. `docs/APP_SDK.md`).
    загрузки модуля — хост-страница может зарегистрировать внешние приложения.
 2. `src/main.ts` применяет сохранённые тему/обои/акцент, поднимает
    PWA-баннеры и `SystemNoticeBanner`, публикует `window.DeskWeb.version`
-   (`SDK_VERSION`) через `ensureDeskWebGlobal`.
+   (`SDK_VERSION`) через `ensureDeskWebGlobal`. Встроенные приложения
+   загружаются отдельным chunk до boot (`await import("./apps")`), поэтому
+   entry остаётся небольшим, а регистрация приложений — синхронной.
 3. `registerSW({ registerType: "prompt" })` асинхронно регистрирует service
    worker; ошибка регистрации не блокирует запуск и показывает уведомление.
 4. `runBoot()` проходит стадии power-on → BIOS POST → logo → detect → ready →
@@ -134,8 +137,9 @@ geometry, создаёт `WindowView`, собирает `AppContext` (`vfs`, `sh
 
 ## Настройки, профили и раскладка
 
-- `deskweb.settings.v3` — настройки (тема, обои, акцент, язык, `startMode`,
-  `restoreSession`, раскладка, file associations, pinned apps и др.);
+- `deskweb.settings.v3` — настройки (тема Beige/Classic Gray/Dark, обои,
+  акцент, язык, `startMode`, `restoreSession`, `sounds`, `reducedMotion`,
+  `compactTaskbar`, раскладка, file associations, pinned apps и др.);
   миграции из v2/v1 выполняются при загрузке. Событие
   `SETTINGS_CHANGED_EVENT` обновляет WM, баннеры и приложения через
   `onLanguageChange`.
@@ -144,8 +148,8 @@ geometry, создаёт `WindowView`, собирает `AppContext` (`vfs`, `sh
   префикс `deskweb.profile.<id>.` и БД `deskweb-profile-<id>`. Переключение
   профиля сохраняет layout, делает `flush()`, снимает persistence и
   перезагружает страницу.
-- `deskweb.wm.layout` — раскладка WM v2 (`desktopId`, `args`, `desktops`,
-  `activeDesktopId`), запись с debounce; `deskweb.shell.history`,
+- `deskweb.wm.layout` — раскладка WM v2 (`desktopId`, `args`, `desktops` с
+  optional `wallpaper`, `activeDesktopId`), запись с debounce; `deskweb.shell.history`,
   `deskweb.shell.state`, `deskweb.notepad.recent` — синхронные ключи.
 - Backup: `exportJson()` (VFS snapshot v3) → скачивание
   `deskweb-backup.json`; restore — `importJson` + `flush()` с возвратом

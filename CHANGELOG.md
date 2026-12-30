@@ -2,6 +2,77 @@
 
 All notable changes to DeskWeb are documented in this file.
 
+## 1.3.0 «Amber» — 2026-12-30
+
+Workspace UX: the desktop becomes comfortable on phones and touch screens,
+gets a dark theme, optional UI sounds and reduced-motion control, video in
+Media Viewer, Calendar reminders, per-desktop wallpapers and a compact taskbar.
+The App SDK stays at 1.1.0; the experimental `SystemApi` gains one optional
+desktop-wallpaper method. Settings and WM layout remain schema-compatible
+(new fields have safe defaults, layout v2 stores optional desktop wallpapers).
+
+### Added
+
+- Dark theme (`dark`) with a full token palette for desktop, taskbar, windows,
+  fields, text, focus rings, dialogs and all built-in applications; Beige and
+  Classic Gray keep their previous colours. Settings switches themes live and
+  stores the choice in the profile; `meta[name="theme-color"]` follows.
+- Optional WebAudio UI sounds (open/close/minimize/restore/notify) synthesized
+  without audio files or network; off by default, lazy AudioContext unlocked
+  only by a user gesture, safe no-op without WebAudio. Settings toggle EN/RU.
+- Reduced-motion preference (`reducedMotion` in Settings) plus support for
+  `prefers-reduced-motion: reduce`; window opening fade and dialog animation
+  are disabled and the preference persists in the profile.
+- Pointer Events drag/resize for mouse, touch and pen with pointer capture,
+  primary-pointer isolation and cancellation; `touch-action: none` on titlebar
+  and resize handle; larger resize hit area (24 px, 36 px on touch/narrow
+  screens), larger window controls, adaptive 32/44 px taskbar, mobile
+  near-full-screen window layout at ≤ 768 px and viewport-resize clamping.
+- Compact taskbar mode (icon-only, narrower buttons) toggled live in
+  Settings → Appearance and persisted in the profile.
+- Per-desktop wallpaper colour in Settings → Desktops with "Use global" reset,
+  stored in WM layout v2 and applied on desktop switch/restore; desktop
+  rename/switch/delete remain available.
+- Media Viewer video mode for MP4, WebM and Ogg video via Blob URL with native
+  `<video controls playsinline>`; MP4/WebM/OGV associations, Theora-aware Ogg
+  detection (plain Ogg audio stays audio) and a clear error for unsupported
+  codecs.
+- Calendar reminders for timed events: in-app actionable toast with
+  "Snooze 5 min" when Notifications permission is not granted, system
+  `Notification` when it is; persisted `remindedFor`/`snoozeUntil` state avoids
+  duplicates after reload, and missed events are not replayed on reopen.
+- One compact 1.3 acceptance scenario: dark theme → touch resize/drag → video
+  in Media Viewer → Calendar reminder → desktop rename/wallpaper → reload.
+
+### Changed
+
+- Product version 1.3.0 in boot/POST, shell, About, i18n, seed files, tests,
+  scripts and current documentation; codename remains Amber.
+- Built-in applications are emitted as a separate chunk that is fetched before
+  boot, keeping the entry bundle at 21.26 kB gzip while total JS stays at
+  125.72 kB gzip; boot → shell and window-open timings remain within budget.
+- Settings schema v3 gains optional `sounds`, `reducedMotion` and
+  `compactTaskbar` boolean fields with defaults (`false`) for existing data;
+  default file associations add `mp4`, `webm`, `ogv`.
+- English/Russian strings cover themes, sound/motion, touch-friendly taskbar,
+  desktop wallpapers, video labels/errors and Calendar reminders.
+- Window opening motion is a short opacity fade that does not shift geometry.
+
+### Fixed
+
+- Switching desktops from Settings could immediately switch back because the
+  click bubbled to the hidden Settings window and re-focused its old desktop;
+  window click-focus now ignores hidden windows.
+- Window opening animation no longer replays after restore or changes the
+  measured window rectangle; it is disabled under reduced motion.
+
+### Verification
+
+- `pnpm check`: 503 unit tests in 35 files; `pnpm build` green.
+- `pnpm verify:acceptance`: 370 checks in Chromium and 370 in Firefox.
+- `pnpm verify:a11y` (32 checks, 7 screens, 0 axe violations),
+  `pnpm verify:perf` (7/7) and `pnpm verify:offline` (PASS).
+
 ## 1.2.0 «Amber» — 2026-12-26
 
 VFS 2: the local filesystem moves to OPFS blob storage, a safe v3 schema and

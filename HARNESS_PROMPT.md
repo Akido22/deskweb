@@ -1,4 +1,4 @@
-# HARNESS PROMPT — DeskWeb 1.2.0 «Amber»
+# HARNESS PROMPT — DeskWeb 1.3.0 «Amber»
 
 ## Роль
 
@@ -15,9 +15,9 @@ DOS-shell, оконный менеджер в стиле Windows, виртуал
 манифест VFS в IndexedDB, байты в OPFS (fallback — IndexedDB), при
 недоступном IndexedDB — память; настройки/история/раскладка в `localStorage`.
 
-- Отображаемое имя: `DeskWeb`; кодовое имя: `Amber`; версия 1.2.0.
-- Полная строка: `DeskWeb 1.2.0 «Amber»`.
-- Репозиторий: `deskweb`; ветка релиза: `release/1.2.0-amber`.
+- Отображаемое имя: `DeskWeb`; кодовое имя: `Amber`; версия 1.3.0.
+- Полная строка: `DeskWeb 1.3.0 «Amber»`.
+- Репозиторий: `deskweb`; ветка релиза: `release/1.3.0-amber`.
 - Remote: `https://github.com/Akido22/deskweb.git`; demo GitHub Pages:
   `https://akido22.github.io/deskweb/`.
 - Публичный контракт приложений: App SDK v1.1 (`src/sdk/index.ts`,
@@ -28,7 +28,7 @@ DOS-shell, оконный менеджер в стиле Windows, виртуал
 1. `AI_HANDOFF.md` — текущее состояние, ловушки, прогресс.
 2. `docs/ARCHITECTURE.md` — модули, потоки данных, ключи и форматы.
 3. `docs/APP_SDK.md` — публичный контракт v1 и правила совместимости.
-4. `docs/ROADMAP.md` (раздел 1.2) — критерии готовности.
+4. `docs/ROADMAP.md` (раздел 1.3 и далее) — критерии готовности.
 5. `docs/ACCESSIBILITY.md`, `docs/PERFORMANCE.md`, `docs/RELIABILITY.md`,
    `docs/CROSS_BROWSER.md` — правила и бюджеты качества.
 6. `*_SPEC.md` (`BOOT_SPEC`, `SHELL_SPEC`, `VFS_SPEC`, `WM_SPEC`) — слои;

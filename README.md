@@ -1,4 +1,4 @@
-# DeskWeb 1.2.0 «Amber»
+# DeskWeb 1.3.0 «Amber»
 
 DeskWeb is a local-first retro operating system that runs entirely in the
 browser: a BIOS-style boot screen, a DOS shell, a Windows-like window manager,
@@ -26,12 +26,16 @@ backend and no account; files and settings stay in the browser.
   `history`, `win`, `exit`), pipes, `&&`, variables and tab completion.
   Environment variables and aliases are saved across sessions, and `del` moves
   files to the Recycle Bin.
-- **Window manager**: overlapping windows, drag, resize, minimize, maximize,
-  snapping, Alt+Q/Alt+W window switching, taskbar menus and toasts. The Start
-  menu has live search and per-app taskbar pinning.
+- **Window manager**: overlapping windows, Pointer Events drag/resize for mouse,
+  touch and pen, enlarged touch hit areas, minimize, maximize, snapping,
+  Alt+Q/Alt+W window switching, taskbar menus and toasts. Narrow touch
+  viewports get a mobile window layout and adaptive taskbar; the taskbar also
+  has an optional compact icon-only mode. The Start menu has live search and
+  per-app taskbar pinning.
 - **Workspaces**: local profiles with separate files, settings, layouts, shell
-  state and pinned apps; up to 9 virtual desktops per profile; optional session
-  restore that reopens windows with their file/path arguments.
+  state and pinned apps; up to 9 virtual desktops per profile, each with an
+  optional own wallpaper; optional session restore that reopens windows with
+  their file/path arguments.
 - **Global search**: one window searches VFS files, shell commands and
   applications; choosing a command inserts it into Terminal.
 - **App SDK 1.1 (additive to v1)**: the frozen public entry (`src/sdk`) for
@@ -64,10 +68,11 @@ backend and no account; files and settings stay in the browser.
   numbers, recent files), Paint (layer stack with visibility/opacity/order,
   PNG and JPEG save/open/download with quality, drawing tools, undo/redo,
   zoom), Media Viewer (PNG/JPEG/WebP/GIF with zoom, fit, rotate and folder
-  navigation; MP3/WAV/OGG with play/pause, seek and volume), File Manager,
-  Calculator, Terminal, Settings, Task Manager, Clock/Calendar (profile-scoped
-  events), Recycle Bin and About. File Manager supports image previews,
-  Open With and persistent file associations.
+  navigation; MP3/WAV/OGG with play/pause, seek and volume; MP4/WebM/OGG video
+  with native controls), File Manager, Calculator, Terminal, Settings, Task
+  Manager, Clock/Calendar (profile-scoped events with in-app or system
+  reminders and snooze), Recycle Bin and About. File Manager supports image
+  previews, Open With and persistent file associations.
 - **Persistence and PWA**: window layout, shell history, settings and files
   survive reloads; the app can be installed and used offline.
 - **Storage resilience**: a synchronous pending snapshot protects the last VFS
@@ -76,8 +81,11 @@ backend and no account; files and settings stay in the browser.
   clear dismissible notice (EN/RU) and do not block startup. Copy/move waits
   for persistence and rolls back the tree when a quota error occurs. See
   [docs/RELIABILITY.md](docs/RELIABILITY.md).
-- **English and Russian UI** with live language switching, beige/classic-gray
-  themes, accent color, DOS/GUI startup mode and keyboard shortcuts.
+- **English and Russian UI** with live language switching, Beige, Classic Gray
+  and Dark themes, accent color, DOS/GUI startup mode and keyboard shortcuts.
+- **Sound and motion preferences**: optional short WebAudio UI cues (off by
+  default, no audio files or network) and a reduced-motion setting that works
+  alongside `prefers-reduced-motion`.
 - **Accessible by design**: keyboard-only E2E and axe-core audits cover the
   shell, desktop, Start menu, Notepad, Paint, Settings and host dialogs;
   windows, taskbar groups, tabs, layers and dialogs expose ARIA roles/labels.
@@ -140,6 +148,7 @@ src/
   apps/          Notepad, Paint, Calculator, File Manager and system apps
   sdk/           public App SDK v1.1 (define/register, .dapp, window.DeskWeb)
   dapps/         .dapp packages, profile registry, permissions and sandbox
+  sound/         optional WebAudio UI cues
   settings/      themes, startup mode, backups, vocabulary
   profiles/      local profiles, key/database namespaces
   persistence/   pagehide flush coordination for VFS and window layout
@@ -167,8 +176,8 @@ Browser UI shortcuts are listed in Settings.
 
 ## Status
 
-Current version: **1.2.0 «Amber»** — VFS 2: OPFS blob storage, safe schema v3
-migrations, File System Access folder mounts, ZIP/TAR interop, version history
-and recursive directory copy/move with quota-safe rollback. The App SDK
-contract remains 1.1.0 (additive to v1), and existing 1.1 data formats migrate
-with a pre-migration backup.
+Current version: **1.3.0 «Amber»** — Workspace UX: Dark theme, touch/mobile
+window management, optional WebAudio UI sounds and reduced motion, video
+playback in Media Viewer, Calendar reminders, per-desktop wallpapers and a
+compact taskbar. The App SDK contract remains 1.1.0 (additive to v1), and
+existing settings/layout data migrate in place.
