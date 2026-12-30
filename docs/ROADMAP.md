@@ -11,9 +11,9 @@ https://akido22.github.io/deskweb/): Workspace UX завершён, все 7 ш�
 
 Выпущенная ветка 1.3: `release/1.3.0-amber` (от `v1.2.0`).
 
-Веха 1.4 в работе: ветка `release/1.4.0-amber` создана от `v1.3.0`, шаги 1–2
-(каркас темы `win311` и системный хром окон/меню) выполнены; релиз 1.4.0 ещё
-не выпущен.
+Веха 1.4 в работе: ветка `release/1.4.0-amber` создана от `v1.3.0`, шаги 1–3
+(каркас темы `win311`, системный хром окон/меню, пиксельные SVG-иконки)
+выполнены; релиз 1.4.0 ещё не выпущен.
 
 ## Принципы
 
@@ -827,6 +827,17 @@ EN/RU-подписи и live-language добавлены; drag/resize/snapping �
 действия и клавиатуру/Window menu/защиту drag; `pnpm check` — 506 unit-тестов,
 `pnpm build` — зелёный, Chromium smoke успешен. Версия, CHANGELOG и тег не
 менялись; шаг 3 не начат.
+
+**Статус шага 3: реализовано.** `src/ui/app-icons.ts` — собственный
+16-цветный пиксельный набор 16×16 (12 встроенных приложений и 3 группы
+Program Manager) в inline SVG с размерами 16/32 и `aria-hidden`; внешние
+приложения без иконки сохраняют эмодзи-fallback. Иконки используются в
+desktop (32 px), Start menu (16 px), taskbar pinned/window и title bar;
+разметка пунктов Start menu сохраняет их текст для поиска и тестов. Unit-тест
+в `tests/wm.test.ts` проверяет карту всех `PINNABLE_APP_IDS`, SVG в четырёх
+местах chrome и fallback. `pnpm check` — 507 unit-тестов, `pnpm build` —
+зелёный, Chromium smoke успешен. Версия, CHANGELOG и тег не менялись; шаг 4
+не начат.
 
 ### 1.5 — Terminal 2.0 (SP1, часть 2)
 

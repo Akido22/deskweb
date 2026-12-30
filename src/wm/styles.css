@@ -60,6 +60,13 @@
   image-rendering: pixelated;
 }
 
+.desktop-icon-glyph svg {
+  display: block;
+  width: 32px;
+  height: 32px;
+  image-rendering: pixelated;
+}
+
 .desktop-icon-label {
   width: 96px;
   margin-top: 2px;
@@ -150,6 +157,16 @@
 }
 
 .taskbar-pinned-icon img {
+  width: 16px;
+  height: 16px;
+  image-rendering: pixelated;
+}
+
+.taskbar-pinned-icon svg,
+.taskbar-window-icon svg,
+.wm-title-icon svg,
+.start-menu-item-icon svg {
+  display: block;
   width: 16px;
   height: 16px;
   image-rendering: pixelated;
@@ -273,8 +290,10 @@
 }
 
 .start-menu-item {
-  display: block;
+  display: flex;
   width: 100%;
+  align-items: center;
+  gap: 6px;
   padding: 4px 8px;
   border: 0;
   border-radius: 0;
@@ -285,6 +304,24 @@
   line-height: 16px;
   text-align: left;
   cursor: pointer;
+}
+
+.start-menu-item-icon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  image-rendering: pixelated;
+}
+
+.start-menu-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .start-menu-item:hover {

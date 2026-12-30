@@ -1,6 +1,6 @@
 import type { AppRegistry } from "../kernel/apps";
 import { t } from "../i18n";
-import { createIconElement } from "./window";
+import { createAppIconElement } from "../ui/app-icons";
 
 const DESKTOP_ITEMS = [
   { id: "notepad", title: "Notepad", icon: "📝" },
@@ -57,10 +57,12 @@ export class Desktop {
         t("desktop.open", { name: definition?.title ?? item.title }),
       );
 
-      const glyph = createIconElement(
+      const glyph = createAppIconElement(
         doc,
+        item.id,
         definition?.icon ?? item.icon,
         "desktop-icon-glyph",
+        32,
       );
       const label = doc.createElement("div");
       label.className = "desktop-icon-label";

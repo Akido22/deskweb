@@ -1,5 +1,6 @@
 import type { AppDefinition } from "../kernel/apps";
 import { t } from "../i18n";
+import { createAppIconElement } from "../ui/app-icons";
 import type { WindowState } from "./wm";
 import type { WindowMenuKind } from "./windowmenu";
 
@@ -117,7 +118,13 @@ export class WindowView {
         event.key === "ArrowUp" ? "last" : "first",
       );
     });
-    const icon = createIconElement(doc, def.icon, "wm-title-icon");
+    const icon = createAppIconElement(
+      doc,
+      def.id,
+      def.icon,
+      "wm-title-icon",
+      16,
+    );
     this.systemButton.append(icon);
     this.titleElement = doc.createElement("span");
     this.titleElement.className = "wm-title";

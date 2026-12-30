@@ -6,6 +6,7 @@ import {
   isKnownAppId,
   loadSettings,
 } from "../settings/store";
+import { createAppIconElement } from "../ui/app-icons";
 import { ContextMenu } from "./contextmenu";
 import type { DesktopRecord } from "./desktops";
 
@@ -19,7 +20,7 @@ export interface StartMenuOptions {
   /** Shared menu owned by the WM; a private fallback is used when absent. */
   contextMenu?: ContextMenu;
   /** Runtime application list; built-ins keep their historical order. */
-  getApps?(): Array<Pick<AppDefinition, "id" | "title">>;
+  getApps?(): Array<Pick<AppDefinition, "id" | "title"> & { icon?: string }>;
   /** Virtual desktops listed above the mode switch. */
   getDesktops?(): DesktopRecord[];
   getActiveDesktopId?(): string;
@@ -41,6 +42,7 @@ const START_APPS = [
 
 interface StartMenuEntry {
   button: HTMLButtonElement;
+  labelEl: HTMLSpanElement;
   label(): string;
 }
 
@@ -220,7 +222,7 @@ export class StartMenu {
     this.hint.textContent = t("start.hint");
     this.hint.title = t("start.hint.title");
     for (const entry of this.entries) {
-      entry.button.textContent = entry.label();
+      entry.labelEl.textContent = entry.label();
     }
     this.refreshDesktops();
     this.applyFilter();
@@ -295,15 +297,23 @@ export class StartMenu {
     this.appEntries.length = 0;
 
     const definitions = this.options.getApps?.();
-    const appItems: Array<{ appId: string; label: () => string }> = [];
+    const appItems: Array<{
+      appId: string;
+      fallbackIcon: string;
+      label: () => string;
+    }> = [];
     for (const item of START_APPS) {
-      if (
-        definitions &&
-        !definitions.some((definition) => definition.id === item.appId)
-      ) {
+      const definition = definitions?.find(
+        (candidate) => candidate.id === item.appId,
+      );
+      if (definitions && !definition) {
         continue;
       }
-      appItems.push({ appId: item.appId, label: () => t(item.labelKey) });
+      appItems.push({
+        appId: item.appId,
+        fallbackIcon: definition?.icon ?? "",
+        label: () => t(item.labelKey),
+      });
     }
     if (definitions) {
       for (const definition of definitions) {
@@ -315,13 +325,17 @@ export class StartMenu {
         }
         appItems.push({
           appId: definition.id,
+          fallbackIcon: definition.icon ?? "",
           label: () => definition.title,
         });
       }
     }
     for (const item of appItems) {
       const before = this.entries.length;
-      const button = this.createItem(item.label);
+      const button = this.createItem(item.label, {
+        appId: item.appId,
+        fallbackIcon: item.fallbackIcon,
+      });
       button.dataset["appId"] = item.appId;
       button.addEventListener("click", () => {
         this.options.onOpenApp(item.appId);
@@ -517,14 +531,31 @@ export class StartMenu {
     this.menuItems()[index]?.focus();
   }
 
-  private createItem(label: () => string): HTMLButtonElement {
+  private createItem(
+    label: () => string,
+    icon?: { appId: string; fallbackIcon: string },
+  ): HTMLButtonElement {
     const button = this.doc.createElement("button");
     button.type = "button";
     button.className = "start-menu-item";
-    button.textContent = label();
     button.tabIndex = -1;
     button.setAttribute("role", "menuitem");
-    this.entries.push({ button, label });
+    const labelEl = this.doc.createElement("span");
+    labelEl.className = "start-menu-label";
+    labelEl.textContent = label();
+    if (icon) {
+      const iconEl = createAppIconElement(
+        this.doc,
+        icon.appId,
+        icon.fallbackIcon,
+        "start-menu-item-icon",
+        16,
+      );
+      button.append(iconEl, labelEl);
+    } else {
+      button.append(labelEl);
+    }
+    this.entries.push({ button, labelEl, label });
     return button;
   }
 

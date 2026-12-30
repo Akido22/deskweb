@@ -16,8 +16,8 @@
 > `docs/ROADMAP.md`.
 
 > **Статус на 2026-12-30 (веха 1.4 в работе).** Ветка `release/1.4.0-amber`
-> создана от тега `v1.3.0`. Шаги 1–2 выполнены (каркас темы `win311` и
-> системный хром окон/меню); версия, CHANGELOG и тег остаются от 1.3.0 до
+> создана от тега `v1.3.0`. Шаги 1–3 выполнены (каркас темы `win311`,
+> системный хром окон/меню, пиксельные SVG-иконки); версия, CHANGELOG и тег остаются от 1.3.0 до
 > релизного шага 7. Terminal 2.0 (1.5) не затрагивается.
 
 > Детали 1.1: формат/парсер — `docs/DAPP_FORMAT.md`, реестр и storage —
@@ -494,6 +494,23 @@ Service Pack 1, часть 1: скин Windows 3.11. Terminal 2.0 относит
   506 unit-тестов (35 файлов), `pnpm build` — зелёный; Chromium smoke
   подтвердил win311-хром, Maximize/Restore, Next, диалог и отсутствие ошибок
   страницы. Версия, CHANGELOG и тег не менялись; шаг 3 не начат.
+
+- **Шаг 3 (пиксельные SVG-иконки) — сделан.** Новый `src/ui/app-icons.ts`
+  содержит 16-цветный набор из 16×16 пиксельных иконок (12 встроенных appId +
+  3 иконки групп Program Manager) в виде упорядоченных `<rect>`; рендер —
+  inline SVG без сети, шрифтов и картинок, размеры 16/32,
+  `shape-rendering="crispEdges"`, `aria-hidden="true"`,
+  `focusable="false"`. `createAppIconElement`/`createPixelIconElement`
+  используют карту `appId → icon`, а при отсутствии записи возвращают прежний
+  эмодзи-fallback. Иконки подключены в desktop (32 px), Start menu (16 px,
+  `start-menu-item-icon` + `start-menu-label`), taskbar pinned/window (16 px) и
+  title bar; для внешних приложений эмодзи сохраняется. Тексты пунктов Start
+  menu и `textContent` кнопок не изменились. Unit-тест в `tests/wm.test.ts`
+  проверяет наличие SVG у всех `PINNABLE_APP_IDS`, использование в четырёх
+  местах chrome, `aria-hidden` и emoji-fallback для внешнего app.
+  `pnpm check` — 507 unit-тестов (35 файлов), `pnpm build` — зелёный;
+  Chromium smoke подтвердил иконки в desktop/Start/taskbar/title и отсутствие
+  ошибок. Версия, CHANGELOG и тег не менялись; шаг 4 не начат.
 
 ## 1. Суть проекта
 

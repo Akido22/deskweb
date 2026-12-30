@@ -1,6 +1,7 @@
 import { SETTINGS_CHANGED_EVENT, loadSettings } from "../settings/store";
 import { t } from "../i18n";
 import { formatTaskbarClock } from "../settings/time";
+import { createAppIconElement } from "../ui/app-icons";
 import { createIconElement } from "./window";
 import type { DesktopRecord } from "./desktops";
 
@@ -206,10 +207,12 @@ export class Taskbar {
         "aria-label",
         t("taskbar.pinned.open", { name: app.title }),
       );
-      const iconEl = createIconElement(
+      const iconEl = createAppIconElement(
         this.doc,
+        appId,
         app.icon,
         "taskbar-pinned-icon",
+        16,
       );
       const titleEl = this.doc.createElement("span");
       titleEl.className = "taskbar-pinned-label";
@@ -224,7 +227,12 @@ export class Taskbar {
     this.pinnedEl.hidden = rendered === 0;
   }
 
-  addWindow(windowId: string, title: string, icon: string): void {
+  addWindow(
+    windowId: string,
+    title: string,
+    icon: string,
+    appId?: string,
+  ): void {
     if (this.buttons.has(windowId)) {
       return;
     }
@@ -235,7 +243,9 @@ export class Taskbar {
     button.title = title;
     button.setAttribute("aria-label", title);
 
-    const iconEl = createIconElement(this.doc, icon, "taskbar-window-icon");
+    const iconEl = appId
+      ? createAppIconElement(this.doc, appId, icon, "taskbar-window-icon", 16)
+      : createIconElement(this.doc, icon, "taskbar-window-icon");
     const titleEl = this.doc.createElement("span");
     titleEl.className = "taskbar-window-title";
     titleEl.textContent = title;

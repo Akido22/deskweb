@@ -8,7 +8,12 @@ import {
 import { Shell } from "../src/shell/shell";
 import type { TerminalIO } from "../src/shell/terminalio";
 import { MemoryVfs } from "../src/vfs";
-import { changeSettings, loadSettings } from "../src/settings/store";
+import {
+  PINNABLE_APP_IDS,
+  changeSettings,
+  loadSettings,
+} from "../src/settings/store";
+import { hasPixelIcon } from "../src/ui/app-icons";
 import {
   createWindowManager,
   type WindowManagerImpl,
@@ -1686,5 +1691,53 @@ describe("WindowManager Windows 3.11 window menus", () => {
       x: before.x,
       y: before.y,
     });
+  });
+});
+
+describe("WindowManager pixel icons", () => {
+  it("uses own SVG icons for built-ins and keeps the emoji fallback for unknown apps", () => {
+    for (const appId of PINNABLE_APP_IDS) {
+      expect(hasPixelIcon(appId)).toBe(true);
+    }
+    const env = setupEnvironment();
+    const handle = env.wm.open("notepad");
+    const windowEl = windowElement(env.root, handle.id);
+    expect(
+      env.root.querySelector('.desktop-icon[data-app-id="notepad"] svg'),
+    ).not.toBeNull();
+    expect(
+      env.root.querySelector('.start-menu-item[data-app-id="notepad"] svg'),
+    ).not.toBeNull();
+    expect(
+      env.root.querySelector(
+        `.taskbar-window-button[data-window-id="${handle.id}"] svg`,
+      ),
+    ).not.toBeNull();
+    expect(
+      windowEl.querySelector(".wm-title-icon svg")?.getAttribute("aria-hidden"),
+    ).toBe("true");
+
+    env.apps.register({
+      id: "probe-icon",
+      title: "Probe",
+      icon: "🧩",
+      defaultSize: { w: 240, h: 180 },
+      create: () => ({ root: document.createElement("div") }),
+    });
+    env.wm.refreshApps();
+    const probe = env.wm.open("probe-icon");
+    const probeEl = windowElement(env.root, probe.id);
+    expect(probeEl.querySelector(".wm-title-icon svg")).toBeNull();
+    expect(probeEl.querySelector(".wm-title-icon")?.textContent).toBe("🧩");
+    const startIcon = env.root.querySelector(
+      '.start-menu-item[data-app-id="probe-icon"] .start-menu-item-icon',
+    );
+    expect(startIcon?.querySelector("svg")).toBeNull();
+    expect(startIcon?.textContent).toBe("🧩");
+    expect(
+      env.root.querySelector(
+        `.taskbar-window-button[data-window-id="${probe.id}"] .taskbar-window-icon`,
+      )?.textContent,
+    ).toBe("🧩");
   });
 });

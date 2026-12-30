@@ -894,7 +894,7 @@ export class WindowManagerImpl implements WindowManager {
     this.windows.set(id, managed);
     this.desktop.element.append(view.element);
     if (state.desktopId === this.activeDesktopId) {
-      this.taskbar.addWindow(id, state.title, def.icon);
+      this.taskbar.addWindow(id, state.title, def.icon, state.appId);
     }
     if (args !== undefined) {
       this.runCallback(() => instance.onArgs?.(args), "onArgs");
@@ -2345,7 +2345,12 @@ export class WindowManagerImpl implements WindowManager {
     }
     for (const win of this.windows.values()) {
       if (win.state.desktopId === this.activeDesktopId) {
-        this.taskbar.addWindow(win.state.id, win.state.title, win.def.icon);
+        this.taskbar.addWindow(
+          win.state.id,
+          win.state.title,
+          win.def.icon,
+          win.state.appId,
+        );
       }
     }
     this.taskbar.refreshDesktops?.();
