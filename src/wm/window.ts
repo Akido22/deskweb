@@ -53,6 +53,7 @@ export class WindowView {
   private readonly maxButton: HTMLButtonElement;
   private readonly closeButton: HTMLButtonElement;
   private readonly resizeHandle: HTMLDivElement;
+  private openingTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     doc: Document,
@@ -64,6 +65,11 @@ export class WindowView {
     // The opening animation is pure CSS and is disabled by reduced motion
     // (OS preference or the persisted reducedMotion setting).
     this.element.className = "wm-window wm-window-opening";
+    // Keep the opening cue to the first mount: leaving the class on the
+    // window would replay the animation every time it is restored from
+    // `display: none` (minimize → taskbar).
+    this.element.addEventListener("animationend", this.clearOpeningAnimation);
+    this.openingTimer = setTimeout(this.clearOpeningAnimation, 200);
     this.element.dataset["windowId"] = state.id;
     this.element.setAttribute("role", "dialog");
     this.element.setAttribute("aria-modal", "false");
@@ -190,8 +196,21 @@ export class WindowView {
   }
 
   dispose(): void {
+    this.clearOpeningAnimation();
+    this.element.removeEventListener(
+      "animationend",
+      this.clearOpeningAnimation,
+    );
     this.element.remove();
   }
+
+  private readonly clearOpeningAnimation = (): void => {
+    this.element.classList.remove("wm-window-opening");
+    if (this.openingTimer !== null) {
+      clearTimeout(this.openingTimer);
+      this.openingTimer = null;
+    }
+  };
 
   private createButton(
     doc: Document,

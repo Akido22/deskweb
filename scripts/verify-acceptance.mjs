@@ -200,7 +200,7 @@ try {
   };
 
   await page.goto(BASE_URL, { waitUntil: "load" });
-  check((await page.title()) === "DeskWeb 1.2.0 «Amber»", "browser tab title");
+  check((await page.title()) === "DeskWeb 1.3.0 «Amber»", "browser tab title");
   await page.waitForSelector("#boot-screen");
   await page.waitForFunction(
     () =>
@@ -241,7 +241,7 @@ try {
   );
 
   await runShellCommand("help", "shell commands:");
-  await runShellCommand("ver", "DeskWeb 1.2.0 «Amber»");
+  await runShellCommand("ver", "DeskWeb 1.3.0 «Amber»");
   await runShellCommand("about", "README.TXT");
   await runShellCommand("dir", "Directory of C:\\");
 
@@ -2669,7 +2669,7 @@ try {
   await page.keyboard.press("Enter");
   await waitForMarker("__AFTER_SHUTDOWN__", 2);
   check(
-    ((await shellOutput.textContent()) ?? "").includes("DeskWeb 1.2.0 «Amber»"),
+    ((await shellOutput.textContent()) ?? "").includes("DeskWeb 1.3.0 «Amber»"),
     "fullscreen shell works again after Shutdown",
   );
   await page.keyboard.type("exit");
@@ -4319,6 +4319,408 @@ try {
       );
     } finally {
       await vfsContext.close();
+    }
+  }
+
+  // --- 1.3 Workspace UX: dark theme → touch drag/resize → video → reminder → desktop name/wallpaper → reload ---
+  {
+    const touchContext = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+    });
+    const touchPage = await touchContext.newPage();
+    const touchErrors = [];
+    touchPage.on("console", (message) => {
+      if (message.type() === "error") {
+        touchErrors.push(`console: ${message.text()}`);
+      }
+    });
+    touchPage.on("pageerror", (error) => {
+      touchErrors.push(`pageerror: ${error.message}`);
+    });
+    const touchCdp =
+      engine === "chromium"
+        ? await touchContext.newCDPSession(touchPage)
+        : null;
+
+    const touchBootShell = async () => {
+      await touchPage.waitForFunction(
+        () =>
+          document
+            .querySelector("#boot-screen")
+            ?.textContent?.includes("ULS 0.5.3") ?? false,
+        undefined,
+        { timeout: 15_000 },
+      );
+      await touchPage.keyboard.press("x");
+      await touchPage.waitForFunction(
+        () =>
+          document
+            .querySelector("#boot-screen")
+            ?.textContent?.includes("Press ENTER to continue...") ?? false,
+        undefined,
+        { timeout: 15_000 },
+      );
+      await touchPage.keyboard.press("Enter");
+      await touchPage.locator("#shell-host .terminal-input").waitFor();
+    };
+    const touchShell = async (command) => {
+      const input = touchPage.locator("#shell-host .terminal-input");
+      await input.fill(command);
+      await input.press("Enter");
+      await touchPage.waitForTimeout(70);
+    };
+    const dismissBanners = async () => {
+      await touchPage.evaluate(() => {
+        document
+          .querySelectorAll(".pwa-banner")
+          .forEach((element) => element.remove());
+      });
+    };
+    const touchEnterGui = async () => {
+      await touchShell("win");
+      await touchPage.waitForFunction(() => {
+        const wm = document.querySelector("#wm");
+        return wm instanceof HTMLElement && !wm.hidden;
+      });
+      await dismissBanners();
+    };
+    const touchOpenApp = async (appId) => {
+      await touchPage.locator(".taskbar-start").click();
+      await touchPage
+        .locator(`.start-menu-item[data-app-id="${appId}"]`)
+        .click();
+    };
+    const touchWindow = (selector) =>
+      touchPage
+        .locator(".wm-window")
+        .filter({ has: touchPage.locator(selector) })
+        .first();
+    const touchGeometry = async (selector) =>
+      touchPage.evaluate((appSelector) => {
+        const windowEl = document
+          .querySelector(appSelector)
+          ?.closest(".wm-window");
+        if (!windowEl) {
+          return null;
+        }
+        const rect = windowEl.getBoundingClientRect();
+        return { x: rect.x, y: rect.y, w: rect.width, h: rect.height };
+      }, selector);
+    const touchDrag = async (locator, dx, dy) => {
+      const box = await locator.boundingBox();
+      if (!box) {
+        throw new Error("Touch drag target is not visible");
+      }
+      const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      const to = { x: from.x + dx, y: from.y + dy };
+      if (touchCdp) {
+        await touchCdp.send("Input.dispatchTouchEvent", {
+          type: "touchStart",
+          touchPoints: [
+            {
+              x: from.x,
+              y: from.y,
+              id: 1,
+              radiusX: 1,
+              radiusY: 1,
+              force: 1,
+            },
+          ],
+        });
+        for (let step = 1; step <= 6; step += 1) {
+          await touchCdp.send("Input.dispatchTouchEvent", {
+            type: "touchMove",
+            touchPoints: [
+              {
+                x: from.x + ((to.x - from.x) * step) / 6,
+                y: from.y + ((to.y - from.y) * step) / 6,
+                id: 1,
+                radiusX: 1,
+                radiusY: 1,
+                force: 1,
+              },
+            ],
+          });
+          await sleep(15);
+        }
+        await touchCdp.send("Input.dispatchTouchEvent", {
+          type: "touchEnd",
+          touchPoints: [],
+        });
+      } else {
+        const handle = await locator.elementHandle();
+        if (!handle) {
+          throw new Error("Touch drag target has no element handle");
+        }
+        await handle.evaluate(
+          (element, points) => {
+            const doc = element.ownerDocument;
+            const fire = (target, type, x, y, buttons) => {
+              target.dispatchEvent(
+                new PointerEvent(type, {
+                  bubbles: true,
+                  cancelable: true,
+                  pointerId: 77,
+                  pointerType: "touch",
+                  isPrimary: true,
+                  button: 0,
+                  buttons,
+                  clientX: x,
+                  clientY: y,
+                }),
+              );
+            };
+            fire(element, "pointerdown", points.from.x, points.from.y, 1);
+            for (let step = 1; step <= 6; step += 1) {
+              fire(
+                doc,
+                "pointermove",
+                points.from.x + ((points.to.x - points.from.x) * step) / 6,
+                points.from.y + ((points.to.y - points.from.y) * step) / 6,
+                1,
+              );
+            }
+            fire(doc, "pointerup", points.to.x, points.to.y, 0);
+          },
+          { from, to },
+        );
+        await handle.dispose();
+      }
+      await touchPage.waitForTimeout(150);
+    };
+    const closeTouchWindow = async (selector) => {
+      const win = touchWindow(selector);
+      if ((await win.count()) === 0) {
+        return;
+      }
+      await win.locator(".wm-btn-close").click();
+      await touchPage.waitForFunction(
+        (appSelector) => document.querySelector(appSelector) === null,
+        selector,
+        { timeout: 5_000 },
+      );
+    };
+
+    try {
+      await touchPage.goto(BASE_URL, { waitUntil: "load" });
+      await touchBootShell();
+      await touchEnterGui();
+
+      await touchOpenApp("settings");
+      await touchPage.locator(".app-settings").waitFor();
+      await touchPage.locator(".settings-theme-select").selectOption("dark");
+      await touchPage.waitForFunction(
+        () => document.documentElement.dataset.theme === "dark",
+      );
+      const storedTheme = await touchPage.evaluate(
+        () =>
+          JSON.parse(localStorage.getItem("deskweb.settings.v3") ?? "{}").theme,
+      );
+      check(
+        storedTheme === "dark",
+        "1.3: dark theme is selected live and stored",
+      );
+
+      await touchOpenApp("notepad");
+      await touchPage.locator(".app-notepad").waitFor();
+      await dismissBanners();
+      const notepadWindow = touchWindow(".app-notepad");
+      const titlebar = notepadWindow.locator(".wm-titlebar");
+      const resizeHandle = notepadWindow.locator(".wm-resize-handle");
+      const beforeTouch = await touchGeometry(".app-notepad");
+      await touchDrag(resizeHandle, -70, -110);
+      const afterResize = await touchGeometry(".app-notepad");
+      check(
+        beforeTouch !== null &&
+          afterResize !== null &&
+          afterResize.w < beforeTouch.w &&
+          afterResize.h < beforeTouch.h,
+        "1.3: touch resize shrinks a window",
+        JSON.stringify({ beforeTouch, afterResize }),
+      );
+      await touchDrag(titlebar, 18, 22);
+      const afterDrag = await touchGeometry(".app-notepad");
+      check(
+        afterResize !== null &&
+          afterDrag !== null &&
+          afterDrag.x > afterResize.x &&
+          afterDrag.y > afterResize.y,
+        "1.3: touch drag moves a window",
+        JSON.stringify({ afterResize, afterDrag }),
+      );
+      await closeTouchWindow(".app-notepad");
+
+      await touchOpenApp("fm");
+      const fmWindow = touchWindow(".app-fm");
+      await fmWindow.locator(".fm-import-input").waitFor({ state: "attached" });
+      await fmWindow.locator(".fm-import-input").setInputFiles({
+        name: "clip.webm",
+        mimeType: "video/webm",
+        buffer: readFileSync(join(ROOT, "tests", "fixtures", "reminder.webm")),
+      });
+      await fmWindow
+        .locator('.fm-entry[data-name="clip.webm"]')
+        .waitFor({ timeout: 8_000 });
+      await fmWindow.locator('.fm-entry[data-name="clip.webm"]').dblclick();
+      const mediaWindow = touchWindow(".app-media");
+      await mediaWindow.waitFor();
+      await mediaWindow.locator(".media-video").waitFor({ state: "attached" });
+      await touchPage.waitForFunction(
+        () => {
+          const video = document.querySelector(".media-video");
+          return (
+            video instanceof HTMLVideoElement &&
+            video.readyState >= 1 &&
+            video.videoWidth > 0
+          );
+        },
+        undefined,
+        { timeout: 10_000 },
+      );
+      const videoState = await touchPage.evaluate(() => {
+        const video = document.querySelector(".media-video");
+        return {
+          src: video?.getAttribute("src") ?? "",
+          controls: video instanceof HTMLVideoElement && video.controls,
+          width: video instanceof HTMLVideoElement ? video.videoWidth : 0,
+          customControlsHidden:
+            document.querySelector(".media-controls")?.hidden,
+        };
+      });
+      check(
+        videoState.src.startsWith("blob:") &&
+          videoState.controls &&
+          videoState.width > 0 &&
+          videoState.customControlsHidden === true,
+        "1.3: video opens in Media Viewer with native controls",
+        JSON.stringify(videoState),
+      );
+      await closeTouchWindow(".app-media");
+      await closeTouchWindow(".app-fm");
+
+      await touchOpenApp("clock");
+      const clockWindow = touchWindow(".app-clock");
+      await clockWindow.locator(".clock-event-add").waitFor();
+      const eventTarget = await touchPage.evaluate(() => {
+        const next = new Date();
+        next.setSeconds(0, 0);
+        next.setMinutes(next.getMinutes() + 1);
+        const pad = (value) => String(value).padStart(2, "0");
+        return {
+          date: `${next.getFullYear()}-${pad(next.getMonth() + 1)}-${pad(next.getDate())}`,
+          time: `${pad(next.getHours())}:${pad(next.getMinutes())}`,
+        };
+      });
+      await clockWindow.locator(".clock-event-add").click();
+      await clockWindow.locator(".clock-event-title").fill("Workspace review");
+      await clockWindow.locator(".clock-event-date").fill(eventTarget.date);
+      await clockWindow.locator(".clock-event-time").fill(eventTarget.time);
+      await clockWindow.locator(".clock-event-save").click();
+      await clockWindow.locator(".clock-event-open").waitFor();
+      await touchPage
+        .locator(".wm-toast-actionable")
+        .waitFor({ timeout: 75_000 });
+      const reminderText = await touchPage.evaluate(() => ({
+        text: document.querySelector(".wm-toast-actionable")?.textContent ?? "",
+        action: document.querySelector(".wm-toast-action")?.textContent ?? "",
+      }));
+      check(
+        reminderText.text.includes("Workspace review") &&
+          reminderText.action.toLowerCase().includes("snooze"),
+        "1.3: Calendar reminder appears at the event time",
+        JSON.stringify(reminderText),
+      );
+      await touchPage.locator(".wm-toast-action").click();
+      await closeTouchWindow(".app-clock");
+
+      const settingsWindow = touchWindow(".app-settings");
+      if (await settingsWindow.isHidden()) {
+        await touchPage
+          .locator('.taskbar-window-button[aria-label="Settings"]')
+          .click();
+      }
+      await touchPage.locator(".settings-desktop-name").waitFor();
+      await touchPage.locator(".settings-desktop-name").fill("Workspace");
+      await touchPage.locator(".settings-desktop-create-button").click();
+      const studioRow = touchPage.locator(
+        '.settings-desktop-row[data-desktop-id="desktop-2"]',
+      );
+      await studioRow.waitFor();
+      await studioRow.locator(".settings-desktop-rename").click();
+      await touchPage.locator(".deskweb-dialog-input").fill("Studio");
+      await touchPage.locator(".deskweb-dialog-ok").click();
+      await touchPage
+        .locator(
+          '.settings-desktop-row[data-desktop-id="desktop-2"] .settings-desktop-row-name',
+          { hasText: "Studio" },
+        )
+        .waitFor();
+      await studioRow
+        .locator(".settings-desktop-wallpaper")
+        .evaluate((input) => {
+          input.value = "#336699";
+          input.dispatchEvent(new Event("change", { bubbles: true }));
+        });
+      await touchPage.waitForTimeout(300);
+      await studioRow.locator(".settings-desktop-switch").click();
+      await touchPage.waitForFunction(
+        () =>
+          document.querySelector(".taskbar-desktop-active")?.textContent ===
+          "Studio",
+        undefined,
+        { timeout: 5_000 },
+      );
+      const studioWallpaper = await touchPage.evaluate(() => {
+        const desktop = document.querySelector(".wm-desktop");
+        return desktop
+          ? getComputedStyle(desktop).backgroundColor
+          : "missing-desktop";
+      });
+      check(
+        studioWallpaper === "rgb(51, 102, 153)",
+        "1.3: renamed desktop applies its own wallpaper",
+        studioWallpaper,
+      );
+      await touchPage.waitForTimeout(400);
+
+      await touchPage.reload({ waitUntil: "load" });
+      await touchBootShell();
+      await touchEnterGui();
+      const afterReload = await touchPage.evaluate(() => {
+        const desktop = document.querySelector(".wm-desktop");
+        const layout = JSON.parse(
+          localStorage.getItem("deskweb.wm.layout") ?? "{}",
+        );
+        const studio = (layout.desktops ?? []).find(
+          (entry) => entry.id === "desktop-2",
+        );
+        return {
+          theme: document.documentElement.dataset.theme,
+          activeDesktop:
+            document.querySelector(".taskbar-desktop-active")?.textContent ??
+            "",
+          color: desktop ? getComputedStyle(desktop).backgroundColor : "",
+          studioName: studio?.name,
+          studioWallpaper: studio?.wallpaper,
+        };
+      });
+      check(
+        afterReload.theme === "dark" &&
+          afterReload.activeDesktop === "Studio" &&
+          afterReload.color === "rgb(51, 102, 153)" &&
+          afterReload.studioName === "Studio" &&
+          afterReload.studioWallpaper === "#336699",
+        "1.3: dark theme, desktop name and wallpaper survive reload",
+        JSON.stringify(afterReload),
+      );
+      check(
+        touchErrors.length === 0,
+        "The 1.3 Workspace UX scenario produces no console errors",
+        touchErrors.join(" | "),
+      );
+    } finally {
+      await touchContext.close();
     }
   }
 

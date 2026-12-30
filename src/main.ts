@@ -7,7 +7,6 @@ import "./styles/pwa.css";
 import "./styles/a11y.css";
 import "./styles/motion.css";
 import { registerSW } from "virtual:pwa-register";
-import { registerBuiltinApps } from "./apps";
 import { runBoot } from "./boot/boot";
 import {
   APP_OPEN_EVENT,
@@ -47,6 +46,11 @@ import {
   setActiveDappRuntime,
   setDappRuntimeUnavailable,
 } from "./dapps";
+
+// Keep the built-in applications in their own chunk. The entry stays inside
+// the performance budget while the chunk is still fetched before boot, so app
+// registration remains synchronous and startup behaviour is unchanged.
+const { registerBuiltinApps } = await import("./apps");
 
 function isAppOpenEvent(payload: unknown): payload is AppOpenEvent {
   return (
