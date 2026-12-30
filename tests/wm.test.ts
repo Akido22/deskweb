@@ -1529,3 +1529,162 @@ describe("WindowManager keyboard accessibility", () => {
     expect(document.activeElement).toBe(control);
   });
 });
+
+describe("WindowManager Windows 3.11 window menus", () => {
+  const menu = (root: HTMLElement): HTMLElement => {
+    const element = root.querySelector<HTMLElement>(".wm-window-menu");
+    if (!element) {
+      throw new Error("Window menu popup is not in the DOM");
+    }
+    return element;
+  };
+
+  const menuItem = (root: HTMLElement, action: string): HTMLButtonElement => {
+    const item = root.querySelector<HTMLButtonElement>(
+      `.wm-window-menu .wm-window-menu-item[data-action="${action}"]`,
+    );
+    if (!item) {
+      throw new Error(`Window menu item ${action} is missing`);
+    }
+    return item;
+  };
+
+  const menuActions = (root: HTMLElement): Array<string | undefined> =>
+    Array.from(
+      menu(root).querySelectorAll<HTMLButtonElement>(".wm-window-menu-item"),
+      (item) => item.dataset["action"],
+    );
+
+  it("runs Restore, Minimize, Maximize, Close and Next as real window actions", () => {
+    const env = setupEnvironment();
+    const notes = env.wm.open("notepad");
+    const calc = env.wm.open("calc");
+    const fm = env.wm.open("fm");
+    const trigger = windowElement(env.root, fm.id).querySelector<HTMLElement>(
+      ".wm-system-button",
+    );
+    expect(trigger).not.toBeNull();
+    if (!trigger) {
+      return;
+    }
+
+    trigger.click();
+    expect(menu(env.root).hidden).toBe(false);
+    expect(menu(env.root).getAttribute("role")).toBe("menu");
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    expect(menuActions(env.root)).toEqual([
+      "restore",
+      "minimize",
+      "maximize",
+      "close",
+      "next",
+    ]);
+    expect(menuItem(env.root, "restore").disabled).toBe(true);
+    menuItem(env.root, "maximize").click();
+    expect(stateOf(env.wm, fm.id).maximized).toBe(true);
+    expect(menu(env.root).hidden).toBe(true);
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+
+    trigger.click();
+    expect(menuItem(env.root, "restore").disabled).toBe(false);
+    menuItem(env.root, "restore").click();
+    expect(stateOf(env.wm, fm.id).maximized).toBe(false);
+
+    trigger.click();
+    menuItem(env.root, "next").click();
+    expect(focusedWindowId(env.wm)).toBe(calc.id);
+
+    const calcTrigger = windowElement(
+      env.root,
+      calc.id,
+    ).querySelector<HTMLElement>(".wm-system-button");
+    calcTrigger?.click();
+    menuItem(env.root, "minimize").click();
+    expect(stateOf(env.wm, calc.id).minimized).toBe(true);
+    expect(focusedWindowId(env.wm)).toBe(fm.id);
+
+    trigger.click();
+    menuItem(env.root, "close").click();
+    expect(env.wm.list().some((info) => info.id === fm.id)).toBe(false);
+    expect(focusedWindowId(env.wm)).toBe(notes.id);
+  });
+
+  it("drives the Window menu from the keyboard and does not break titlebar drag", () => {
+    const env = setupEnvironment();
+    const notes = env.wm.open("notepad");
+    const calc = env.wm.open("calc");
+    const calcWindow = windowElement(env.root, calc.id);
+    const windowTrigger = calcWindow.querySelector<HTMLButtonElement>(
+      '.wm-menubar [data-window-menu-trigger="window"]',
+    );
+    expect(windowTrigger).not.toBeNull();
+    if (!windowTrigger) {
+      return;
+    }
+
+    windowTrigger.click();
+    expect(menuActions(env.root)).toEqual([
+      "next",
+      "minimize-all",
+      "restore-all",
+      "toggle-mode",
+      "close",
+    ]);
+    expect(menuItem(env.root, "restore-all").disabled).toBe(true);
+    windowTrigger.click();
+    expect(menu(env.root).hidden).toBe(true);
+
+    pressKey("ArrowDown", {}, windowTrigger);
+    expect(menu(env.root).hidden).toBe(false);
+    expect(document.activeElement).toBe(menuItem(env.root, "next"));
+    pressKey("ArrowDown", {}, document.activeElement ?? document);
+    expect(document.activeElement).toBe(menuItem(env.root, "minimize-all"));
+    pressKey("End", {}, document.activeElement ?? document);
+    expect(document.activeElement).toBe(menuItem(env.root, "close"));
+    pressKey("Escape");
+    expect(menu(env.root).hidden).toBe(true);
+    expect(windowTrigger.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(windowTrigger);
+
+    windowTrigger.click();
+    menuItem(env.root, "toggle-mode").click();
+    expect(env.wm.getMode()).toBe("tiled");
+    windowTrigger.click();
+    expect(menuItem(env.root, "toggle-mode").textContent).toContain(
+      "Float windows",
+    );
+    menuItem(env.root, "toggle-mode").click();
+    expect(env.wm.getMode()).toBe("floating");
+
+    windowTrigger.click();
+    menuItem(env.root, "minimize-all").click();
+    expect(stateOf(env.wm, notes.id).minimized).toBe(true);
+    expect(stateOf(env.wm, calc.id).minimized).toBe(true);
+    expect(document.activeElement).toBe(
+      env.root.querySelector(".taskbar-start"),
+    );
+
+    env.root
+      .querySelector<HTMLButtonElement>(
+        `.taskbar-window-button[data-window-id="${calc.id}"]`,
+      )
+      ?.click();
+    windowTrigger.click();
+    expect(menuItem(env.root, "restore-all").disabled).toBe(false);
+    menuItem(env.root, "restore-all").click();
+    expect(stateOf(env.wm, notes.id).minimized).toBe(false);
+
+    const before = stateOf(env.wm, calc.id);
+    const systemButton =
+      calcWindow.querySelector<HTMLElement>(".wm-system-button");
+    if (systemButton) {
+      dispatchPointer(systemButton, "pointerdown", 100, 100);
+      dispatchPointer(document, "pointermove", 150, 140);
+      dispatchPointer(document, "pointerup", 150, 140);
+    }
+    expect(stateOf(env.wm, calc.id)).toMatchObject({
+      x: before.x,
+      y: before.y,
+    });
+  });
+});

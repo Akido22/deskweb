@@ -42,6 +42,12 @@ import { StartMenu } from "./startmenu";
 import { Taskbar } from "./taskbar";
 import { ToastStack, type ToastOptions } from "./toast";
 import { WindowView } from "./window";
+import {
+  WindowMenu,
+  type WindowMenuAction,
+  type WindowMenuItem,
+  type WindowMenuKind,
+} from "./windowmenu";
 import { UiSoundService, type UiSoundName } from "../sound/ui-sounds";
 import {
   DEFAULT_DESKTOP_ID,
@@ -233,6 +239,7 @@ export class WindowManagerImpl implements WindowManager {
   private taskbar: Taskbar | null = null;
   private startMenu: StartMenu | null = null;
   private contextMenu: ContextMenu | null = null;
+  private windowMenu: WindowMenu | null = null;
   private toasts: ToastStack | null = null;
   private snapPreview: HTMLDivElement | null = null;
   private switcherEl: HTMLDivElement | null = null;
@@ -287,6 +294,7 @@ export class WindowManagerImpl implements WindowManager {
     });
 
     this.contextMenu = new ContextMenu(this.doc);
+    this.windowMenu = new WindowMenu(this.doc);
 
     this.startMenu = new StartMenu(this.doc, {
       onOpenApp: (appId) => {
@@ -377,6 +385,7 @@ export class WindowManagerImpl implements WindowManager {
       this.taskbar.element,
       this.startMenu.element,
       this.contextMenu.element,
+      this.windowMenu.element,
       this.toasts.element,
       this.switcherEl,
     );
@@ -438,6 +447,24 @@ export class WindowManagerImpl implements WindowManager {
       return;
     }
 
+    if (altOnly && (event.key === " " || event.key === "Spacebar")) {
+      const focused = this.focusedId
+        ? this.windows.get(this.focusedId)
+        : undefined;
+      if (focused && !focused.state.minimized) {
+        event.preventDefault();
+        if (!event.repeat) {
+          this.toggleWindowMenu(
+            focused.state.id,
+            "system",
+            focused.view.getMenuTrigger("system"),
+            "first",
+          );
+        }
+        return;
+      }
+    }
+
     if (isEditableTarget(event.target)) {
       return;
     }
@@ -483,6 +510,7 @@ export class WindowManagerImpl implements WindowManager {
 
   private readonly handleWindowBlur = (): void => {
     this.endSwitcher();
+    this.windowMenu?.close();
     this.cancelActivePointer();
   };
 
@@ -539,6 +567,10 @@ export class WindowManagerImpl implements WindowManager {
 
   private closeTransientUi(): boolean {
     let closed = false;
+    if (this.windowMenu?.isOpen()) {
+      this.windowMenu.close();
+      closed = true;
+    }
     if (this.contextMenu?.isOpen()) {
       this.contextMenu.close();
       closed = true;
@@ -555,6 +587,7 @@ export class WindowManagerImpl implements WindowManager {
   }
 
   private toggleStartMenu(): void {
+    this.windowMenu?.close();
     this.contextMenu?.close();
     this.endSwitcher();
     this.startMenu?.toggle();
@@ -564,11 +597,13 @@ export class WindowManagerImpl implements WindowManager {
     if (!this.focusedId) {
       return;
     }
+    this.windowMenu?.close();
     this.contextMenu?.close();
     this.close(this.focusedId);
   }
 
   private cycleWindows(direction: 1 | -1): void {
+    this.windowMenu?.close();
     this.contextMenu?.close();
     this.startMenu?.close();
 
@@ -800,6 +835,9 @@ export class WindowManagerImpl implements WindowManager {
       onClose: () => {
         this.close(id);
       },
+      onMenuToggle: (menu, trigger, initialFocus) => {
+        this.toggleWindowMenu(id, menu, trigger, initialFocus);
+      },
       onDragStart: (event) => {
         this.beginDrag(id, event);
       },
@@ -884,6 +922,7 @@ export class WindowManagerImpl implements WindowManager {
     if (!win) {
       return;
     }
+    this.windowMenu?.close();
     const wasFocused = this.focusedId === windowId;
     this.cancelActivePointer();
     this.windows.delete(windowId);
@@ -1458,12 +1497,14 @@ export class WindowManagerImpl implements WindowManager {
     this.taskbar?.dispose();
     this.startMenu?.dispose();
     this.contextMenu?.dispose();
+    this.windowMenu?.dispose();
     this.toasts?.dispose();
     this.desktop?.dispose();
     this.container?.remove();
     this.taskbar = null;
     this.startMenu = null;
     this.contextMenu = null;
+    this.windowMenu = null;
     this.toasts = null;
     this.snapPreview = null;
     this.switcherEl = null;
@@ -1653,6 +1694,7 @@ export class WindowManagerImpl implements WindowManager {
    * chrome, window titles and each app's own UI. No window is re-created.
    */
   private refreshLanguage(): void {
+    this.windowMenu?.close();
     this.desktop?.refreshLabels();
     this.startMenu?.refreshLabels();
     this.taskbar?.refreshLabels();
@@ -1927,6 +1969,154 @@ export class WindowManagerImpl implements WindowManager {
     } else {
       this.focus(windowId);
     }
+  }
+
+  /** Toggle the shared system/window dropdown anchored to a real trigger. */
+  private toggleWindowMenu(
+    windowId: string,
+    kind: WindowMenuKind,
+    trigger: HTMLElement,
+    initialFocus: "first" | "last",
+  ): void {
+    const win = this.windows.get(windowId);
+    const menu = this.windowMenu;
+    if (!win || !menu) {
+      return;
+    }
+    if (menu.isOpenFor(trigger)) {
+      menu.close({ restoreFocus: true });
+      return;
+    }
+    this.contextMenu?.close();
+    this.startMenu?.close();
+    this.endSwitcher();
+    menu.open({
+      label:
+        kind === "system" ? t("wm.menu.system.aria") : t("wm.menu.window.aria"),
+      items: this.buildWindowMenuItems(win, kind),
+      trigger,
+      initialFocus,
+      onSelect: (action) => {
+        this.runWindowMenuAction(windowId, action);
+      },
+      onFocusFallback: () => {
+        this.taskbar?.focusStart();
+      },
+    });
+  }
+
+  /** Every entry is derived from live WM state and maps to a real action. */
+  private buildWindowMenuItems(
+    win: ManagedWindow,
+    kind: WindowMenuKind,
+  ): WindowMenuItem[] {
+    const activeDesktop = this.activeDesktopId;
+    const visible = Array.from(this.windows.values()).filter(
+      (candidate) =>
+        !candidate.state.minimized &&
+        candidate.state.desktopId === activeDesktop,
+    );
+    const minimized = Array.from(this.windows.values()).filter(
+      (candidate) =>
+        candidate.state.minimized &&
+        candidate.state.desktopId === activeDesktop,
+    );
+    const hasNext = this.nextVisibleWindow(win.state.id) !== undefined;
+    const tiled = this.mode === "tiled";
+    if (kind === "system") {
+      return [
+        {
+          action: "restore",
+          label: t("wm.menu.restore"),
+          disabled: tiled || !win.state.maximized,
+        },
+        { action: "minimize", label: t("wm.menu.minimize") },
+        {
+          action: "maximize",
+          label: t("wm.menu.maximize"),
+          disabled: tiled || win.state.maximized,
+        },
+        {
+          action: "close",
+          label: t("wm.menu.close"),
+          shortcut: "Alt+W",
+          separatorBefore: true,
+        },
+        {
+          action: "next",
+          label: t("wm.menu.next"),
+          shortcut: "Alt+Q",
+          disabled: !hasNext,
+        },
+      ];
+    }
+    return [
+      {
+        action: "next",
+        label: t("wm.menu.nextWindow"),
+        shortcut: "Alt+Q",
+        disabled: !hasNext,
+      },
+      {
+        action: "minimize-all",
+        label: t("wm.menu.minimizeAll"),
+        disabled: visible.length === 0,
+      },
+      {
+        action: "restore-all",
+        label: t("wm.menu.restoreAll"),
+        disabled: minimized.length === 0,
+      },
+      {
+        action: "toggle-mode",
+        label: tiled ? t("wm.menu.floatWindows") : t("wm.menu.tileWindows"),
+        separatorBefore: true,
+      },
+      {
+        action: "close",
+        label: t("wm.menu.close"),
+        shortcut: "Alt+W",
+        separatorBefore: true,
+      },
+    ];
+  }
+
+  private runWindowMenuAction(
+    windowId: string,
+    action: WindowMenuAction,
+  ): void {
+    if (action === "restore") {
+      this.restore(windowId);
+    } else if (action === "minimize") {
+      this.minimize(windowId);
+    } else if (action === "maximize") {
+      this.maximize(windowId);
+    } else if (action === "close") {
+      this.close(windowId);
+    } else if (action === "next") {
+      const target = this.nextVisibleWindow(windowId);
+      if (target) {
+        this.focus(target.state.id);
+      }
+    } else if (action === "minimize-all") {
+      this.minimizeAllWindows();
+    } else if (action === "restore-all") {
+      this.restoreAllWindows();
+    } else if (action === "toggle-mode") {
+      this.setMode(this.mode === "tiled" ? "floating" : "tiled");
+    }
+  }
+
+  /** Top-most visible window on the active desktop other than `excludeId`. */
+  private nextVisibleWindow(excludeId: string): ManagedWindow | undefined {
+    return Array.from(this.windows.values())
+      .filter(
+        (candidate) =>
+          candidate.state.id !== excludeId &&
+          !candidate.state.minimized &&
+          candidate.state.desktopId === this.activeDesktopId,
+      )
+      .sort((a, b) => b.state.z - a.state.z)[0];
   }
 
   private showWindowMenu(windowId: string, x: number, y: number): void {

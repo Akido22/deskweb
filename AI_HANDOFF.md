@@ -16,9 +16,9 @@
 > `docs/ROADMAP.md`.
 
 > **Статус на 2026-12-30 (веха 1.4 в работе).** Ветка `release/1.4.0-amber`
-> создана от тега `v1.3.0`. Шаг 1 — каркас темы `win311` — выполнен; версия,
-> CHANGELOG и тег остаются от 1.3.0 до релизного шага 7. Terminal 2.0 (1.5)
-> не затрагивается.
+> создана от тега `v1.3.0`. Шаги 1–2 выполнены (каркас темы `win311` и
+> системный хром окон/меню); версия, CHANGELOG и тег остаются от 1.3.0 до
+> релизного шага 7. Terminal 2.0 (1.5) не затрагивается.
 
 > Детали 1.1: формат/парсер — `docs/DAPP_FORMAT.md`, реестр и storage —
 > `docs/DAPP_REGISTRY.md`, права — `docs/DAPP_PERMISSIONS.md`, песочница и
@@ -467,6 +467,33 @@ Service Pack 1, часть 1: скин Windows 3.11. Terminal 2.0 относит
   живое переключение, токены, запись в профиль, чтение после reload и очистку
   при возврате к Classic Gray. Версия, CHANGELOG и тег не менялись; шаг 2 не
   начат.
+
+- **Шаг 2 (окна и системный хром win311) — сделан.** Новый
+  `src/wm/windowmenu.ts` — общий keyboard-accessible popup `WindowMenu`
+  (`role="menu"`, `role="menuitem"`, `aria-expanded`, `aria-label`, disabled
+  items): стрелки/Home/End/Enter/Space, Escape возвращает фокус на триггер,
+  клик вне закрывает, позиция ограничивается вьюпортом и z-index 80 держит меню
+  поверх окон. В `WindowView` иконка title bar стала кнопкой системного меню
+  (`.wm-system-button`, `data-window-menu-trigger="system"`), под title bar
+  добавлена строка меню `.wm-menubar[role="menubar"]` с пунктами System и
+  Window; она показывается только в `win311`. `WindowManager` строит пункты из
+  живого состояния: системное меню — Restore/Minimize/Maximize/Close/Next,
+  меню Window — Next window/Minimize all/Restore all/Tile-Float windows/Close;
+  все пункты вызывают реальные методы WM, недоступные действия disabled.
+  `Next` переключает на верхнее видимое окно активного стола, Alt+Space
+  открывает системное меню текущего окна. `wm-resize-handle` получил класс
+  `wm-sizebox` и grip, resize-механизм не менялся. `src/styles/win311.css`
+  оформил title bar, системную кнопку, menu bar, dropdown, Size box, кнопки,
+  host/app-диалоги с синими title-полосами, поля, toasts, контекстные меню,
+  WebKit/Firefox scrollbars; базовые стили и `a11y.css` добавляют focus-ring
+  внутрь title bar/меню и touch-размеры. EN/RU-ключи `wm.menu.*`,
+  `wm.menubar.aria`, `wm.menu.system.aria`, `wm.menu.window.aria` добавлены;
+  live-language обновляет подписи и закрывает открытое меню. Unit-тесты в
+  `tests/wm.test.ts` (2): реальные действия системного меню и клавиатурная
+  навигация/Window menu/fallback фокуса/защита titlebar drag. `pnpm check` —
+  506 unit-тестов (35 файлов), `pnpm build` — зелёный; Chromium smoke
+  подтвердил win311-хром, Maximize/Restore, Next, диалог и отсутствие ошибок
+  страницы. Версия, CHANGELOG и тег не менялись; шаг 3 не начат.
 
 ## 1. Суть проекта
 

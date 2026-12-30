@@ -1,6 +1,7 @@
 import type { AppDefinition } from "../kernel/apps";
 import { t } from "../i18n";
 import type { WindowState } from "./wm";
+import type { WindowMenuKind } from "./windowmenu";
 
 /** Render an emoji/text icon or a data-URL image. */
 export function createIconElement(
@@ -27,6 +28,11 @@ export interface WindowViewCallbacks {
   onMinimize(): void;
   onMaximizeToggle(): void;
   onClose(): void;
+  onMenuToggle(
+    menu: WindowMenuKind,
+    trigger: HTMLElement,
+    initialFocus: "first" | "last",
+  ): void;
   onDragStart(event: PointerEvent): void;
   onResizeStart(event: PointerEvent): void;
 }
@@ -38,7 +44,10 @@ export interface WindowViewStateOptions {
 }
 
 function isControlTarget(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest(".wm-btn") !== null;
+  return (
+    target instanceof Element &&
+    target.closest(".wm-btn, .wm-system-button, .wm-menubar") !== null
+  );
 }
 
 /**
@@ -49,6 +58,10 @@ export class WindowView {
   readonly element: HTMLDivElement;
   readonly contentEl: HTMLDivElement;
   private readonly titleElement: HTMLSpanElement;
+  private readonly systemButton: HTMLButtonElement;
+  private readonly menubar: HTMLDivElement;
+  private readonly systemMenuButton: HTMLButtonElement;
+  private readonly windowMenuButton: HTMLButtonElement;
   private readonly minButton: HTMLButtonElement;
   private readonly maxButton: HTMLButtonElement;
   private readonly closeButton: HTMLButtonElement;
@@ -59,7 +72,7 @@ export class WindowView {
     doc: Document,
     state: WindowState,
     def: AppDefinition,
-    callbacks: WindowViewCallbacks,
+    private readonly callbacks: WindowViewCallbacks,
   ) {
     this.element = doc.createElement("div");
     // The opening animation is pure CSS and is disabled by reduced motion
@@ -81,7 +94,31 @@ export class WindowView {
     const titlebar = doc.createElement("div");
     titlebar.className = "wm-titlebar";
 
+    this.systemButton = doc.createElement("button");
+    this.systemButton.type = "button";
+    this.systemButton.className = "wm-system-button";
+    this.systemButton.dataset["windowMenuTrigger"] = "system";
+    this.systemButton.title = t("wm.menu.system.aria");
+    this.systemButton.setAttribute("aria-label", t("wm.menu.system.aria"));
+    this.systemButton.setAttribute("aria-haspopup", "menu");
+    this.systemButton.setAttribute("aria-expanded", "false");
+    this.systemButton.setAttribute("aria-keyshortcuts", "Alt+Space");
+    this.systemButton.addEventListener("click", () => {
+      this.callbacks.onMenuToggle("system", this.systemButton, "first");
+    });
+    this.systemButton.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") {
+        return;
+      }
+      event.preventDefault();
+      this.callbacks.onMenuToggle(
+        "system",
+        this.systemButton,
+        event.key === "ArrowUp" ? "last" : "first",
+      );
+    });
     const icon = createIconElement(doc, def.icon, "wm-title-icon");
+    this.systemButton.append(icon);
     this.titleElement = doc.createElement("span");
     this.titleElement.className = "wm-title";
     this.titleElement.textContent = state.title;
@@ -103,16 +140,47 @@ export class WindowView {
     );
     this.closeButton = this.createButton(doc, "close", "X", t("wm.menu.close"));
     controls.append(this.minButton, this.maxButton, this.closeButton);
-    titlebar.append(icon, this.titleElement, controls);
+    titlebar.append(this.systemButton, this.titleElement, controls);
+
+    // Windows 3.11 shows a real menu bar below the title bar. It is hidden by
+    // default and revealed by the win311 skin; its commands always drive WM.
+    this.menubar = doc.createElement("div");
+    this.menubar.className = "wm-menubar";
+    this.menubar.setAttribute("role", "menubar");
+    this.menubar.setAttribute("aria-label", t("wm.menubar.aria"));
+    this.systemMenuButton = this.createMenuButton(
+      doc,
+      "system",
+      "wm.menu.system",
+      "wm.menu.system.aria",
+      0,
+    );
+    this.windowMenuButton = this.createMenuButton(
+      doc,
+      "window",
+      "wm.menu.window",
+      "wm.menu.window.aria",
+      -1,
+    );
+    this.menubar.append(this.systemMenuButton, this.windowMenuButton);
 
     this.contentEl = doc.createElement("div");
     this.contentEl.className = "wm-content";
 
     this.resizeHandle = doc.createElement("div");
-    this.resizeHandle.className = "wm-resize-handle";
+    this.resizeHandle.className = "wm-resize-handle wm-sizebox";
     this.resizeHandle.title = t("wm.resize");
+    const sizeboxGrip = doc.createElement("span");
+    sizeboxGrip.className = "wm-sizebox-grip";
+    sizeboxGrip.setAttribute("aria-hidden", "true");
+    this.resizeHandle.append(sizeboxGrip);
 
-    this.element.append(titlebar, this.contentEl, this.resizeHandle);
+    this.element.append(
+      titlebar,
+      this.menubar,
+      this.contentEl,
+      this.resizeHandle,
+    );
 
     this.element.addEventListener("pointerdown", () => {
       callbacks.onFocus();
@@ -159,6 +227,16 @@ export class WindowView {
 
   /** Re-label window chrome after an interface language change. */
   refreshLabels(): void {
+    const systemMenu = t("wm.menu.system.aria");
+    this.systemButton.title = systemMenu;
+    this.systemButton.setAttribute("aria-label", systemMenu);
+    this.menubar.setAttribute("aria-label", t("wm.menubar.aria"));
+    this.systemMenuButton.textContent = t("wm.menu.system");
+    this.systemMenuButton.title = systemMenu;
+    this.systemMenuButton.setAttribute("aria-label", systemMenu);
+    this.windowMenuButton.textContent = t("wm.menu.window");
+    this.windowMenuButton.title = t("wm.menu.window.aria");
+    this.windowMenuButton.setAttribute("aria-label", t("wm.menu.window.aria"));
     const minimize = t("wm.menu.minimize");
     this.minButton.title = minimize;
     this.minButton.setAttribute("aria-label", minimize);
@@ -171,6 +249,11 @@ export class WindowView {
     this.closeButton.title = close;
     this.closeButton.setAttribute("aria-label", close);
     this.resizeHandle.title = t("wm.resize");
+  }
+
+  /** Anchor used by WM shortcuts (Alt+Space) and menu positioning. */
+  getMenuTrigger(menu: WindowMenuKind): HTMLElement {
+    return menu === "system" ? this.systemButton : this.windowMenuButton;
   }
 
   applyState(state: WindowState, options: WindowViewStateOptions): void {
@@ -228,5 +311,64 @@ export class WindowView {
     button.title = title;
     button.setAttribute("aria-label", title);
     return button;
+  }
+
+  private createMenuButton(
+    doc: Document,
+    menu: WindowMenuKind,
+    labelKey: string,
+    ariaKey: string,
+    tabIndex: number,
+  ): HTMLButtonElement {
+    const button = doc.createElement("button");
+    button.type = "button";
+    button.className = "wm-menubar-button";
+    button.dataset["windowMenuTrigger"] = menu;
+    button.textContent = t(labelKey);
+    button.title = t(ariaKey);
+    button.tabIndex = tabIndex;
+    button.setAttribute("role", "menuitem");
+    button.setAttribute("aria-haspopup", "menu");
+    button.setAttribute("aria-expanded", "false");
+    button.setAttribute("aria-label", t(ariaKey));
+    button.addEventListener("click", () => {
+      this.callbacks.onMenuToggle(menu, button, "first");
+    });
+    button.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        this.callbacks.onMenuToggle(
+          menu,
+          button,
+          event.key === "ArrowUp" ? "last" : "first",
+        );
+      } else if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+        event.preventDefault();
+        this.moveMenubarFocus(menu, event.key === "ArrowRight" ? 1 : -1);
+      }
+    });
+    button.addEventListener("focus", () => {
+      this.setMenubarTabStop(menu);
+    });
+    return button;
+  }
+
+  private setMenubarTabStop(active: WindowMenuKind): void {
+    this.systemMenuButton.tabIndex = active === "system" ? 0 : -1;
+    this.windowMenuButton.tabIndex = active === "window" ? 0 : -1;
+  }
+
+  private moveMenubarFocus(current: WindowMenuKind, direction: 1 | -1): void {
+    const buttons: Array<[WindowMenuKind, HTMLButtonElement]> = [
+      ["system", this.systemMenuButton],
+      ["window", this.windowMenuButton],
+    ];
+    const index = buttons.findIndex(([kind]) => kind === current);
+    const next = (index + direction + buttons.length) % buttons.length;
+    const target = buttons[next];
+    if (target) {
+      this.setMenubarTabStop(target[0]);
+      target[1].focus();
+    }
   }
 }

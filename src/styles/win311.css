@@ -99,6 +99,34 @@
   color: var(--win311-titlebar-active-fg);
 }
 
+/* Dropdown opened from the title icon, menu bar or Alt+Space. */
+:root[data-theme="win311"] .wm-window-menu {
+  padding: 3px;
+  border: 0;
+  background: var(--color-button-bg);
+  box-shadow:
+    var(--win311-bevel-raised),
+    2px 2px 0 var(--win311-black);
+}
+
+:root[data-theme="win311"] .wm-window-menu-item {
+  padding: 3px 8px;
+}
+
+:root[data-theme="win311"] .wm-window-menu-item:hover:not(:disabled),
+:root[data-theme="win311"] .wm-window-menu-item:focus-visible {
+  background: var(--win311-titlebar-active-bg);
+  color: var(--win311-titlebar-active-fg);
+}
+
+:root[data-theme="win311"] .wm-window-menu-separator {
+  height: 0;
+  margin: 3px 2px;
+  border-top: 1px solid var(--win311-darkgray);
+  border-bottom: 1px solid var(--win311-white);
+  background: transparent;
+}
+
 :root[data-theme="win311"] .wm-toast {
   border: 0;
   box-shadow:
@@ -115,7 +143,7 @@
   box-shadow: var(--win311-bevel-sunken);
 }
 
-/* Window frame and title bar tokens. */
+/* Window frame, title bar, system button, menu bar and Size box. */
 :root[data-theme="win311"] .wm-window {
   border-color: var(--win311-black);
   background: var(--win311-lightgray);
@@ -123,7 +151,8 @@
 }
 
 :root[data-theme="win311"] .wm-titlebar {
-  gap: 6px;
+  gap: 4px;
+  padding: 0 2px 0 1px;
   background: var(--win311-titlebar-inactive-bg);
   color: var(--win311-titlebar-inactive-fg);
 }
@@ -133,12 +162,55 @@
   color: var(--win311-titlebar-active-fg);
 }
 
+:root[data-theme="win311"] .wm-system-button {
+  width: 18px;
+  height: 18px;
+  flex-basis: 18px;
+  background: var(--color-button-bg);
+  color: var(--color-text);
+  box-shadow: var(--win311-bevel-raised);
+}
+
+:root[data-theme="win311"] .wm-system-button:hover {
+  background: var(--color-button-hover);
+}
+
+:root[data-theme="win311"] .wm-system-button:active,
+:root[data-theme="win311"] .wm-system-button[aria-expanded="true"] {
+  box-shadow: var(--win311-bevel-sunken);
+}
+
 :root[data-theme="win311"] .wm-title {
   font-weight: 700;
+  text-align: center;
 }
 
 :root[data-theme="win311"] .wm-window:not(.wm-window-active) .wm-title {
   font-weight: 400;
+}
+
+:root[data-theme="win311"] .wm-menubar {
+  display: flex;
+  flex: 0 0 20px;
+  height: 20px;
+  gap: 2px;
+  padding: 1px 3px;
+  border-bottom: 1px solid var(--win311-black);
+  background: var(--win311-lightgray);
+  color: var(--win311-black);
+}
+
+:root[data-theme="win311"] .wm-menubar-button {
+  height: 18px;
+  padding: 0 6px;
+  color: inherit;
+  line-height: 18px;
+}
+
+:root[data-theme="win311"] .wm-menubar-button:hover,
+:root[data-theme="win311"] .wm-menubar-button[aria-expanded="true"] {
+  background: var(--win311-titlebar-active-bg);
+  color: var(--win311-titlebar-active-fg);
 }
 
 :root[data-theme="win311"] .wm-controls {
@@ -164,10 +236,162 @@
   box-shadow: var(--win311-bevel-window);
 }
 
-/* Host dialogs and PWA banners use the same system face. */
-:root[data-theme="win311"] .deskweb-dialog,
-:root[data-theme="win311"] .deskweb-dialog-input {
-  border-color: var(--win311-darkgray);
+:root[data-theme="win311"] .wm-resize-handle {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  background: var(--color-button-bg);
+  box-shadow: var(--win311-bevel-raised);
+}
+
+:root[data-theme="win311"] .wm-sizebox-grip {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  display: block;
+  width: 2px;
+  height: 2px;
+  background: var(--win311-black);
+  box-shadow:
+    -4px 0 0 var(--win311-black),
+    -4px -4px 0 var(--win311-black),
+    -8px 0 0 var(--win311-black),
+    -8px -4px 0 var(--win311-black),
+    -8px -8px 0 var(--win311-black),
+    -12px 0 0 var(--win311-black),
+    -12px -4px 0 var(--win311-black),
+    -12px -8px 0 var(--win311-black),
+    -12px -12px 0 var(--win311-black);
+}
+
+/* Dialogs, their fields and action buttons use the same system face/bevels. */
+:root[data-theme="win311"] .deskweb-dialog {
+  padding: 4px 12px 12px;
+  border: 0;
+  background: var(--win311-lightgray);
+  color: var(--win311-black);
+  box-shadow:
+    var(--win311-bevel-raised),
+    4px 4px 0 var(--win311-black);
+}
+
+:root[data-theme="win311"] .deskweb-dialog-title {
+  margin: -4px -12px 10px;
+  padding: 3px 6px;
+  background: var(--win311-titlebar-active-bg);
+  color: var(--win311-titlebar-active-fg);
+  font-weight: 700;
+}
+
+:root[data-theme="win311"]
+  :is(.notepad-dialog, .fm-dialog, .fm-history-dialog, .paint-dialog) {
+  border: 0;
+  background: var(--win311-lightgray);
+  color: var(--win311-black);
+  box-shadow:
+    var(--win311-bevel-raised),
+    4px 4px 0 var(--win311-black);
+}
+
+:root[data-theme="win311"]
+  :is(.notepad-dialog-title, .fm-dialog-title, .paint-dialog-title) {
+  margin: -8px -8px 8px;
+  padding: 3px 6px;
+  background: var(--win311-titlebar-active-bg);
+  color: var(--win311-titlebar-active-fg);
+  font-weight: 700;
+}
+
+:root[data-theme="win311"]
+  :is(
+    .deskweb-dialog-input,
+    .notepad-dialog-input,
+    .fm-dialog-input,
+    .fm-dialog-app,
+    .paint-dialog-input
+  ) {
+  border: 0;
+  background: var(--win311-white);
+  color: var(--win311-black);
+  box-shadow: var(--win311-bevel-field);
+}
+
+:root[data-theme="win311"]
+  :is(
+    .deskweb-dialog-actions,
+    .notepad-dialog-actions,
+    .fm-dialog-actions,
+    .paint-dialog-actions,
+    .settings-confirm-buttons
+  )
+  button {
+  padding: 3px 10px;
+  border: 0;
+  background: var(--color-button-bg);
+  color: var(--color-text);
+  box-shadow: var(--win311-bevel-raised);
+}
+
+:root[data-theme="win311"]
+  :is(
+    .deskweb-dialog-actions,
+    .notepad-dialog-actions,
+    .fm-dialog-actions,
+    .paint-dialog-actions,
+    .settings-confirm-buttons
+  )
+  button:hover:not(:disabled) {
+  background: var(--color-button-hover);
+}
+
+:root[data-theme="win311"]
+  :is(
+    .deskweb-dialog-actions,
+    .notepad-dialog-actions,
+    .fm-dialog-actions,
+    .paint-dialog-actions,
+    .settings-confirm-buttons
+  )
+  button:active:not(:disabled) {
+  box-shadow: var(--win311-bevel-sunken);
+}
+
+:root[data-theme="win311"] .settings-confirm {
+  border: 0;
+  background: var(--win311-lightgray);
+  box-shadow: var(--win311-bevel-sunken);
+}
+
+/* Native scrollbars with token colours and a raised thumb. */
+:root[data-theme="win311"] {
+  scrollbar-color: var(--win311-darkgray) var(--win311-lightgray);
+  scrollbar-width: auto;
+}
+
+:root[data-theme="win311"] ::-webkit-scrollbar {
+  width: 16px;
+  height: 16px;
+  background: var(--win311-lightgray);
+}
+
+:root[data-theme="win311"] ::-webkit-scrollbar-track {
+  background: var(--win311-lightgray);
+  box-shadow: var(--win311-bevel-sunken);
+}
+
+:root[data-theme="win311"] ::-webkit-scrollbar-thumb {
+  min-height: 24px;
+  border: 0;
+  background: var(--win311-lightgray);
+  box-shadow: var(--win311-bevel-raised);
+}
+
+:root[data-theme="win311"] ::-webkit-scrollbar-button {
+  display: none;
+}
+
+:root[data-theme="win311"] ::-webkit-scrollbar-corner {
+  background: var(--win311-lightgray);
 }
 
 :root[data-theme="win311"] .pwa-banner {
@@ -182,4 +406,34 @@
 
 :root[data-theme="win311"] .pwa-banner-action:hover:not(:disabled) {
   background: var(--color-button-hover);
+}
+
+@media (max-width: 768px), (any-pointer: coarse) {
+  :root[data-theme="win311"] .wm-system-button {
+    width: 36px;
+    height: 36px;
+    flex-basis: 36px;
+  }
+
+  :root[data-theme="win311"] .wm-menubar {
+    flex-basis: 30px;
+    height: 30px;
+    padding: 1px 4px;
+  }
+
+  :root[data-theme="win311"] .wm-menubar-button {
+    height: 28px;
+    padding: 0 10px;
+    line-height: 28px;
+  }
+
+  :root[data-theme="win311"] .wm-resize-handle {
+    width: 36px;
+    height: 36px;
+  }
+
+  :root[data-theme="win311"] .wm-sizebox-grip {
+    right: 9px;
+    bottom: 9px;
+  }
 }

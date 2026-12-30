@@ -33,3 +33,11 @@
 .taskbar-window-button:focus-visible {
   outline-offset: -2px;
 }
+
+/* Title-bar controls are clipped by the bar, so keep their ring inside it. */
+.wm-system-button:focus-visible,
+.wm-titlebar .wm-btn:focus-visible,
+.wm-menubar-button:focus-visible,
+.wm-window-menu-item:focus-visible {
+  outline-offset: -2px;
+}

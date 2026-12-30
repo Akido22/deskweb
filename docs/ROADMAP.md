@@ -11,8 +11,9 @@ https://akido22.github.io/deskweb/): Workspace UX завершён, все 7 ш�
 
 Выпущенная ветка 1.3: `release/1.3.0-amber` (от `v1.2.0`).
 
-Веха 1.4 в работе: ветка `release/1.4.0-amber` создана от `v1.3.0`, шаг 1
-(каркас темы `win311`) выполнен; релиз 1.4.0 ещё не выпущен.
+Веха 1.4 в работе: ветка `release/1.4.0-amber` создана от `v1.3.0`, шаги 1–2
+(каркас темы `win311` и системный хром окон/меню) выполнены; релиз 1.4.0 ещё
+не выпущен.
 
 ## Принципы
 
@@ -807,6 +808,25 @@ fallback `Courier New`. `applySettings` снимает токены всех т�
 `beige`/`classic`/`dark` не изменены. Unit-тест в `tests/settings.test.ts`
 проверяет живое переключение, токены, сохранение, reload и очистку при
 возврате к Classic Gray. Версия, CHANGELOG и тег не менялись; шаг 2 не начат.
+
+**Статус шага 2: реализовано.** `src/wm/windowmenu.ts` добавляет общий popup
+`WindowMenu` для system menu и menu bar: `role="menu"`, `role="menuitem"`,
+`aria-expanded`, disabled-пункты, навигация стрелками/Home/End/Enter/Space,
+Escape с возвратом фокуса, закрытие по клику вне, clamping во вьюпорт.
+`WindowView` получил кнопку `.wm-system-button` в title bar, строку меню
+`.wm-menubar` (System/Window; видна только в `win311`), Size box на базе
+существующего `.wm-resize-handle`. `WindowManager` формирует пункты из живого
+состояния: системное меню — Restore, Minimize, Maximize, Close, Next; Window —
+Next window, Minimize all, Restore all, Tile/Float windows, Close. Все они
+вызывают реальные действия WM, недоступные варианты disabled; Next
+переключает на следующее видимое окно, Alt+Space открывает системное меню.
+`win311.css` оформил title bar, системную кнопку, menu bar, dropdown, Size box,
+кнопки, диалоги/поля, toasts, контекстные меню и нативные scrollbars.
+EN/RU-подписи и live-language добавлены; drag/resize/snapping и прежние
+селекторы сохранены. 2 unit-теста в `tests/wm.test.ts` покрывают реальные
+действия и клавиатуру/Window menu/защиту drag; `pnpm check` — 506 unit-тестов,
+`pnpm build` — зелёный, Chromium smoke успешен. Версия, CHANGELOG и тег не
+менялись; шаг 3 не начат.
 
 ### 1.5 — Terminal 2.0 (SP1, часть 2)
 
