@@ -14,9 +14,9 @@
 > показывает 1.4.0. App SDK остаётся 1.1.0 (additive к v1); экспериментальный
 > `SystemApi` получил optional-метод `createDesktopShortcut`. Terminal 2.0
 > (1.5, Service Pack 1, часть 2) в работе: в ветке `release/1.5.0-amber`
-> выполнены шаги 1–2 (реестр команд и метаданные; локальные файловые
-> утилиты), шаги 3–7 не начаты. История 1.3/1.2/1.1/1.0 и план 1.5–2.3
-> сохранены ниже и в `docs/ROADMAP.md`.
+> выполнены шаги 1–3 (реестр команд и метаданные; локальные файловые
+> утилиты; системные утилиты), шаги 4–7 не начаты. История 1.3/1.2/1.1/1.0
+> и план 1.5–2.3 сохранены ниже и в `docs/ROADMAP.md`.
 
 > Детали 1.1: формат/парсер — `docs/DAPP_FORMAT.md`, реестр и storage —
 > `docs/DAPP_REGISTRY.md`, права — `docs/DAPP_PERMISSIONS.md`, песочница и
@@ -643,6 +643,23 @@ Terminal 2.0 — Service Pack 1, часть 2. Скин Windows 3.11 и проч
   `pnpm check` — 518 unit-тестов (38 файлов), `pnpm build` — зелёный. Версия,
   CHANGELOG и тег не менялись; шаг 3 не начат.
 
+- **Шаг 3 (системные утилиты) — сделан.** `WindowManager.getSystemApi()`
+  (`src/wm/wm.ts`) отдаёт тот же `SystemApi`, что приложения получают через
+  `AppContext.system`; `main.ts` после `wm.mount()` задаёт
+  `context.shell.context.system`, Terminal передаёт `ctx.system` в свой `Shell`
+  (в `ShellContext`/`ShellOptions` поле `system?` опционально). Новые команды
+  (`src/shell/commands/`, категория «System»): `tasklist`/`ps` (окна из
+  `SystemApi.listWindows()`), `taskkill <id|app>...` (`closeWindow`, все окна
+  приложения по app id), `start`/`open` (приложение → `APP_OPEN_EVENT`, файл →
+  `FILE_OPEN_EVENT` с ассоциацией, каталог → `fm`), `df` (обход VFS: файлы,
+  папки, байты, лимит `MAX_NODES`), `mem` (`performance.memory`, если есть),
+  `systeminfo` (версия, платформа, user agent, язык, ядра, экран, часовой пояс),
+  `shutdown` (`POWER_OFF_EVENT`), `reboot` (`RELOAD_REQUEST_EVENT`). Без
+  SystemApi системные команды печатают `System services are unavailable.`
+  2 unit-теста (`tests/system-commands.test.ts`): `pnpm check` — 520 unit-тестов
+  (39 файлов), `pnpm build` — зелёный. Версия, CHANGELOG и тег не менялись;
+  шаг 4 не начат.
+
 ## 1. Суть проекта
 
 DeskWeb — локальное ретро-«ОС» в браузере: BIOS-загрузка, DOS-shell,
@@ -654,9 +671,9 @@ DeskWeb — локальное ретро-«ОС» в браузере: BIOS-з�
 - Репозиторий: `D:\ProgramFiles\ProjectDir\LLMProjectDir\deskweb-os\deskweb`
 - Текущая ветка: `release/1.5.0-amber` (от тега `v1.4.0`); 1.4.0 «Amber» —
   Service Pack 1, часть 1 — выпущена; 1.5 Terminal 2.0 (Service Pack 1,
-  часть 2) в работе: шаги 1–2 (реестр команд и метаданные; локальные файловые
-  утилиты) выполнены, шаги 3–7 не начаты; шаги и тестовая политика — в
-  `docs/ROADMAP.md`
+  часть 2) в работе: шаги 1–3 (реестр команд и метаданные; локальные файловые
+  утилиты; системные утилиты) выполнены, шаги 4–7 не начаты; шаги и тестовая
+  политика — в `docs/ROADMAP.md`
 - Последний релиз: тег `v1.4.0` (предыдущий — `v1.3.0`)
 - Версия: `1.4.0`; кодовое имя: `«Amber»`; App SDK 1.1.0 (additive к v1)
 - Ветка `main`: релиз 1.4.0 + GitHub Pages деплой + актуальный ROADMAP;
@@ -885,7 +902,8 @@ service worker; offline-режим после первой загрузки по
   (история версий), рекурсивные copy/move и transfer-progress в `memory.ts` /
   `idb.ts`, recycle-хранилище, реестр миграций снапшотов.
 - `src/shell/` — парсер, команды и реестр команд с метаданными/правами
-  (`commands/registry.ts`, `commands/catalog.ts`, `permissions.ts`), история,
+  (`commands/registry.ts`, `commands/catalog.ts`, `permissions.ts`), локальные
+  и системные утилиты (через `ShellContext.system: SystemApi`), история,
   `TerminalIO`, completion, clipboard, `state.ts` (сохранённые env/aliases).
 - `src/wm/` — окна, desktop, taskbar, Start menu, layout, контекстные меню,
   toasts, переключение окон, snapping.
@@ -1109,8 +1127,9 @@ store `backups`. При будущей схеме v4 зарегистрируй 
    3.11 (Service Pack 1, часть 1)» завершена: 7/7 шагов, релиз 1.4.0 «Amber»,
    тег `v1.4.0`, Pages проверен. Текущая веха — 1.5 Terminal 2.0 (Service
    Pack 1, часть 2): 7 шагов (раздел 1.5 ROADMAP), ветка
-   `release/1.5.0-amber` от `v1.4.0`; шаги 1–2 (реестр команд и метаданные;
-   локальные файловые утилиты) выполнены, шаги 3–7 не начаты. Тестовая
+   `release/1.5.0-amber` от `v1.4.0`; шаги 1–3 (реестр команд и метаданные;
+   локальные файловые утилиты; системные утилиты) выполнены, шаги 4–7 не
+   начаты. Тестовая
    политика — минимальная (1–2 unit-теста на шаг + один E2E в шаге 7). Далее
    1.6 «Витрина приложений», 1.7 локальные аккаунты и шифрование, 2.1–2.3
    Server Edition и синхронизация.

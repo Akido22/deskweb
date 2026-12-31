@@ -231,6 +231,57 @@ export const COMMAND_METADATA: readonly CommandMetadata[] = [
     category: "text",
     completion: { args: "path", options: ["-r"] },
   },
+  // System
+  {
+    name: "start",
+    aliases: ["open"],
+    summary: "Open an application or a file with its associated app",
+    usage: "start <app|file> [arguments...]",
+    category: "system",
+  },
+  {
+    name: "tasklist",
+    aliases: ["ps"],
+    summary: "List open windows and background tasks",
+    usage: "tasklist",
+    category: "system",
+  },
+  {
+    name: "taskkill",
+    summary: "Close windows by id or app id, or stop background tasks",
+    usage: "taskkill <id|app>...",
+    category: "system",
+  },
+  {
+    name: "df",
+    summary: "Show VFS storage usage",
+    usage: "df",
+    category: "system",
+  },
+  {
+    name: "mem",
+    summary: "Show JavaScript heap usage when the browser exposes it",
+    usage: "mem",
+    category: "system",
+  },
+  {
+    name: "systeminfo",
+    summary: "Show DeskWeb and browser system information",
+    usage: "systeminfo",
+    category: "system",
+  },
+  {
+    name: "shutdown",
+    summary: "Power off DeskWeb",
+    usage: "shutdown",
+    category: "system",
+  },
+  {
+    name: "reboot",
+    summary: "Restart DeskWeb and reload the page",
+    usage: "reboot",
+    category: "system",
+  },
   // Applications and windows
   {
     name: "run",

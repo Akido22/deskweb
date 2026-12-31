@@ -146,6 +146,8 @@ if (root) {
         apps: context.apps,
       });
       wm.mount(root);
+      // System commands (tasklist, taskkill, start) use the same SystemApi as apps.
+      context.shell.context.system = wm.getSystemApi();
       initPersistence({ vfs: context.vfs, wm, window });
       let dappRuntime: DappRuntime | null = null;
       void DappRuntime.open({

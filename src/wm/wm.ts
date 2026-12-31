@@ -3,6 +3,7 @@ import type {
   AppDefinition,
   AppInstance,
   AppRegistry,
+  SystemApi,
   SystemShortcutInput,
   WindowHandle,
 } from "../kernel/apps";
@@ -101,6 +102,8 @@ export interface WindowManager {
   close(windowId: string): void;
   focus(windowId: string): void;
   list(): WindowInfo[];
+  /** System API surface shared by system applications and the shell. */
+  getSystemApi(): SystemApi;
   setMode(mode: WindowMode): void;
   getMode(): WindowMode;
   saveLayout(): Promise<Result<void>>;
@@ -880,23 +883,7 @@ export class WindowManagerImpl implements WindowManager {
         storageNamespace: def.storageNamespace,
         vfs: this.vfs,
       }),
-      system: {
-        listWindows: () => this.list(),
-        closeWindow: (windowId: string) => {
-          this.close(windowId);
-        },
-        listDesktops: () => this.listDesktops(),
-        getActiveDesktopId: () => this.activeDesktopId,
-        switchDesktop: (desktopId: string) => this.switchDesktop(desktopId),
-        createDesktop: (name?: string) => this.createDesktop(name),
-        renameDesktop: (desktopId: string, name: string) =>
-          this.renameDesktop(desktopId, name),
-        setDesktopWallpaper: (desktopId: string, wallpaper: string | null) =>
-          this.setDesktopWallpaper(desktopId, wallpaper),
-        deleteDesktop: (desktopId: string) => this.deleteDesktop(desktopId),
-        createDesktopShortcut: (input: SystemShortcutInput) =>
-          this.createDesktopShortcut(input),
-      },
+      system: this.getSystemApi(),
     };
 
     let instance: AppInstance;
@@ -1067,6 +1054,26 @@ export class WindowManagerImpl implements WindowManager {
         focused: win.state.id === focusedId,
         desktopId: win.state.desktopId,
       }));
+  }
+
+  getSystemApi(): SystemApi {
+    return {
+      listWindows: () => this.list(),
+      closeWindow: (windowId: string) => {
+        this.close(windowId);
+      },
+      listDesktops: () => this.listDesktops(),
+      getActiveDesktopId: () => this.activeDesktopId,
+      switchDesktop: (desktopId: string) => this.switchDesktop(desktopId),
+      createDesktop: (name?: string) => this.createDesktop(name),
+      renameDesktop: (desktopId: string, name: string) =>
+        this.renameDesktop(desktopId, name),
+      setDesktopWallpaper: (desktopId: string, wallpaper: string | null) =>
+        this.setDesktopWallpaper(desktopId, wallpaper),
+      deleteDesktop: (desktopId: string) => this.deleteDesktop(desktopId),
+      createDesktopShortcut: (input: SystemShortcutInput) =>
+        this.createDesktopShortcut(input),
+    };
   }
 
   setMode(mode: WindowMode): void {

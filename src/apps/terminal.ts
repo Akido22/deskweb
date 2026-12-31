@@ -43,6 +43,7 @@ export const terminalApp: AppDefinition = {
       vfs: ctx.vfs,
       io,
       apps: ctx.apps,
+      system: ctx.system,
       mode: "windowed",
       requestExit: () => {
         ctx.window.close();

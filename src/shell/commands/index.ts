@@ -8,6 +8,7 @@ import { clip } from "./clip";
 import { copy } from "./copy";
 import { dateCommand } from "./date";
 import { del } from "./del";
+import { df } from "./df";
 import { dir } from "./dir";
 import { echo } from "./echo";
 import { exit } from "./exit";
@@ -20,15 +21,22 @@ import { help } from "./help";
 import { historyCommand } from "./history";
 import { importfs } from "./importfs";
 import { mkdir } from "./mkdir";
+import { mem } from "./mem";
 import { more } from "./more";
 import { paste } from "./paste";
 import { move } from "./move";
 import { CommandRegistry, type CommandDefinition } from "./registry";
 import { ren } from "./ren";
+import { reboot } from "./reboot";
 import { run } from "./run";
 import { setCommand } from "./set";
+import { shutdown } from "./shutdown";
 import { sort } from "./sort";
+import { start } from "./start";
+import { systeminfo } from "./systeminfo";
 import { tail } from "./tail";
+import { taskkill } from "./taskkill";
+import { tasklist } from "./tasklist";
 import { timeCommand } from "./time";
 import { tree } from "./tree";
 import { typeCommand } from "./type";
@@ -80,6 +88,14 @@ export const commands: Readonly<Record<string, CommandHandler>> = {
   fc,
   zip,
   unzip,
+  start,
+  tasklist,
+  taskkill,
+  df,
+  mem,
+  systeminfo,
+  shutdown,
+  reboot,
 };
 
 function createRegistry(): CommandRegistry {

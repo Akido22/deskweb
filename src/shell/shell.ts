@@ -1,4 +1,4 @@
-import type { AppRegistry } from "../kernel/apps";
+import type { AppRegistry, SystemApi } from "../kernel/apps";
 import { ROOT_PATH, type Vfs } from "../vfs";
 import { defaultCommandRegistry } from "./commands";
 import type {
@@ -41,6 +41,8 @@ export interface ShellContext {
   registry: CommandRegistry;
   /** Whether the user granted a permission declared by a command. */
   hasPermission(permission: CommandPermission): boolean;
+  /** Window-manager system services; absent until the host wires them. */
+  system?: SystemApi;
 }
 
 export interface ShellStartOptions {
@@ -63,6 +65,8 @@ export interface ShellOptions {
    * runs. The default denies every permission.
    */
   permissionCheck?: (permission: CommandPermission) => boolean;
+  /** Window-manager system services for tasklist, taskkill and start. */
+  system?: SystemApi;
 }
 
 type ResolvedCommand =
@@ -155,6 +159,7 @@ export class Shell {
       aliases,
       registry: options.registry ?? defaultCommandRegistry,
       hasPermission: options.permissionCheck ?? (() => false),
+      system: options.system,
     };
   }
 
