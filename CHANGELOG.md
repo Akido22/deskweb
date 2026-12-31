@@ -2,6 +2,97 @@
 
 All notable changes to DeskWeb are documented in this file.
 
+## 1.5.0 «Amber» — 2026-12-31 — Service Pack 1, part 2
+
+Terminal 2.0: a command registry with metadata and permission checks, local
+and system utilities, `.bat` scripts with background tasks and `ping` as an
+opt-in HTTP round-trip probe. This release completes Service Pack 1. The App
+SDK stays at 1.1.0, the experimental `SystemApi` contract is unchanged
+(`WindowManager.getSystemApi()` now exposes it to the shell), and settings
+remain schema v3: `allowTerminalNetwork` is a new boolean with the safe default
+`false`.
+
+### Added
+
+- Command registry (`src/shell/commands/registry.ts`, `catalog.ts`): one
+  `CommandDefinition` per command (`name`, `aliases`, `summary`, `usage`,
+  `category`, `permissions`, `completion`, handler). `help` groups 49 commands
+  into seven categories, `help <cmd>` prints usage/category/aliases/permissions,
+  `which` resolves names and aliases (`open`, `ps`, `batch`), `Usage:` messages
+  and Tab completion read the same metadata; legacy `commands`, `getCommand`
+  and `getCommandNames` exports are preserved.
+- Permission checks before execution (`ShellOptions.permissionCheck`), deny by
+  default; real shells use `isCommandPermissionGranted`, which reads the new
+  `allowTerminalNetwork` setting (Settings → System, off by default, EN/RU).
+  A command with the `network` permission is rejected with a hint and no
+  `fetch` is made while the setting is off.
+- Local file utilities: `head`, `tail` (`-n`), `wc`, `grep` (`-i`, `-n`),
+  `sort` (`-r`), `fc`, `zip` and `unzip` (reusing the 1.2 archive code). Line
+  utilities accept a file argument or piped stdin, cap file input at 1 MiB and
+  output at 1000 lines / 64 KiB with a single truncation notice; `grep` exits 1
+  without matches, `fc` exits 1 when files differ, `unzip` never overwrites.
+- System utilities: `tasklist`/`ps` (open windows via `SystemApi` plus
+  background tasks), `taskkill` (window id, app id or `task-N`), `start`/`open`
+  (apps via `APP_OPEN_EVENT`, files via `FILE_OPEN_EVENT` and file associations,
+  folders in File Manager), `df`, `mem`, `systeminfo`, `shutdown`
+  (`POWER_OFF_EVENT`) and `reboot` (`RELOAD_REQUEST_EVENT`).
+- Batch scripts (`src/shell/batch.ts`): `call`/`batch <file.bat>` with `rem`,
+  `::`, labels, `@`, `echo on|off`, `set`, `%VAR%`, `%1..%9`, `%ERRORLEVEL%`,
+  `if [not] exist|errorlevel|==`, `for %%x in (...) do`, `goto`, `call` (files
+  and `:labels`), `exit /b` and `exit`; limits of 1000 executed statements and
+  8 nested calls with clear error messages.
+- Background tasks (`src/shell/tasks.ts`): `start /b <command...>` creates
+  `task-N` with running/completed/failed/stopped state, shown by `tasklist`
+  (`Background tasks (N):`) and stopped/removed by `taskkill task-N` through
+  `AbortSignal`; up to 8 running and 32 kept tasks. `sleep <seconds>` (0–300,
+  cancellable) is a small companion command for background work.
+- `ping [-c count] [-w timeout_ms] <host|url>`: HTTP round-trip probe through
+  `fetch` (GET, `no-store`, CORS mode) for http/https URLs only — explicitly
+  “HTTP ping, not ICMP”, no ICMP or sockets. Per-probe timeout, 1–10 probes,
+  explicit timeout and CORS/network error messages, Sent/Received/Lost and
+  min/max/avg statistics; exit code 0 when at least one reply arrives.
+- One compact acceptance scenario (25 checks): `help`/`help ping`/`which` →
+  batch file saved through Notepad → `call PACK.BAT` with if/for/variables →
+  `start /b sleep 60` visible in `tasklist` and stopped by `taskkill` → `ping`
+  rejected without network permission → reload repeats the run and the
+  rejection.
+
+### Changed
+
+- Product version 1.5.0 in boot/POST, shell `ver`/`about`/`help`, About,
+  System info, terminal and power-off strings, seed files, tests, scripts and
+  current documentation; codename remains Amber and the release title is
+  1.5.0 «Amber» — Service Pack 1, part 2.
+- `ShellContext` gained `registry`, `runtime`, `tasks`, `system?` and `signal?`;
+  `Shell.executeScriptLine` runs a line without history and returns its exit
+  code. `WindowManager.getSystemApi()` exposes the existing `SystemApi` to the
+  shell; `main.ts` and the Terminal app wire it and the settings-backed
+  permission gate.
+- `docs/ARCHITECTURE.md` gained a “Shell 2.0 (1.5)” section; `SHELL_SPEC.md`
+  documents the registry, permissions, limits, batch language, background tasks
+  and the network probe; README, ROADMAP, AI_HANDOFF, SPEC headers and the
+  performance, cross-browser and accessibility reports are updated.
+
+### Verification
+
+- `pnpm check` — 524 unit tests in 41 files, ESLint/Prettier/tsc green.
+- `pnpm build` — production/PWA build successful.
+- `pnpm verify:acceptance` — 405 checks PASS in Chromium and 405 in Firefox.
+- `pnpm verify:a11y` — 32 checks, 7 screens, 0 axe violations.
+- `pnpm verify:perf` — 7/7 (entry 30.90 kB gzip, total JS 146.35 kB gzip, CSS
+  10.74 kB gzip, boot 501 ms, windows 3/4/6 ms).
+- `pnpm verify:offline` — PASS.
+- No new runtime dependencies; no network access unless the user enables
+  “Allow terminal network access”.
+
+### Compatibility
+
+- Existing commands, pipes, redirection, aliases and variables keep their
+  behaviour; all unit tests and acceptance, a11y, perf and offline checks from
+  1.4 remain green (the 1.4 Windows 3.11 scenario is unchanged).
+- App SDK 1.1.0 and settings schema v3 are unchanged; `allowTerminalNetwork`
+  and `programManager` default to `false` for existing records.
+
 ## 1.4.0 «Amber» — 2026-12-31 — Service Pack 1, part 1
 
 Windows 3.11 skin, pixel icons, per-profile desktop shortcuts and the optional

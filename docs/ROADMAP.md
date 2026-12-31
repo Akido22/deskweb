@@ -4,23 +4,20 @@
 элементами C (инструмент)**. Цель — ОС, в которой приложения являются
 гражданами первого класса, а не просто набор встроенных экранов.
 
-Статус на 2026-12-31: **1.4.0 «Amber» — Service Pack 1, часть 1 — выпущен**
-(тег `v1.4.0`, демо https://akido22.github.io/deskweb/): скин Windows 3.11,
-пиксельные SVG-иконки, ярлыки рабочего стола и Program Manager завершены, все
-7 шагов выполнены. В рабочей ветке 1.5 (`release/1.5.0-amber`) выполнены шаги
-1–6 — реестр команд и метаданные, локальные файловые утилиты, системные
-утилиты, `.bat`-скрипты и фоновые задачи, сеть и `ping` (HTTP-проба, opt-in),
-помощь/локализация/документация; шаг 7 (E2E и релиз) не начат. Ниже — история
-0.10–1.4 и
-план 1.5–2.3, включая безопасность, аккаунты, синхронизацию и редакции
-Home/Station/Server.
+Статус на 2026-12-31: **1.5.0 «Amber» — Service Pack 1, часть 2 — выпущен**
+(тег `v1.5.0`, демо https://akido22.github.io/deskweb/): Terminal 2.0 — реестр
+команд, локальные и системные утилиты, `.bat`-скрипты с фоновыми задачами и
+`ping` как opt-in HTTP-проба; все 7 шагов выполнены, Service Pack 1 завершён.
+Ниже — история 0.10–1.5 и план 1.6–2.3, включая безопасность, аккаунты,
+синхронизацию и редакции Home/Station/Server.
 
 Выпущенная ветка 1.3: `release/1.3.0-amber` (от `v1.2.0`).
 
 Выпущенная ветка 1.4: `release/1.4.0-amber` (от `v1.3.0`); релиз 1.4.0 —
 Service Pack 1, часть 1.
 
-Рабочая ветка 1.5: `release/1.5.0-amber` (от `v1.4.0`).
+Выпущенная ветка 1.5: `release/1.5.0-amber` (от `v1.4.0`); релиз 1.5.0 —
+Service Pack 1, часть 2 (завершает SP1).
 
 ## Принципы
 
@@ -911,10 +908,9 @@ part 1), ROADMAP, handoff, About, HARNESS_PROMPT, `*_SPEC.md` и отчёты
 
 ### 1.5 — Terminal 2.0 (SP1, часть 2)
 
-Статус: шаги 1–6 выполнены (реестр команд и метаданные; локальные файловые
-утилиты; системные утилиты; `.bat`-скрипты и фоновые задачи; сеть и `ping`;
-помощь, локализация и документация), шаг 7 (E2E и релиз) не начат. Ветка
-`release/1.5.0-amber` (от `v1.4.0`). Оценка 6–8 рабочих дней, цель 18.03.2027.
+Статус: **выполнено, 7/7 шагов; релиз 1.5.0 «Amber» — Service Pack 1, часть 2**
+(тег `v1.5.0`, ветка `release/1.5.0-amber` от `v1.4.0`). Service Pack 1
+завершён.
 
 **Тестовая политика вехи — минимальная.** На шаг не больше 1–2 сфокусированных
 unit-тестов на критичный инвариант/регрессию; без тестов на тривиальный UI и
@@ -1118,6 +1114,27 @@ Tab-дополнение покрывает новые команды и их о
 ping/batch — в соответствующих константах. Старые команды и пайпы не менялись;
 `pnpm check` — 524 unit-теста (41 файл), `pnpm build` — зелёный. Версия,
 CHANGELOG и тег не менялись; шаг 7 (E2E и релиз) не начат.
+
+**Статус шага 7: реализовано.** В `scripts/verify-acceptance.mjs` добавлен один
+компактный сценарий 1.5 (25 проверок): `start notepad` → создание через
+Notepad UI файла `C:\PACK.BAT` (`@echo off`, `set`, `if "%WHO%"=="amber"`,
+`if not exist`, `for %%i in (one,two) do`, `exit /b 0`) → reload → `help`
+(категории Terminal 2.0), `help ping` (права `network`), `which ps batch open` →
+`type PACK.BAT` → `call PACK.BAT` (`pack-ok`, `no-nope`, `item=one/two`) →
+`start /b sleep 60` → `tasklist` (`task-1`, `running`) → `taskkill task-1` →
+`tasklist` без задачи → `ping -c 1 example.com` отклонён с подсказкой →
+`allowTerminalNetwork` не включена → reload → `.bat` снова выполняется, `ping`
+снова отклонён. `pnpm verify:acceptance` — **405 проверок в Chromium и 405 в
+Firefox**; `pnpm check` — 524 unit-теста (41 файл); `pnpm build` — зелёный;
+`pnpm verify:a11y` — 32 проверки/7 экранов/0 axe; `pnpm verify:perf` — 7/7
+(entry 30.90 kB gzip, total JS 146.35 kB gzip, CSS 10.74 kB gzip, boot 501 ms,
+окна 3/4/6 ms); `pnpm verify:offline` — PASS. Версия 1.5.0 проставлена в коде,
+тестах, скриптах и документации; README, CHANGELOG («Service Pack 1, part 2»,
+завершение SP1), ROADMAP, handoff, About, HARNESS_PROMPT, `*_SPEC.md`,
+docs/PERFORMANCE, docs/CROSS_BROWSER, docs/ACCESSIBILITY, docs/ARCHITECTURE
+обновлены. App SDK 1.1.0 и схема настроек v3 сохранены (`allowTerminalNetwork`
+— boolean, default false). Создан аннотированный тег `v1.5.0`; ветка, `main` и
+тег запушены, GitHub Pages проверен на 1.5.0. 1.5.0 завершает Service Pack 1.
 
 ### 1.6 — Витрина приложений
 

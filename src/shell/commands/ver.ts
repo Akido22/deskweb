@@ -1,6 +1,6 @@
 import type { CommandHandler } from "../shell";
 
 export const ver: CommandHandler = async (ctx) => {
-  ctx.io.writeLine("DeskWeb 1.4.0 «Amber»");
+  ctx.io.writeLine("DeskWeb 1.5.0 «Amber»");
   return 0;
 };

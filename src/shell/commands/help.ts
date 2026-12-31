@@ -1,7 +1,7 @@
 import type { CommandHandler, ShellContext } from "../shell";
 import { COMMAND_CATEGORY_TITLES, type CommandDefinition } from "./registry";
 
-const TITLE = "DeskWeb 1.4.0 «Amber» shell commands:";
+const TITLE = "DeskWeb 1.5.0 «Amber» shell commands:";
 
 function writeCommandDetails(
   ctx: ShellContext,

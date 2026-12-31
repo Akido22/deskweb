@@ -1,12 +1,15 @@
-# DeskWeb 1.4.0 «Amber»
+# DeskWeb 1.5.0 «Amber»
 
 DeskWeb is a local-first retro operating system that runs entirely in the
 browser: a BIOS-style boot screen, a DOS shell, a Windows-like window manager,
 a virtual file system and a small set of desktop applications. There is no
 backend and no account; files and settings stay in the browser.
 
-**1.4.0 is Service Pack 1, part 1** — the Windows 3.11 skin, pixel icons,
-desktop shortcuts and optional Program Manager. Terminal 2.0 follows in 1.5.0.
+**1.5.0 is Service Pack 1, part 2 — and completes Service Pack 1** — Terminal
+2.0: a command registry with metadata and permissions, local and system
+utilities, `.bat` scripts with background tasks and the opt-in HTTP `ping`. It
+includes the 1.4 Windows 3.11 skin, pixel icons, desktop shortcuts and optional
+Program Manager.
 
 **Live demo:** https://akido22.github.io/deskweb/
 
@@ -215,10 +218,14 @@ Browser UI shortcuts are listed in Settings.
 
 ## Status
 
-Current version: **1.4.0 «Amber» — Service Pack 1, part 1** — Windows 3.11
-skin, pixel icons, per-profile desktop shortcuts and optional Program Manager.
-It builds on the 1.3 Workspace UX (dark theme, touch/mobile, sounds and reduced
-motion, video, Calendar reminders, desktop wallpapers and compact taskbar). The
+Current version: **1.5.0 «Amber» — Service Pack 1, part 2** — Terminal 2.0:
+command registry with categories, aliases and permissions; `help`/`which`;
+local utilities (`head`, `tail`, `wc`, `grep`, `sort`, `fc`, `zip`, `unzip`)
+and system tools (`tasklist`/`ps`, `taskkill`, `start`/`open`, `df`, `mem`,
+`systeminfo`, `shutdown`, `reboot`); `.bat` scripts with background tasks; and
+the opt-in HTTP `ping` controlled by Settings → “Allow terminal network access”.
+This release completes Service Pack 1 and builds on 1.4 (Windows 3.11 skin,
+pixel icons, desktop shortcuts, Program Manager) and 1.3 (Workspace UX). The
 App SDK contract remains 1.1.0 (additive to v1); settings stay schema v3
-(`programManager` defaults to off) and existing data migrates/normalizes in
-place. Terminal 2.0 is planned for 1.5.0 (Service Pack 1, part 2).
+(`allowTerminalNetwork` and `programManager` default to off) and existing data
+migrates/normalizes in place.

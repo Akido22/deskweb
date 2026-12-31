@@ -121,7 +121,7 @@ export const coreNamespace: TranslationNamespace = {
     "wm.resize": "Resize",
     "main.shellHint": "Type 'exit' to power off DeskWeb.",
     "main.powerOffText":
-      "DeskWeb 1.4.0 «Amber»\n\nSystem halted.\nIt is now safe to close this tab.",
+      "DeskWeb 1.5.0 «Amber»\n\nSystem halted.\nIt is now safe to close this tab.",
     "main.powerOn": "Power on",
     "boot.pressF5": "Press F5 to retry.",
     "boot.retry": "Retry",
@@ -312,7 +312,7 @@ export const coreNamespace: TranslationNamespace = {
     "wm.resize": "Изменить размер",
     "main.shellHint": "Введите 'exit', чтобы выключить DeskWeb.",
     "main.powerOffText":
-      "DeskWeb 1.4.0 «Amber»\n\nСистема остановлена.\nТеперь вкладку можно закрыть.",
+      "DeskWeb 1.5.0 «Amber»\n\nСистема остановлена.\nТеперь вкладку можно закрыть.",
     "main.powerOn": "Включить",
     "boot.pressF5": "Нажмите F5 для повторной попытки.",
     "boot.retry": "Повторить",

@@ -238,7 +238,7 @@ describe("system commands", () => {
 
     io.output = "";
     await shell.executeLine("systeminfo");
-    expect(io.output).toContain("DeskWeb 1.4.0 «Amber» — system information");
+    expect(io.output).toContain("DeskWeb 1.5.0 «Amber» — system information");
     expect(io.output).toContain("Platform:");
     expect(io.output).toContain("Browser:");
     io.output = "";

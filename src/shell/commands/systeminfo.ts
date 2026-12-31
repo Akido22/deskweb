@@ -27,7 +27,7 @@ export const systeminfo: CommandHandler = async (ctx) => {
     rows.push(["Time zone", zone]);
   }
 
-  ctx.io.writeLine("DeskWeb 1.4.0 «Amber» — system information");
+  ctx.io.writeLine("DeskWeb 1.5.0 «Amber» — system information");
   const width = Math.max(...rows.map(([label]) => label.length));
   for (const [label, value] of rows) {
     ctx.io.writeLine(`  ${`${label}:`.padEnd(width + 1)} ${value}`);

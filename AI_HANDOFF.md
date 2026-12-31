@@ -1,4 +1,4 @@
-# AI Handoff — DeskWeb 1.4.0 «Amber»
+# AI Handoff — DeskWeb 1.5.0 «Amber»
 
 Ты — ИИ-разработчик, который продолжает проект DeskWeb. Этот файл можно
 использовать как готовый промт: он описывает, что уже сделано, как устроен
@@ -7,17 +7,16 @@
 Пользователь общается по-русски и предпочитает краткие отчёты. Код, имена
 файлов, команды и идентификаторы — на английском.
 
-> **Статус на 2026-12-31.** DeskWeb **1.4.0 «Amber» — Service Pack 1, часть 1**
-> выпущен: скин Windows 3.11, пиксельные SVG-иконки, ярлыки рабочего стола,
-> Program Manager, интеграция и доступность. Все 7 шагов вехи 1.4 выполнены;
-> тег `v1.4.0`, ветка `release/1.4.0-amber` и `main` запушены, GitHub Pages
-> показывает 1.4.0. App SDK остаётся 1.1.0 (additive к v1); экспериментальный
-> `SystemApi` получил optional-метод `createDesktopShortcut`. Terminal 2.0
-> (1.5, Service Pack 1, часть 2) в работе: в ветке `release/1.5.0-amber`
-> выполнены шаги 1–6 (реестр команд и метаданные; локальные файловые
-> утилиты; системные утилиты; `.bat`-скрипты и фоновые задачи; сеть и `ping`;
-> помощь, локализация и документация), шаг 7 (E2E и релиз) не начат. История
-> 1.3/1.2/1.1/1.0 и план 1.5–2.3 сохранены ниже и в `docs/ROADMAP.md`.
+> **Статус на 2026-12-31.** DeskWeb **1.5.0 «Amber» — Service Pack 1, часть 2**
+> выпущен: Terminal 2.0 — реестр команд с метаданными и правами, локальные
+> (`head`, `tail`, `wc`, `grep`, `sort`, `fc`, `zip`, `unzip`) и системные
+> (`tasklist`/`ps`, `taskkill`, `start`/`open`, `df`, `mem`, `systeminfo`,
+> `shutdown`, `reboot`) утилиты, `.bat`-скрипты с фоновыми задачами и `ping`
+> как opt-in HTTP-проба. Все 7 шагов вехи 1.5 выполнены, Service Pack 1
+> завершён; тег `v1.5.0`, ветка `release/1.5.0-amber` и `main` запушены,
+> GitHub Pages показывает 1.5.0. App SDK остаётся 1.1.0 (additive к v1), схема
+> настроек — v3 (`allowTerminalNetwork` — boolean, default false). История
+> 1.4/1.3/1.2/1.1/1.0 и план 1.6–2.3 сохранены ниже и в `docs/ROADMAP.md`.
 
 > Детали 1.1: формат/парсер — `docs/DAPP_FORMAT.md`, реестр и storage —
 > `docs/DAPP_REGISTRY.md`, права — `docs/DAPP_PERMISSIONS.md`, песочница и
@@ -708,6 +707,29 @@ Terminal 2.0 — Service Pack 1, часть 2. Скин Windows 3.11 и проч
   (41 файл), `pnpm build` — зелёный. Версия, CHANGELOG и тег не менялись;
   шаг 7 (E2E и релиз) не начат.
 
+- **Шаг 7 (E2E и релиз 1.5.0) — сделан.** В `scripts/verify-acceptance.mjs`
+  добавлен один компактный сценарий 1.5 (25 проверок): `start notepad` →
+  создание через Notepad UI файла `C:\PACK.BAT` (`@echo off`, `set`,
+  `if "%WHO%"=="amber"`, `if not exist`, `for %%i in (one,two) do`, `exit /b 0`)
+  → reload → `help` (категории Terminal 2.0), `help ping` (права `network`),
+  `which ps batch open` → `type PACK.BAT` → `call PACK.BAT` (`pack-ok`,
+  `no-nope`, `item=one/two`) → `start /b sleep 60` → `tasklist` (`task-1`,
+  `running`) → `taskkill task-1` → `tasklist` без задачи → `ping -c 1
+  example.com` отклонён с подсказкой → `allowTerminalNetwork` не включена →
+  reload → `.bat` снова выполняется, `ping` снова отклонён. `pnpm
+  verify:acceptance` — **405 проверок в Chromium и 405 в Firefox**; `pnpm
+  check` — 524 unit-теста (41 файл); `pnpm build` — зелёный; `pnpm verify:a11y`
+  — 32 проверки/7 экранов/0 axe; `pnpm verify:perf` — 7/7 (entry 30.90 kB
+  gzip, total JS 146.35 kB gzip, CSS 10.74 kB gzip, boot 501 ms, окна
+  3/4/6 ms); `pnpm verify:offline` — PASS. Версия 1.5.0 проставлена в коде,
+  тестах, скриптах и документации; README, CHANGELOG («Service Pack 1,
+  part 2»), ROADMAP, handoff, About, HARNESS_PROMPT, `*_SPEC.md`,
+  docs/PERFORMANCE, docs/CROSS_BROWSER, docs/ACCESSIBILITY,
+  docs/ARCHITECTURE обновлены. App SDK 1.1.0 и схема настроек v3 сохранены
+  (`allowTerminalNetwork` — boolean, default false). Создан аннотированный тег
+  `v1.5.0`; ветка, `main` и тег запушены, GitHub Pages проверен на 1.5.0.
+  1.5.0 завершает Service Pack 1.
+
 ## 1. Суть проекта
 
 DeskWeb — локальное ретро-«ОС» в браузере: BIOS-загрузка, DOS-shell,
@@ -717,15 +739,13 @@ DeskWeb — локальное ретро-«ОС» в браузере: BIOS-з�
 память).
 
 - Репозиторий: `D:\ProgramFiles\ProjectDir\LLMProjectDir\deskweb-os\deskweb`
-- Текущая ветка: `release/1.5.0-amber` (от тега `v1.4.0`); 1.4.0 «Amber» —
-  Service Pack 1, часть 1 — выпущена; 1.5 Terminal 2.0 (Service Pack 1,
-  часть 2) в работе: шаги 1–6 (реестр команд и метаданные; локальные файловые
-  утилиты; системные утилиты; `.bat`-скрипты и фоновые задачи; сеть и `ping`;
-  помощь, локализация и документация) выполнены, шаг 7 (E2E и релиз) не начат;
-  шаги и тестовая политика — в `docs/ROADMAP.md`
-- Последний релиз: тег `v1.4.0` (предыдущий — `v1.3.0`)
-- Версия: `1.4.0`; кодовое имя: `«Amber»`; App SDK 1.1.0 (additive к v1)
-- Ветка `main`: релиз 1.4.0 + GitHub Pages деплой + актуальный ROADMAP;
+- Текущая ветка: `release/1.5.0-amber` (от тега `v1.4.0`); 1.5.0 «Amber» —
+  Service Pack 1, часть 2 — выпущена (завершает SP1); все 7 шагов вехи 1.5
+  выполнены; шаги и тестовая политика — в `docs/ROADMAP.md`. Следующая веха —
+  1.6 «Витрина приложений».
+- Последний релиз: тег `v1.5.0` (предыдущий — `v1.4.0`)
+- Версия: `1.5.0`; кодовое имя: `«Amber»`; App SDK 1.1.0 (additive к v1)
+- Ветка `main`: релиз 1.5.0 + GitHub Pages деплой + актуальный ROADMAP;
 - Remote: `origin` = `https://github.com/Akido22/deskweb.git`; ветки и теги
   запушены. Демо: `https://akido22.github.io/deskweb/` (GitHub Pages,
   `.github/workflows/pages.yml`, `DESKWEB_BASE=/deskweb/`). PR-процесс пока не
@@ -779,6 +799,12 @@ boot → shell 507 ms, окна 4/4/8 ms); offline/PWA — PASS. GitHub Pages
 Firefox; 32 a11y-проверки (7 экранов, 0 axe); 7 perf-проверок в бюджете
 (entry 30.90 kB gzip, total JS 137.21 kB, CSS 10.74 kB, boot → shell 513 ms,
 окна 4/4/7 ms); offline/PWA — PASS. GitHub Pages показывает 1.4.0.
+
+Результат релиза 1.5.0: `pnpm check` — **524 unit-теста (41 файл)**,
+`pnpm build` — зелёный; **405 acceptance-проверок** в Chromium и 405 в Firefox;
+32 a11y-проверки (7 экранов, 0 axe); 7 perf-проверок в бюджете (entry
+30.90 kB gzip, total JS 146.35 kB, CSS 10.74 kB, boot → shell 501 ms, окна
+3/4/6 ms); offline/PWA — PASS. GitHub Pages показывает 1.5.0.
 
 Production/PWA:
 
@@ -1175,13 +1201,10 @@ store `backups`. При будущей схеме v4 зарегистрируй 
    `v1.2.0`, Pages проверен. Веха 1.3 «Workspace UX» завершена: 7/7 шагов,
    релиз 1.3.0 «Amber», тег `v1.3.0`, Pages проверен. Веха 1.4 «скин Windows
    3.11 (Service Pack 1, часть 1)» завершена: 7/7 шагов, релиз 1.4.0 «Amber»,
-   тег `v1.4.0`, Pages проверен. Текущая веха — 1.5 Terminal 2.0 (Service
-   Pack 1, часть 2): 7 шагов (раздел 1.5 ROADMAP), ветка
-   `release/1.5.0-amber` от `v1.4.0`; шаги 1–6 (реестр команд и метаданные;
-   локальные файловые утилиты; системные утилиты; `.bat`-скрипты и фоновые
-   задачи; сеть и `ping`; помощь, локализация и документация) выполнены, шаг 7
-   (E2E и релиз) не начат. Тестовая
-   политика — минимальная (1–2 unit-теста на шаг + один E2E в шаге 7). Далее
+   тег `v1.4.0`, Pages проверен. Веха 1.5 «Terminal 2.0 (Service Pack 1,
+   часть 2)» завершена: 7/7 шагов, релиз 1.5.0 «Amber», тег `v1.5.0`, Pages
+   проверен; Service Pack 1 завершён. Тестовая политика вехи 1.5 была
+   минимальной (1–2 unit-теста на шаг + один E2E в шаге 7). Далее
    1.6 «Витрина приложений», 1.7 локальные аккаунты и шифрование, 2.1–2.3
    Server Edition и синхронизация.
 

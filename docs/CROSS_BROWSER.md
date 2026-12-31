@@ -63,6 +63,25 @@ permissions в его context не нужны.
 `verify:offline` и `verify:perf` в CI идут на Chromium; Firefox-прогоны
 offline/a11y выполнялись локально (см. ниже).
 
+## Локальные результаты на 1.5.0
+
+Прогоны 2026-12-31, Windows, Node 24, headless Playwright:
+
+| Проверка | Chromium | Firefox |
+| --- | --- | --- |
+| `verify:acceptance` | 405 checks PASS | 405 checks PASS |
+| `verify:a11y` | 32 checks PASS, 7 экранов, 0 axe | не перепроверялось в этом цикле |
+| `verify:offline` | PASS | не перепроверялось в этом цикле |
+| `verify:perf` | 7 checks PASS (entry 30.90 kB gzip, total JS 146.35 kB gzip) | не входит в CI-бюджеты |
+
+Новый acceptance-блок 1.5 (25 проверок) проходит сценарий Service Pack 1,
+часть 2: `help`/`help ping`/`which` → создание `C:\PACK.BAT` через Notepad UI
+(`set`, `if`, `for`, переменные) → `call PACK.BAT` → `start /b sleep 60` виден
+в `tasklist` и останавливается `taskkill task-1` → `ping` отклонён без
+сетевого разрешения → reload, после которого `.bat` снова выполняется, а
+`ping` снова отклонён. Оба движка проходят без ошибок консоли/страницы;
+существующий блок 1.4 не менялся.
+
 ## Локальные результаты на 1.4.0
 
 Прогоны 2026-12-31, Windows, Node 24, headless Playwright:
