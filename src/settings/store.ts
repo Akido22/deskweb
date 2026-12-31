@@ -40,6 +40,8 @@ export interface DeskwebSettings {
   compactTaskbar: boolean;
   /** Use the Windows 3.11 Program Manager shell instead of desktop icons/taskbar. */
   programManager: boolean;
+  /** Allow shell commands with the network permission (e.g. ping) to use fetch. */
+  allowTerminalNetwork: boolean;
 }
 
 export const SETTINGS_STORAGE_KEY = "deskweb.settings.v3";
@@ -128,6 +130,7 @@ export const DEFAULT_SETTINGS: DeskwebSettings = {
   reducedMotion: false,
   compactTaskbar: false,
   programManager: false,
+  allowTerminalNetwork: false,
 };
 
 export interface ThemeDefinition {
@@ -513,6 +516,10 @@ export function normalizeSettings(value: unknown): DeskwebSettings {
     typeof value["programManager"] === "boolean"
       ? value["programManager"]
       : DEFAULT_SETTINGS.programManager;
+  const allowTerminalNetwork =
+    typeof value["allowTerminalNetwork"] === "boolean"
+      ? value["allowTerminalNetwork"]
+      : DEFAULT_SETTINGS.allowTerminalNetwork;
 
   return {
     version: SETTINGS_SCHEMA_VERSION,
@@ -529,6 +536,7 @@ export function normalizeSettings(value: unknown): DeskwebSettings {
     reducedMotion,
     compactTaskbar,
     programManager,
+    allowTerminalNetwork,
   };
 }
 

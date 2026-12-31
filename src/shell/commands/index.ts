@@ -25,6 +25,7 @@ import { mkdir } from "./mkdir";
 import { mem } from "./mem";
 import { more } from "./more";
 import { paste } from "./paste";
+import { ping } from "./ping";
 import { move } from "./move";
 import { CommandRegistry, type CommandDefinition } from "./registry";
 import { ren } from "./ren";
@@ -100,6 +101,7 @@ export const commands: Readonly<Record<string, CommandHandler>> = {
   reboot,
   call,
   sleep,
+  ping,
 };
 
 function createRegistry(): CommandRegistry {

@@ -62,6 +62,11 @@ export const settingsNamespace: TranslationNamespace = {
       "Disable window animations and other motion effects, regardless of the system setting.",
     "settings.status.reducedMotionOn": "Reduced motion: enabled.",
     "settings.status.reducedMotionOff": "Reduced motion: disabled.",
+    "settings.allowTerminalNetwork": "Allow terminal network access",
+    "settings.allowTerminalNetwork.help":
+      "Lets commands with the network permission, such as ping, send HTTP requests. Off by default; nothing is sent while it is off.",
+    "settings.status.networkOn": "Terminal network access: enabled.",
+    "settings.status.networkOff": "Terminal network access: disabled.",
     "settings.installApp": "Install app",
     "settings.install": "Install DeskWeb",
     "settings.installed": "Installed",
@@ -302,6 +307,11 @@ export const settingsNamespace: TranslationNamespace = {
       "Отключить анимации окон и другие эффекты движения независимо от системной настройки.",
     "settings.status.reducedMotionOn": "Уменьшение движения: включено.",
     "settings.status.reducedMotionOff": "Уменьшение движения: выключено.",
+    "settings.allowTerminalNetwork": "Разрешить терминалу доступ к сети",
+    "settings.allowTerminalNetwork.help":
+      "Разрешает командам с правом network (например, ping) отправлять HTTP-запросы. По умолчанию выключено; пока опция выключена, запросы не отправляются.",
+    "settings.status.networkOn": "Сетевой доступ из терминала: включён.",
+    "settings.status.networkOff": "Сетевой доступ из терминала: выключен.",
     "settings.installApp": "Установка приложения",
     "settings.install": "Установить DeskWeb",
     "settings.installed": "Установлено",

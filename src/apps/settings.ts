@@ -501,6 +501,27 @@ function createSettingsView(ctx: AppContext): AppInstance {
     createHelp(t("settings.reducedMotion.help")),
   );
 
+  const networkToggle = make(
+    "input",
+    "settings-network-toggle",
+  ) as HTMLInputElement;
+  networkToggle.type = "checkbox";
+  networkToggle.checked = settings.allowTerminalNetwork;
+  networkToggle.addEventListener("change", () => {
+    applyChange(
+      { allowTerminalNetwork: networkToggle.checked },
+      networkToggle.checked
+        ? t("settings.status.networkOn")
+        : t("settings.status.networkOff"),
+    );
+  });
+  const networkLabel = make("label", "settings-check-label");
+  networkLabel.append(networkToggle, t("settings.allowTerminalNetwork"));
+  system.append(
+    networkLabel,
+    createHelp(t("settings.allowTerminalNetwork.help")),
+  );
+
   // Installability is captured by the PWA controller in main.ts. Settings
   // only reflects the current state and offers the browser prompt.
   const installControl = make("div", "settings-install");
@@ -1494,6 +1515,7 @@ function createSettingsView(ctx: AppContext): AppInstance {
     sessionToggle.checked = settings.restoreSession;
     soundsToggle.checked = settings.sounds;
     reducedMotionToggle.checked = settings.reducedMotion;
+    networkToggle.checked = settings.allowTerminalNetwork;
     compactTaskbarToggle.checked = settings.compactTaskbar;
     programManagerToggle.checked = settings.programManager;
     languageSelect.value = settings.language;

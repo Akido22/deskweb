@@ -1,5 +1,6 @@
 import { AppRegistryImpl, type AppRegistry } from "../kernel/apps";
 import { t } from "../i18n";
+import { isCommandPermissionGranted } from "../shell/permissions";
 import { Shell } from "../shell/shell";
 import { DomTerminalIO } from "../shell/terminalio";
 import { IndexedDbVfs, MemoryVfs, type Vfs } from "../vfs";
@@ -344,6 +345,7 @@ class BootSession {
       io,
       apps,
       mode: "fullscreen",
+      permissionCheck: isCommandPermissionGranted,
     });
     shell = createdShell;
     io.refreshPrompt();

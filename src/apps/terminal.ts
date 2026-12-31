@@ -1,5 +1,6 @@
 import type { AppDefinition } from "../kernel/apps";
 import { t } from "../i18n";
+import { isCommandPermissionGranted } from "../shell/permissions";
 import { Shell } from "../shell/shell";
 import { WindowTerminalIO } from "../shell/terminalio";
 
@@ -44,6 +45,7 @@ export const terminalApp: AppDefinition = {
       io,
       apps: ctx.apps,
       system: ctx.system,
+      permissionCheck: isCommandPermissionGranted,
       mode: "windowed",
       requestExit: () => {
         ctx.window.close();

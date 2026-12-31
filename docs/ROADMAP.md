@@ -9,8 +9,8 @@
 пиксельные SVG-иконки, ярлыки рабочего стола и Program Manager завершены, все
 7 шагов выполнены. В рабочей ветке 1.5 (`release/1.5.0-amber`) выполнены шаги
 1–4 — реестр команд и метаданные, локальные файловые утилиты, системные
-утилиты, `.bat`-скрипты и фоновые задачи; шаги 5–7 не начаты. Ниже — история
-0.10–1.4 и
+утилиты, `.bat`-скрипты и фоновые задачи; выполнен шаг 5 — сеть и `ping`
+(HTTP-проба, opt-in); шаги 6–7 не начаты. Ниже — история 0.10–1.4 и
 план 1.5–2.3, включая безопасность, аккаунты, синхронизацию и редакции
 Home/Station/Server.
 
@@ -910,10 +910,10 @@ part 1), ROADMAP, handoff, About, HARNESS_PROMPT, `*_SPEC.md` и отчёты
 
 ### 1.5 — Terminal 2.0 (SP1, часть 2)
 
-Статус: шаги 1–4 выполнены (реестр команд и метаданные; локальные файловые
-утилиты; системные утилиты; `.bat`-скрипты и фоновые задачи), шаги 5–7 не
-начаты. Ветка `release/1.5.0-amber` (от `v1.4.0`). Оценка 6–8 рабочих дней,
-цель 18.03.2027.
+Статус: шаги 1–5 выполнены (реестр команд и метаданные; локальные файловые
+утилиты; системные утилиты; `.bat`-скрипты и фоновые задачи; сеть и `ping`),
+шаги 6–7 не начаты. Ветка `release/1.5.0-amber` (от `v1.4.0`). Оценка 6–8
+рабочих дней, цель 18.03.2027.
 
 **Тестовая политика вехи — минимальная.** На шаг не больше 1–2 сфокусированных
 unit-тестов на критичный инвариант/регрессию; без тестов на тривиальный UI и
@@ -1070,6 +1070,35 @@ running/completed/failed/stopped, до 8 одновременно и до 32 х�
 лимиты шагов/глубины, а также `start /b` → `tasklist` → `taskkill` для
 running/completed задач. `pnpm check` — 522 unit-теста (40 файлов), `pnpm build`
 — зелёный. Версия, CHANGELOG и тег не менялись; шаг 5 не начат.
+
+**Статус шага 5: реализовано.** `DeskwebSettings.allowTerminalNetwork` (boolean,
+default `false`) добавлен в `deskweb.settings.v3` без смены схемы и
+нормализуется как булев флаг; `SETTINGS_CHANGED_EVENT` применяет его на лету.
+Settings → System: чекбокс `.settings-network-toggle` с EN/RU-подписями
+(«Allow terminal network access» / «Разрешить терминалу доступ к сети»),
+пояснением и статусами. `src/shell/permissions.ts` получил
+`isCommandPermissionGranted(permission)`, читающий `loadSettings()` на каждой
+проверке; он передан как `permissionCheck` в полноэкранный shell (`boot.ts`) и в
+оконный Terminal (`apps/terminal.ts`). Без настройки команда с правом `network`
+отклоняется до вызова обработчика: `Access denied: ping requires network access.
+Enable "Allow terminal network access" in Settings.` (код 1), `fetch` не
+вызывается. `ping [-c count] [-w timeout_ms] <host|url>` (`permissions:
+["network"]`, категория «Network», `completion.options: ["-c", "-w"]`) —
+HTTP-проба: только `http://`/`https://` (без схемы подставляется `https://`,
+иные схемы отклоняются), GET `fetch` с `cache: "no-store"`, `mode: "cors"`,
+`redirect: "follow"`; на каждую пробу свой `AbortController`-таймаут
+(по умолчанию 5000 мс, допустимо 100–30000), `-c` от 1 до 10 (по умолчанию 4),
+интервал 1000 мс. Вывод: `HTTP ping, not ICMP: <url>`, `Reply from <url>: HTTP
+<status>, time=<n> ms`, `Request timed out after <n> ms`, `Request failed:
+network error or CORS blocked (<message>)`, затем статистика `Sent = …, received
+= …, lost = … (…% loss)` и min/max/avg; код 0 при хотя бы одном ответе, иначе 1.
+Прерывание `AbortSignal` (фоновый `start /b ping …` останавливается `taskkill`)
+прекращает серию. ICMP и сокеты не используются. Добавлены EN/RU-ключи
+`settings.allowTerminalNetwork*` и `settings.status.network*`. Unit-тесты
+`tests/ping.test.ts` (2) покрывают запрет до включения настройки, успешный замер
+через стаб `fetch`, а также таймаут, CORS/сетевую ошибку, не-HTTP цель и
+валидацию аргументов. `pnpm check` — 524 unit-теста (41 файл), `pnpm build` —
+зелёный. Версия, CHANGELOG и тег не менялись; шаг 6 не начат.
 
 ### 1.6 — Витрина приложений
 

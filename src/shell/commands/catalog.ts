@@ -297,6 +297,15 @@ export const COMMAND_METADATA: readonly CommandMetadata[] = [
     usage: "sleep <seconds>",
     category: "scripts",
   },
+  // Network
+  {
+    name: "ping",
+    summary: "Measure HTTP round-trip time (HTTP ping, not ICMP)",
+    usage: "ping [-c count] [-w timeout_ms] <host|url>",
+    category: "network",
+    permissions: ["network"],
+    completion: { args: "none", options: ["-c", "-w"] },
+  },
   // Applications and windows
   {
     name: "run",
