@@ -57,7 +57,7 @@ async function search(
 export const findCommand: CommandHandler = async (ctx, args) => {
   const rawPattern = args[0];
   if (rawPattern === undefined || rawPattern.length === 0) {
-    writeUsage(ctx, "find", "<pattern> [path]");
+    writeUsage(ctx, "find");
     return 1;
   }
   const pattern = rawPattern.toLowerCase();

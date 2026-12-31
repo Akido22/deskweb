@@ -28,11 +28,20 @@ export function writeVfsError(ctx: ShellContext, error: VfsError): void {
   ctx.io.writeLine(formatVfsError(error));
 }
 
-/** Write the standard usage line for a command with missing arguments. */
+/**
+ * Write the standard usage line for a command with missing arguments. The
+ * text comes from the command registry; `fallbackArgs` is only used for a
+ * command that has no registry entry.
+ */
 export function writeUsage(
   ctx: ShellContext,
   command: string,
-  args: string,
+  fallbackArgs?: string,
 ): void {
-  ctx.io.writeLine(`Usage: ${command} ${args}`.trimEnd());
+  const definition = ctx.registry.get(command);
+  if (definition !== undefined) {
+    ctx.io.writeLine(`Usage: ${definition.usage}`);
+    return;
+  }
+  ctx.io.writeLine(`Usage: ${command} ${fallbackArgs ?? ""}`.trimEnd());
 }

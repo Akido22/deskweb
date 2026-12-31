@@ -3,7 +3,7 @@ import { writeUsage, writeVfsError } from "../format";
 
 export const copy: CommandHandler = async (ctx, args) => {
   if (args.length !== 2) {
-    writeUsage(ctx, "copy", "<src> <dst>");
+    writeUsage(ctx, "copy");
     return 1;
   }
   const src = args[0] ?? "";

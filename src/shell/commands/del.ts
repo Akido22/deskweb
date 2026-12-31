@@ -5,7 +5,7 @@ import { moveToRecycle } from "../../vfs/recycle";
 export const del: CommandHandler = async (ctx, args) => {
   const target = args[0];
   if (target === undefined) {
-    writeUsage(ctx, "del", "<file>");
+    writeUsage(ctx, "del");
     return 1;
   }
 

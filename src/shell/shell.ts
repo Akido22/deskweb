@@ -1,7 +1,13 @@
 import type { AppRegistry } from "../kernel/apps";
 import { ROOT_PATH, type Vfs } from "../vfs";
-import { getCommand, getCommandNames } from "./commands";
+import { defaultCommandRegistry } from "./commands";
+import type {
+  CommandDefinition,
+  CommandPermission,
+  CommandRegistry,
+} from "./commands/registry";
 import { CommandHistory } from "./history";
+import { permissionDeniedMessage } from "./permissions";
 import { parseLine, type ParsedCommand, type ParseError } from "./parser";
 import { loadShellState, saveShellState } from "./state";
 import type { KeyEvent, TerminalIO } from "./terminalio";
@@ -31,6 +37,10 @@ export interface ShellContext {
   variables: Map<string, string>;
   /** Command aliases shared through persisted shell state; names are lowercase. */
   aliases: Map<string, string>;
+  /** Command metadata and handlers used to resolve and run commands. */
+  registry: CommandRegistry;
+  /** Whether the user granted a permission declared by a command. */
+  hasPermission(permission: CommandPermission): boolean;
 }
 
 export interface ShellStartOptions {
@@ -46,6 +56,13 @@ export interface ShellOptions {
   mode?: ShellMode;
   requestWinMode?: () => void;
   requestExit?: () => void;
+  /** Command registry to use instead of the built-in one. */
+  registry?: CommandRegistry;
+  /**
+   * Permission gate consulted before a command that declares permissions
+   * runs. The default denies every permission.
+   */
+  permissionCheck?: (permission: CommandPermission) => boolean;
 }
 
 type ResolvedCommand =
@@ -136,6 +153,8 @@ export class Shell {
       requestExit: options.requestExit ?? (() => undefined),
       variables,
       aliases,
+      registry: options.registry ?? defaultCommandRegistry,
+      hasPermission: options.permissionCheck ?? (() => false),
     };
   }
 
@@ -244,23 +263,27 @@ export class Shell {
     const token = line.slice(tokenStart);
     const beforeToken = line.slice(0, tokenStart).trim();
 
+    // First word: canonical command names, registry aliases and user aliases.
     if (beforeToken.length === 0) {
-      const prefix = token.toLowerCase();
-      const names = Array.from(
-        new Set([...getCommandNames(), ...this.context.aliases.keys()]),
-      ).sort();
-      const matches = names.filter((name) => name.startsWith(prefix));
-      if (matches.length === 1) {
-        return `${line.slice(0, tokenStart)}${matches[0]} `;
-      }
-      if (matches.length > 1) {
-        this.context.io.writeLine(matches.join("  "));
-        const shared = commonPrefix(matches);
-        if (shared.length > prefix.length) {
-          return `${line.slice(0, tokenStart)}${shared}`;
-        }
-      }
+      return this.completeWords(line, tokenStart, this.completionNames());
+    }
+
+    // Later words: the completion kind comes from the command registry.
+    const commandName = beforeToken.split(/\s+/)[0]?.toLowerCase() ?? "";
+    const completion = this.context.registry.get(commandName)?.completion;
+    if (
+      token.startsWith("-") &&
+      completion?.options !== undefined &&
+      completion.options.length > 0
+    ) {
+      return this.completeWords(line, tokenStart, completion.options);
+    }
+    const kind = completion?.args ?? "path";
+    if (kind === "none") {
       return line;
+    }
+    if (kind === "command") {
+      return this.completeWords(line, tokenStart, this.completionNames());
     }
 
     const lastBackslash = token.lastIndexOf("\\");
@@ -288,8 +311,10 @@ export class Shell {
     }
 
     const loweredPrefix = basePrefix.toLowerCase();
-    const matches = entriesResult.value.filter((entry) =>
-      entry.name.toLowerCase().startsWith(loweredPrefix),
+    const matches = entriesResult.value.filter(
+      (entry) =>
+        entry.name.toLowerCase().startsWith(loweredPrefix) &&
+        (kind !== "directory" || entry.type === "dir"),
     );
     if (matches.length === 0) {
       return line;
@@ -311,6 +336,40 @@ export class Shell {
     }
     const prefix = hasSeparator ? token.slice(0, separatorIndex + 1) : "";
     return `${line.slice(0, tokenStart)}${prefix}${match.name} `;
+  }
+
+  /** Command names and aliases offered in the first word and by `help`/`which`-style arguments. */
+  private completionNames(): string[] {
+    return Array.from(
+      new Set([
+        ...this.context.registry.completionNames(),
+        ...this.context.aliases.keys(),
+      ]),
+    ).sort();
+  }
+
+  /** Complete one word from a flat candidate list, printing ambiguous matches. */
+  private completeWords(
+    line: string,
+    tokenStart: number,
+    candidates: readonly string[],
+  ): string {
+    const token = line.slice(tokenStart);
+    const prefix = token.toLowerCase();
+    const matches = candidates.filter((candidate) =>
+      candidate.toLowerCase().startsWith(prefix),
+    );
+    if (matches.length === 1) {
+      return `${line.slice(0, tokenStart)}${matches[0]} `;
+    }
+    if (matches.length > 1) {
+      this.context.io.writeLine(matches.join("  "));
+      const shared = commonPrefix(matches);
+      if (shared.length > prefix.length) {
+        return `${line.slice(0, tokenStart)}${shared}`;
+      }
+    }
+    return line;
   }
 
   private readonly handleLine = (line: string): void => {
@@ -520,11 +579,17 @@ export class Shell {
     }
     const effective = prepared.command;
 
-    const handler = getCommand(effective.name);
-    if (!handler) {
+    const definition = this.context.registry.get(effective.name);
+    if (!definition) {
       this.context.io.writeLine(`Bad command or file name: ${effective.name}`);
       return 1;
     }
+    const denial = this.permissionDenial(definition);
+    if (denial !== undefined) {
+      this.context.io.writeLine(denial);
+      return 1;
+    }
+    const handler = definition.handler;
 
     if (effective.redirect === undefined) {
       return this.invokeHandler(
@@ -566,13 +631,19 @@ export class Shell {
       }
       const effective = prepared.command;
 
-      const handler = getCommand(effective.name);
-      if (!handler) {
+      const definition = this.context.registry.get(effective.name);
+      if (!definition) {
         this.context.io.writeLine(
           `Bad command or file name: ${effective.name}`,
         );
         return 1;
       }
+      const denial = this.permissionDenial(definition);
+      if (denial !== undefined) {
+        this.context.io.writeLine(denial);
+        return 1;
+      }
+      const handler = definition.handler;
 
       const isLast = index === stages.length - 1;
       if (isLast && effective.redirect === undefined) {
@@ -607,6 +678,15 @@ export class Shell {
     }
 
     return lastExit;
+  }
+
+  private permissionDenial(definition: CommandDefinition): string | undefined {
+    for (const permission of definition.permissions ?? []) {
+      if (!this.context.hasPermission(permission)) {
+        return permissionDeniedMessage(definition.name, permission);
+      }
+    }
+    return undefined;
   }
 
   private async invokeHandler(

@@ -1,44 +1,61 @@
-import type { CommandHandler } from "../shell";
+import type { CommandHandler, ShellContext } from "../shell";
+import { COMMAND_CATEGORY_TITLES, type CommandDefinition } from "./registry";
 
-const HELP_LINES = [
-  "DeskWeb 1.4.0 «Amber» shell commands:",
-  "  help                 Show this help",
-  "  cls                  Clear the screen",
-  "  ver                  Show the DeskWeb version",
-  "  about                About DeskWeb and README.TXT",
-  "  exit                 Close Terminal, or power off the fullscreen shell",
-  "  dir [path]           List directory contents",
-  "  cd [path]            Change or print the current directory",
-  "  mkdir <path>         Create a directory",
-  "  type <file>          Print a file",
-  "  echo <text...>       Print text (supports > redirect)",
-  "  del <file>           Move a file to the Recycle Bin",
-  "  copy <src> <dst>     Copy a file",
-  "  move <src> <dst>     Move a file",
-  "  clip [copy|cut <path>|clear] Shared file clipboard (also used by File Manager)",
-  "  paste [directory]    Paste the shared file clipboard into a directory",
-  "  ren <src> <dst>      Rename or move a file/folder",
-  "  tree [path]          Show a recursive directory tree (limited)",
-  "  more <file>          Print a file or pipe input (-- More -- every 20 lines)",
-  "  find <pattern> [path] Search names recursively (case-insensitive substring)",
-  "  date                 Show the current date",
-  "  time                 Show the current time",
-  "  set [NAME[=value]]   Show or set environment variables (%NAME%)",
-  "  alias [NAME=command] Show or define command aliases",
-  "  unalias <name>       Remove a command alias",
-  "  history [pattern]    Show command history, optionally filtered",
-  "  run <app> [args...]  Start an application (GUI mode)",
-  "  win                  Switch to the GUI",
-  "  exportfs [file]      Export the VFS as JSON",
-  "  importfs <file>      Import a VFS JSON file",
-  "",
-  "Operators: ; (next), && (if previous succeeded), | (pipe), > (redirect)",
-  "Variables and aliases are saved for future sessions; CD follows the current directory.",
-];
+const TITLE = "DeskWeb 1.4.0 «Amber» shell commands:";
 
-export const help: CommandHandler = async (ctx) => {
-  for (const line of HELP_LINES) {
-    ctx.io.writeLine(line);
+function writeCommandDetails(
+  ctx: ShellContext,
+  requested: string,
+  definition: CommandDefinition,
+): void {
+  ctx.io.writeLine(definition.usage);
+  ctx.io.writeLine(`  ${definition.summary}`);
+  ctx.io.writeLine("");
+  if (ctx.registry.isAlias(requested)) {
+    ctx.io.writeLine(`Alias:       ${requested} -> ${definition.name}`);
   }
+  ctx.io.writeLine(
+    `Category:    ${COMMAND_CATEGORY_TITLES[definition.category]}`,
+  );
+  ctx.io.writeLine(`Aliases:     ${definition.aliases?.join(", ") || "none"}`);
+  ctx.io.writeLine(
+    `Permissions: ${definition.permissions?.join(", ") || "none"}`,
+  );
+}
+
+export const help: CommandHandler = async (ctx, args) => {
+  const requested = args[0];
+  if (requested !== undefined) {
+    const name = requested.toLowerCase();
+    const definition = ctx.registry.get(name);
+    if (definition === undefined) {
+      ctx.io.writeLine(`Unknown command: ${requested}`);
+      return 1;
+    }
+    writeCommandDetails(ctx, name, definition);
+    return 0;
+  }
+
+  ctx.io.writeLine(TITLE);
+  for (const group of ctx.registry.groups()) {
+    const width = Math.max(
+      ...group.commands.map((command) => command.usage.length),
+    );
+    ctx.io.writeLine("");
+    ctx.io.writeLine(`${COMMAND_CATEGORY_TITLES[group.category]}:`);
+    for (const command of group.commands) {
+      ctx.io.writeLine(`  ${command.usage.padEnd(width)}  ${command.summary}`);
+    }
+  }
+  ctx.io.writeLine("");
+  ctx.io.writeLine(
+    "Type 'help <command>' for usage, category, aliases and permissions.",
+  );
+  ctx.io.writeLine(
+    "Operators: ; (next), && (if previous succeeded), | (pipe), > (redirect)",
+  );
+  ctx.io.writeLine(
+    "Variables and aliases are saved for future sessions; CD follows the current directory.",
+  );
   return 0;
 };

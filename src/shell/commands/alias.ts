@@ -1,5 +1,6 @@
 import type { CommandHandler, ShellContext } from "../shell";
 import { parseLine } from "../parser";
+import { writeUsage } from "../format";
 
 const ALIAS_NAME_PATTERN = /^[A-Za-z][A-Za-z0-9_.-]*$/;
 const RESERVED_ALIASES = new Set(["alias", "unalias"]);
@@ -47,7 +48,7 @@ export const aliasCommand: CommandHandler = async (ctx, args) => {
     return 1;
   }
   if (value.length === 0) {
-    ctx.io.writeLine("Usage: alias <name>=<command>");
+    writeUsage(ctx, "alias");
     return 1;
   }
 

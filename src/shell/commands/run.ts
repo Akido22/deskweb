@@ -14,7 +14,7 @@ const LEGACY_RUNNABLE_APPS = new Set([
 export const run: CommandHandler = async (ctx, args) => {
   const requested = args[0];
   if (requested === undefined) {
-    writeUsage(ctx, "run", "<app> [args...]");
+    writeUsage(ctx, "run");
     return 1;
   }
 

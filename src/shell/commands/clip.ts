@@ -28,13 +28,13 @@ export const clip: CommandHandler = async (ctx, args) => {
   }
 
   if (action !== "copy" && action !== "cut") {
-    writeUsage(ctx, "clip", "[copy <path>|cut <path>|clear]");
+    writeUsage(ctx, "clip");
     return 1;
   }
 
   const target = args[1];
   if (target === undefined) {
-    writeUsage(ctx, "clip", "[copy <path>|cut <path>|clear]");
+    writeUsage(ctx, "clip");
     return 1;
   }
   const normalized = ctx.vfs.normalize(target, ctx.cwd);

@@ -13,8 +13,9 @@
 > тег `v1.4.0`, ветка `release/1.4.0-amber` и `main` запушены, GitHub Pages
 > показывает 1.4.0. App SDK остаётся 1.1.0 (additive к v1); экспериментальный
 > `SystemApi` получил optional-метод `createDesktopShortcut`. Terminal 2.0
-> (1.5, Service Pack 1, часть 2) не затрагивался. История 1.3/1.2/1.1/1.0 и
-> план 1.5–2.3 сохранены ниже и в `docs/ROADMAP.md`.
+> (1.5, Service Pack 1, часть 2) в работе: в ветке `release/1.5.0-amber`
+> выполнен шаг 1 (реестр команд и метаданные), шаги 2–7 не начаты. История
+> 1.3/1.2/1.1/1.0 и план 1.5–2.3 сохранены ниже и в `docs/ROADMAP.md`.
 
 > Детали 1.1: формат/парсер — `docs/DAPP_FORMAT.md`, реестр и storage —
 > `docs/DAPP_REGISTRY.md`, права — `docs/DAPP_PERMISSIONS.md`, песочница и
@@ -597,6 +598,34 @@ Service Pack 1, часть 1: скин Windows 3.11. Terminal 2.0 относит
   `main` и тег запушены, GitHub Pages показывает 1.4.0. Критерий готовности
   1.4 выполнен; Terminal 2.0 (1.5) не начат.
 
+## 0.5. Прогресс вехи 1.5 (ветка `release/1.5.0-amber`)
+
+Terminal 2.0 — Service Pack 1, часть 2. Скин Windows 3.11 и прочие функции
+1.4 не трогаются. Тестовая политика — минимальная: 1–2 unit-теста на шаг,
+один компактный E2E — только в шаге 7.
+
+- **Шаг 1 (реестр команд и метаданные) — сделан.** `src/shell/commands/registry.ts`
+  — `CommandMetadata`/`CommandDefinition` (`name`, `aliases`, `summary`,
+  `usage`, `category`, `permissions`, `completion`), `CommandCatalog` и
+  `CommandRegistry` (валидация имён/дублей, `get`/`resolveName`/`isAlias`,
+  `names`/`aliasNames`/`completionNames`, `groups` по категориям).
+  `src/shell/commands/catalog.ts` — единственный источник метаданных всех
+  встроенных команд; `index.ts` связывает метаданные с обработчиками
+  (`commands`), сохраняет старые экспорты `commands`/`getCommand`/
+  `getCommandNames` и добавляет `getCommandDefinition`/`commandRegistry`.
+  `help` группирует команды по категориям, `help <cmd>` печатает usage,
+  категорию, алиасы и права; `which` добавлен как потребитель реестра
+  (`which <cmd...>`, алиасы реестра и пользователя); `writeUsage` берёт текст
+  из `usage` метаданных; Tab-дополнение берёт имена/алиасы из реестра, а вид
+  аргумента — из `completion` (`path` по умолчанию, `directory`, `command`,
+  `none`, `options` для слов на `-`). `Shell` проверяет объявленные
+  `permissions` перед вызовом обработчика в одиночной команде и в каждом звене
+  пайпа через `ShellOptions.permissionCheck` (по умолчанию всё запрещено;
+  сейчас ни одна команда не объявляет прав — `network` подключится в шаге 5);
+  отказ печатает `src/shell/permissions.ts`. 2 unit-теста
+  (`tests/command-registry.test.ts`): `pnpm check` — 516 unit-тестов (37 файлов),
+  `pnpm build` — зелёный. Версия, CHANGELOG и тег не менялись; шаг 2 не начат.
+
 ## 1. Суть проекта
 
 DeskWeb — локальное ретро-«ОС» в браузере: BIOS-загрузка, DOS-shell,
@@ -608,7 +637,8 @@ DeskWeb — локальное ретро-«ОС» в браузере: BIOS-з�
 - Репозиторий: `D:\ProgramFiles\ProjectDir\LLMProjectDir\deskweb-os\deskweb`
 - Текущая ветка: `release/1.5.0-amber` (от тега `v1.4.0`); 1.4.0 «Amber» —
   Service Pack 1, часть 1 — выпущена; 1.5 Terminal 2.0 (Service Pack 1,
-  часть 2) ещё не начата, шаги и тестовая политика — в `docs/ROADMAP.md`
+  часть 2) в работе: шаг 1 (реестр команд и метаданные) выполнен, шаги 2–7 не
+  начаты; шаги и тестовая политика — в `docs/ROADMAP.md`
 - Последний релиз: тег `v1.4.0` (предыдущий — `v1.3.0`)
 - Версия: `1.4.0`; кодовое имя: `«Amber»`; App SDK 1.1.0 (additive к v1)
 - Ветка `main`: релиз 1.4.0 + GitHub Pages деплой + актуальный ROADMAP;
@@ -836,8 +866,9 @@ service worker; offline-режим после первой загрузки по
   File System Access), `archive.ts` (ZIP/TAR import/export), `history.ts`
   (история версий), рекурсивные copy/move и transfer-progress в `memory.ts` /
   `idb.ts`, recycle-хранилище, реестр миграций снапшотов.
-- `src/shell/` — парсер, команды, история, `TerminalIO`, completion, clipboard,
-  `state.ts` (сохранённые env/aliases).
+- `src/shell/` — парсер, команды и реестр команд с метаданными/правами
+  (`commands/registry.ts`, `commands/catalog.ts`, `permissions.ts`), история,
+  `TerminalIO`, completion, clipboard, `state.ts` (сохранённые env/aliases).
 - `src/wm/` — окна, desktop, taskbar, Start menu, layout, контекстные меню,
   toasts, переключение окон, snapping.
 - `src/apps/` — реализации приложений; `index.ts` регистрирует их.
@@ -1058,9 +1089,10 @@ store `backups`. При будущей схеме v4 зарегистрируй 
    `v1.2.0`, Pages проверен. Веха 1.3 «Workspace UX» завершена: 7/7 шагов,
    релиз 1.3.0 «Amber», тег `v1.3.0`, Pages проверен. Веха 1.4 «скин Windows
    3.11 (Service Pack 1, часть 1)» завершена: 7/7 шагов, релиз 1.4.0 «Amber»,
-   тег `v1.4.0`, Pages проверен. Следующая веха — 1.5 Terminal 2.0 (Service
-   Pack 1, часть 2): разбита на 7 шагов (раздел 1.5 ROADMAP), работа ещё не
-   начата; ветка `release/1.5.0-amber` создана от `v1.4.0`. Тестовая
+   тег `v1.4.0`, Pages проверен. Текущая веха — 1.5 Terminal 2.0 (Service
+   Pack 1, часть 2): 7 шагов (раздел 1.5 ROADMAP), ветка
+   `release/1.5.0-amber` от `v1.4.0`; шаг 1 (реестр команд и метаданные)
+   выполнен, шаги 2–7 не начаты. Тестовая
    политика — минимальная (1–2 unit-теста на шаг + один E2E в шаге 7). Далее
    1.6 «Витрина приложений», 1.7 локальные аккаунты и шифрование, 2.1–2.3
    Server Edition и синхронизация.

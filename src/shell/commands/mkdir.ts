@@ -4,7 +4,7 @@ import { writeUsage, writeVfsError } from "../format";
 export const mkdir: CommandHandler = async (ctx, args) => {
   const target = args[0];
   if (target === undefined) {
-    writeUsage(ctx, "mkdir", "<name>");
+    writeUsage(ctx, "mkdir");
     return 1;
   }
 

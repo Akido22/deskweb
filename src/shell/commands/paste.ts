@@ -16,7 +16,7 @@ async function resolveDestination(
   args: string[],
 ): Promise<string | null> {
   if (args.length > PASTE_MAX_ARGS) {
-    writeUsage(ctx, "paste", "[directory]");
+    writeUsage(ctx, "paste");
     return null;
   }
   const target = args[0];

@@ -1,6 +1,7 @@
 import type { CommandHandler } from "../shell";
 import { about } from "./about";
 import { aliasCommand } from "./alias";
+import { COMMAND_METADATA } from "./catalog";
 import { cd } from "./cd";
 import { cls } from "./cls";
 import { clip } from "./clip";
@@ -19,6 +20,7 @@ import { mkdir } from "./mkdir";
 import { more } from "./more";
 import { paste } from "./paste";
 import { move } from "./move";
+import { CommandRegistry, type CommandDefinition } from "./registry";
 import { ren } from "./ren";
 import { run } from "./run";
 import { setCommand } from "./set";
@@ -27,8 +29,10 @@ import { tree } from "./tree";
 import { typeCommand } from "./type";
 import { unaliasCommand } from "./unalias";
 import { ver } from "./ver";
+import { which } from "./which";
 import { win } from "./win";
 
+/** Legacy handler map kept for compatibility with existing imports. */
 export const commands: Readonly<Record<string, CommandHandler>> = {
   help,
   cls,
@@ -59,14 +63,56 @@ export const commands: Readonly<Record<string, CommandHandler>> = {
   alias: aliasCommand,
   unalias: unaliasCommand,
   history: historyCommand,
+  which,
 };
 
-/** Look up a command handler by lowercase command name. */
-export function getCommand(name: string): CommandHandler | undefined {
-  return commands[name];
+function createRegistry(): CommandRegistry {
+  const missingMetadata = new Set(Object.keys(commands));
+  const definitions: CommandDefinition[] = [];
+  for (const metadata of COMMAND_METADATA) {
+    const handler = commands[metadata.name];
+    if (handler === undefined) {
+      throw new Error(`No handler registered for command: ${metadata.name}`);
+    }
+    missingMetadata.delete(metadata.name);
+    definitions.push({ ...metadata, handler });
+  }
+  if (missingMetadata.size > 0) {
+    throw new Error(
+      `Command metadata missing for: ${Array.from(missingMetadata).sort().join(", ")}`,
+    );
+  }
+  return new CommandRegistry(definitions);
 }
 
-/** All available command names in alphabetical order. */
-export function getCommandNames(): string[] {
-  return Object.keys(commands).sort();
+/** Metadata, aliases and handlers for every built-in command. */
+export const commandRegistry: CommandRegistry = createRegistry();
+/** Registry the shell uses when no custom one is supplied. */
+export const defaultCommandRegistry = commandRegistry;
+
+/** Look up a command handler by name or alias. */
+export function getCommand(name: string): CommandHandler | undefined {
+  return commandRegistry.get(name)?.handler;
 }
+
+/** Metadata for a command or alias. */
+export function getCommandDefinition(
+  name: string,
+): CommandDefinition | undefined {
+  return commandRegistry.get(name);
+}
+
+/** All available canonical command names in alphabetical order. */
+export function getCommandNames(): string[] {
+  return commandRegistry.names();
+}
+
+export type {
+  CommandCategory,
+  CommandCompletion,
+  CommandDefinition,
+  CommandMetadata,
+  CommandPermission,
+  CompletionKind,
+} from "./registry";
+export { COMMAND_CATEGORY_TITLES } from "./registry";

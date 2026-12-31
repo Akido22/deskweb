@@ -3,7 +3,7 @@ import { writeUsage } from "../format";
 
 export const unaliasCommand: CommandHandler = async (ctx, args) => {
   if (args.length === 0) {
-    writeUsage(ctx, "unalias", "<name>");
+    writeUsage(ctx, "unalias");
     return 1;
   }
 

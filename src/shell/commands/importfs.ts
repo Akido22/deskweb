@@ -4,7 +4,7 @@ import { writeUsage, writeVfsError } from "../format";
 export const importfs: CommandHandler = async (ctx, args) => {
   const file = args[0];
   if (file === undefined) {
-    writeUsage(ctx, "importfs", "<file>");
+    writeUsage(ctx, "importfs");
     return 1;
   }
 

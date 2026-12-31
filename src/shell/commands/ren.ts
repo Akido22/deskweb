@@ -3,7 +3,7 @@ import { writeUsage, writeVfsError } from "../format";
 
 export const ren: CommandHandler = async (ctx, args) => {
   if (args.length !== 2) {
-    writeUsage(ctx, "ren", "<src> <dst>");
+    writeUsage(ctx, "ren");
     return 1;
   }
   const src = args[0] ?? "";

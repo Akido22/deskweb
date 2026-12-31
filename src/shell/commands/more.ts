@@ -23,7 +23,7 @@ export const more: CommandHandler = async (ctx, args) => {
   } else if (ctx.stdin !== undefined) {
     content = ctx.stdin;
   } else {
-    writeUsage(ctx, "more", "<file>");
+    writeUsage(ctx, "more");
     return 1;
   }
 
