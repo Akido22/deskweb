@@ -15,7 +15,7 @@ App SDK (`src/sdk/`, см. `docs/APP_SDK.md`).
 | Boot | `src/boot/` | BIOS/POST, логотип, инициализация VFS/shell/apps, `Press ENTER`, передача в shell |
 | Kernel | `src/kernel/` | `AppRegistry`, `AppContext`, типы `AppDefinition`/`AppInstance`, event bus, host-сервисы (`services.ts`), файловый буфер и drag |
 | VFS | `src/vfs/` | Пути, лимиты, `BaseVfs`, `MemoryVfs`, `IndexedDbVfs`, recycle, миграции снапшотов, `BlobStore`/`OpfsBlobStore`/`IndexedDbBlobStore`, `host-folder` (File System Access), `archive` (ZIP/TAR), `history` (версии), бинарные хелперы |
-| Shell | `src/shell/` | Парсер (`;`, `&&`, `|`, `>`), команды, история, env/aliases, дополнение, `TerminalIO` |
+| Shell | `src/shell/` | Парсер (`;`, `&&`, `|`, `>`), реестр команд с метаданными/правами (`commands/registry.ts`, `commands/catalog.ts`), команды, batch-скрипты (`batch.ts`), фоновые задачи (`tasks.ts`), история, env/aliases, дополнение, `TerminalIO`, права (`permissions.ts`) |
 | WM | `src/wm/` | Окна, Pointer Events drag/resize/snap (mouse/touch/pen), taskbar (адаптивная/компактная), Start menu, system menu и menu bar (`windowmenu.ts`), keyboard-accessible context menu (`contextmenu.ts`), ярлыки рабочего стола (`shortcuts.ts`, `shortcut-dialog.ts`), Program Manager (`program-manager.ts`), desktops с собственными обоями, layout, toasts (включая action-toast), switcher |
 | UI | `src/ui/` | Собственные пиксельные SVG-иконки 16/32 (16-цветная палитра, inline `<rect>`, emoji-fallback для внешних приложений) |
 | Apps | `src/apps/` | 12 встроенных приложений; `index.ts` — `registerBuiltinApps` |
@@ -28,6 +28,26 @@ App SDK (`src/sdk/`, см. `docs/APP_SDK.md`).
 | i18n | `src/i18n/` | Неймспейсы EN/RU, `t()`, live-переключение языка |
 | PWA | `src/pwa/` | Install prompt, баннеры update/offline, `SystemNoticeBanner` |
 | Styles | `src/styles/`, `src/apps/apps.css`, `src/wm/styles.css` | Палитра, базовые стили, диалоги, a11y, PWA, скин `win311.css`, приложения, WM |
+
+## Shell 2.0 (1.5)
+
+- Команды описаны метаданными (`CommandDefinition`: имя, алиасы, summary, usage,
+  категория, permissions, completion) в `src/shell/commands/registry.ts` и
+  `catalog.ts`; `help`, `help <cmd>`, `which`, сообщения `Usage:` и Tab-дополнение
+  читают реестр. Порядок выполнения: парсер → `executeCommand`/`executePipeline`
+  → проверка `permissions` через `ShellContext.hasPermission` → обработчик.
+- `ShellContext` несёт `registry`, `runtime` (`runLine`/`expand`), `tasks`,
+  `system?: SystemApi`, `signal?: AbortSignal`. `Shell.executeScriptLine`
+  выполняет строку без истории и возвращает код выхода — через него работают
+  batch-скрипты и фоновые задачи.
+- `.bat`/`.cmd` исполняет `src/shell/batch.ts` (лимиты 1000 операторов и
+  глубина вызовов 8). `start /b <command...>` создаёт задачу `task-N` в
+  `src/shell/tasks.ts`; `tasklist`/`taskkill` видят её через `ShellContext.tasks`.
+- Сетевые команды объявляют `permissions: ["network"]`; реальные shell'ы
+  (`boot.ts`, `apps/terminal.ts`) передают `permissionCheck:
+  isCommandPermissionGranted`, который читает `DeskwebSettings.allowTerminalNetwork`
+  (default false) при каждой проверке. `ping` — HTTP-проба через `fetch`
+  (таймаут на пробу, `-c`, `-w`), без ICMP/сокетов.
 
 ## Поток запуска
 
@@ -140,9 +160,11 @@ geometry, создаёт `WindowView`, собирает `AppContext` (`vfs`, `sh
 
 - `deskweb.settings.v3` — настройки (тема Beige/Classic Gray/Dark/Windows
   3.11, обои, акцент, язык, `startMode`, `restoreSession`, `sounds`,
-  `reducedMotion`, `compactTaskbar`, `programManager`, раскладка, file
+  `reducedMotion`, `compactTaskbar`, `programManager`, `allowTerminalNetwork`
+  (доступ команд с правом `network`, по умолчанию выключен), раскладка, file
   associations, pinned apps и др.); Settings показывает раздел Windows 3.11 с
-  переключателем Program Manager;
+  переключателем Program Manager и переключатель сетевого доступа терминала в
+  разделе System;
   миграции из v2/v1 выполняются при загрузке. Событие
   `SETTINGS_CHANGED_EVENT` обновляет WM, баннеры и приложения через
   `onLanguageChange`.

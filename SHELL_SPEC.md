@@ -6,6 +6,73 @@
 > слой расширен. Актуальное состояние — ниже и в `src/shell/`; при
 > расхождении приоритет у этого блока.
 
+## Актуализация 1.5 (Terminal 2.0)
+
+- **Реестр команд.** `src/shell/commands/registry.ts` — единый
+  `CommandDefinition` (`name`, `aliases`, `summary`, `usage`, `category`,
+  `permissions`, `completion` + `handler`); метаданные всех команд — в
+  `src/shell/commands/catalog.ts`, `index.ts` связывает их с обработчиками.
+  `help` группирует команды по категориям (Shell, Files, Text and data,
+  System, Network, Scripts and background tasks, Applications and windows),
+  `help <cmd>` печатает usage/категорию/алиасы/права, `which <cmd...>` —
+  usage или алиас; сообщения `Usage:` берутся из `usage` метаданных. Старые
+  экспорты `commands`/`getCommand`/`getCommandNames` сохранены.
+- **Права.** `permissions: ["network"]` проверяются `Shell` до вызова
+  обработчика (в одиночной команде и в каждом звене пайпа). Гейт —
+  `ShellOptions.permissionCheck`; реальные shell'ы используют
+  `isCommandPermissionGranted` (`src/shell/permissions.ts`), который читает
+  `allowTerminalNetwork` из настроек на каждой проверке. Без разрешения:
+  `Access denied: <cmd> requires network access. Enable "Allow terminal network
+  access" in Settings.`, код 1; гейт по умолчанию запрещает всё.
+- **Автодополнение.** Первое слово — канонические имена, алиасы реестра и
+  пользовательские алиасы; аргументы — `completion.args` (`path` по
+  умолчанию, `directory`, `command`, `none`) и `completion.options` для слов,
+  начинающихся с `-` (`-n` у head/tail, `-i`/`-n` у grep, `-r` у sort, `-c`/`-w`
+  у ping, `/b` у start).
+- **Новые команды.** Файловые и текстовые: `head [-n lines] [file]`,
+  `tail [-n lines] [file]`, `wc [file]`, `grep [-i] [-n] <pattern> [file]`,
+  `sort [-r] [file]`, `fc <file1> <file2>`, `zip <archive.zip> <source...>`
+  (суффикс `.zip` добавляется при отсутствии; archive-код 1.2),
+  `unzip <archive.zip> [directory]` (через `importArchiveToVfs`). Системные:
+  `tasklist`/`ps` (окна из `SystemApi` + фоновые задачи), `taskkill <id|app>...`,
+  `start`/`open <app|file> [arguments...]`, `df`, `mem`, `systeminfo`,
+  `shutdown`, `reboot`. Скрипты и фон: `call`/`batch <file.bat> [arguments...]`,
+  `sleep <seconds>` (0–300), `start /b <command...>`. Сеть: `ping [-c count]
+  [-w timeout_ms] <host|url>` (право `network`). Полный список с описаниями —
+  `help`; источник — `src/shell/commands/catalog.ts`.
+- **Лимиты.** Строчные утилиты (`head`, `tail`, `wc`, `grep`, `sort`, `fc`)
+  читают файл до 1 MiB (иначе понятный отказ) и печатают не больше 1000 строк
+  или 64 KiB, после чего один раз выводят `... output truncated (limit: 1000
+  lines or 65536 bytes)`; усечение — не ошибка (код 0). `grep` возвращает 1,
+  если совпадений нет; `fc` — 1, если файлы различаются. `zip`/`unzip`
+  используют лимиты `ARCHIVE_LIMITS` (256 файлов, 16 MiB на файл, 32 MiB
+  распакованных). `ping` ограничен `-c` 1–10 и `-w` 100–30000 мс.
+- **`.bat`/`.cmd`.** `src/shell/batch.ts`: `rem`/`::`, метки `:name`,
+  `@`-префикс, `echo on|off`, `set` (и любые другие команды) через обычный
+  shell, `%VAR%` (неопределённые → пусто), `%1..%9`, `%ERRORLEVEL%`,
+  `if [not] exist <path> <cmd>`, `if [not] errorlevel <n> <cmd>`,
+  `if [not] <a>==<b> <cmd>`, `for %%x in (items) do <cmd>`, `goto <label>` /
+  `goto :eof`, `call <file.bat>` / `call :label`, `exit /b [code]`,
+  `exit [code]`. Коды 0 / ненулевой → 0/1. Лимиты: 1000 исполненных операторов
+  на верхнеуровневый запуск и глубина вызовов 8 — при превышении
+  `Batch: execution limit exceeded (1000 steps): <file>` /
+  `Batch: call depth limit exceeded (8): <file>`, код 1.
+- **Фоновые задачи.** `start /b <command...>` создаёт `task-N`
+  (`src/shell/tasks.ts`), выполняет строку через `Shell.executeScriptLine` с
+  `AbortSignal` (`ShellContext.signal`), до 8 одновременно и 32 хранимых;
+  `tasklist` печатает секцию `Background tasks (N):` (ID, STATUS, COMMAND);
+  `taskkill task-N` отменяет сигнал и удаляет задачу. `dispose` shell
+  останавливает его задачи.
+- **Сеть.** `allowTerminalNetwork` (Settings → System, по умолчанию выключено)
+  — единственный способ разрешить `ping`; запросы идут только через `fetch`
+  (GET, `cache: "no-store"`, `mode: "cors"`, `redirect: "follow"`), только
+  `http://`/`https://`. `ping` явно печатает `HTTP ping, not ICMP`, соблюдает
+  `-c` (1–10, по умолчанию 4) и `-w` (100–30000 мс, по умолчанию 5000),
+  интервал 1000 мс, таймаут на пробу через `AbortController`, сообщает о
+  таймаутах и CORS/сетевых ошибках, печатает статистику Sent/Received/Lost и
+  min/max/avg. ICMP и сокеты не используются. Код 0, если получен хотя бы один
+  ответ.
+
 ## Актуализация 1.0
 
 - `ver` и `about` показывают `DeskWeb 1.4.0 «Amber»`.
@@ -322,8 +389,9 @@ run unknown → Unknown application: unknown.
 12. Что не входит в 0.8 (и что из этого появилось в 1.0)
 
 > Переменные окружения, `&&` и пайпы `|` реализованы в 1.0 (см. блок
-> «Актуализация 1.0»). Ниже — исходный список 0.8; нереализованным остаётся
-> `||`, `&`, `2>`, `>>`, wildcards, `*.BAT`/`call`/`goto` и флаги подкоманд.
+> «Актуализация 1.0»). Ниже — исходный список 0.8; нереализованными остаются
+> `||`, `&`, `2>`, `>>`, wildcards и флаги подкоманд. `*.BAT`/`call`/`goto`
+> реализованы в 1.5 (см. «Актуализация 1.5 (Terminal 2.0)»).
 Переменные окружения (%PATH%, set).
 
 Пайпы (|), фон (&), условные (&&, ||).

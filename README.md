@@ -24,11 +24,29 @@ desktop shortcuts and optional Program Manager. Terminal 2.0 follows in 1.5.0.
 
 - **BIOS boot and power-off**: POST screen, hardware hints, skip to the shell
   or boot straight into the GUI.
-- **DOS shell**: familiar commands (`dir`, `cd`, `copy`, `move`, `del`, `type`,
-  `mkdir`, `ren`, `tree`, `more`, `find`, `date`, `time`, `set`, `alias`,
-  `history`, `win`, `exit`), pipes, `&&`, variables and tab completion.
-  Environment variables and aliases are saved across sessions, and `del` moves
-  files to the Recycle Bin.
+- **Terminal 2.0 (fullscreen shell and Terminal app)**: the classic commands
+  (`dir`, `cd`, `copy`, `move`, `del`, `type`, `mkdir`, `ren`, `tree`, `more`,
+  `find`, `date`, `time`, `set`, `alias`, `history`, `win`, `exit`) plus a
+  command registry with categories, aliases, `help <command>`, `which` and
+  permission checks. Local utilities: `head`, `tail`, `wc`, `grep`, `sort`, `fc`,
+  `zip`, `unzip` (bounded output: 1000 lines / 64 KiB). System tools:
+  `tasklist`/`ps`, `taskkill`, `start`/`open`, `df`, `mem`, `systeminfo`,
+  `shutdown`, `reboot`. Pipes, `&&`, variables and tab completion (including
+  option hints) still work; environment variables and aliases are saved across
+  sessions, and `del` moves files to the Recycle Bin.
+- **Batch scripts and background tasks**: `.bat`/`.cmd` files run with `call`
+  (or `batch`) and support `rem`, `set`, `%VAR%`, `%1..%9`, `%ERRORLEVEL%`,
+  `if exist`/`not exist`/`errorlevel`/`==`, `for %%x in (...) do`, `goto`/labels,
+  `call` (files and `:labels`), `exit /b`; execution is bounded to 1000
+  statements and 8 nested calls. `start /b <command...>` runs a background task
+  (`task-N`) that is listed by `tasklist`, shows running/completed state, and is
+  stopped by `taskkill task-N` (for example `start /b sleep 30`).
+- **Opt-in network probe**: Settings → System → “Allow terminal network access”
+  (off by default, EN/RU) unlocks commands with the `network` permission. Without
+  it they are rejected with a hint and nothing is fetched. `ping [-c count]
+  [-w timeout_ms] <host|url>` measures HTTP round-trip time with `fetch`,
+  explicitly reports “HTTP ping, not ICMP”, handles timeouts and CORS/network
+  errors; no ICMP or sockets are used.
 - **Window manager**: overlapping windows, Pointer Events drag/resize for mouse,
   touch and pen, enlarged touch hit areas, minimize, maximize, snapping,
   Alt+Q/Alt+W window switching, taskbar menus and toasts. Narrow touch
@@ -162,7 +180,7 @@ Linux in Chromium and Firefox.
 src/
   boot/          BIOS POST, logo, boot flow
   kernel/        app registry/context, event bus, host services, dialogs
-  shell/         parser, commands, terminal I/O, completion
+  shell/         parser, command registry, batch scripts, background tasks, terminal I/O, completion
   wm/            windows, taskbar, Start menu, snapping, toasts
   ui/            own pixel SVG icons (16/32 px, 16-colour palette)
   vfs/           VFS, OPFS/IDB blob stores, host folders, archives, history
