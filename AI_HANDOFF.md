@@ -1,4 +1,4 @@
-# AI Handoff — DeskWeb 1.3.0 «Amber»
+# AI Handoff — DeskWeb 1.4.0 «Amber»
 
 Ты — ИИ-разработчик, который продолжает проект DeskWeb. Этот файл можно
 использовать как готовый промт: он описывает, что уже сделано, как устроен
@@ -7,19 +7,14 @@
 Пользователь общается по-русски и предпочитает краткие отчёты. Код, имена
 файлов, команды и идентификаторы — на английском.
 
-> **Статус на 2026-12-30.** DeskWeb **1.3.0 «Amber»** выпущен: Workspace UX
-> (тёмная тема, звуки и reduced-motion, touch/mobile, видео в Media Viewer,
-> напоминания Календаря, обои столов и компактная панель задач). Все 7 шагов
-> вехи 1.3 выполнены; тег `v1.3.0`, ветка `release/1.3.0-amber` и `main`
-> запушены, GitHub Pages показывает 1.3.0. App SDK остаётся 1.1.0 (additive к
-> v1). История 1.2/1.1/1.0 и план 1.4–2.3 сохранены ниже и в
-> `docs/ROADMAP.md`.
-
-> **Статус на 2026-12-30 (веха 1.4 в работе).** Ветка `release/1.4.0-amber`
-> создана от тега `v1.3.0`. Шаги 1–6 выполнены (каркас темы `win311`,
-> системный хром окон/меню, пиксельные SVG-иконки, ярлыки рабочего стола,
-> Program Manager, интеграция и доступность); версия, CHANGELOG и тег остаются от 1.3.0 до
-> релизного шага 7. Terminal 2.0 (1.5) не затрагивается.
+> **Статус на 2026-12-31.** DeskWeb **1.4.0 «Amber» — Service Pack 1, часть 1**
+> выпущен: скин Windows 3.11, пиксельные SVG-иконки, ярлыки рабочего стола,
+> Program Manager, интеграция и доступность. Все 7 шагов вехи 1.4 выполнены;
+> тег `v1.4.0`, ветка `release/1.4.0-amber` и `main` запушены, GitHub Pages
+> показывает 1.4.0. App SDK остаётся 1.1.0 (additive к v1); экспериментальный
+> `SystemApi` получил optional-метод `createDesktopShortcut`. Terminal 2.0
+> (1.5, Service Pack 1, часть 2) не затрагивался. История 1.3/1.2/1.1/1.0 и
+> план 1.5–2.3 сохранены ниже и в `docs/ROADMAP.md`.
 
 > Детали 1.1: формат/парсер — `docs/DAPP_FORMAT.md`, реестр и storage —
 > `docs/DAPP_REGISTRY.md`, права — `docs/DAPP_PERMISSIONS.md`, песочница и
@@ -582,6 +577,26 @@ Service Pack 1, часть 1: скин Windows 3.11. Terminal 2.0 относит
   зелёный; `pnpm verify:a11y` — 32 проверки, 7 экранов, 0 axe-нарушений.
   Версия, CHANGELOG и тег не менялись; шаг 7 не начат.
 
+- **Шаг 7 (E2E и релиз 1.4.0) — сделан.** В `scripts/verify-acceptance.mjs`
+  добавлен один компактный сценарий 1.4 (10 проверок): живое включение
+  `win311` → создание ярлыка Notepad из Start menu и открытие его двойным
+  кликом → Program Manager (taskbar скрыт, группы Main/Accessories/Games) →
+  запуск Notepad из группы → сворачивание в иконку внизу и восстановление
+  кликом → повторное сворачивание → reload с сохранением темы, режима, ярлыка
+  и иконки → восстановление приложения после reload. `verify:acceptance` —
+  **380 проверок в Chromium и 380 в Firefox**. `pnpm check` — 514 unit-тестов
+  (36 файлов), `pnpm build` — зелёный, `verify:a11y` — 32 проверки/7 экранов/
+  0 axe, `verify:perf` — 7/7 (entry 30.90 kB gzip, total JS 137.21 kB, CSS
+  10.74 kB, boot 513 ms, окна 4/4/7 ms), `verify:offline` — PASS. Версия
+  1.4.0 проставлена в boot/POST, shell, About, i18n, seed, тестах, скриптах и
+  актуальной документации; App SDK 1.1.0 и схема настроек v3 без изменений
+  (поле `programManager` имеет безопасный default false). Обновлены README,
+  CHANGELOG («Service Pack 1, part 1»), ROADMAP, handoff, HARNESS_PROMPT,
+  `*_SPEC.md`, docs/PERFORMANCE, docs/CROSS_BROWSER, docs/ACCESSIBILITY,
+  docs/ARCHITECTURE, docs/APP_SDK. Создан аннотированный тег `v1.4.0`; ветка,
+  `main` и тег запушены, GitHub Pages показывает 1.4.0. Критерий готовности
+  1.4 выполнен; Terminal 2.0 (1.5) не начат.
+
 ## 1. Суть проекта
 
 DeskWeb — локальное ретро-«ОС» в браузере: BIOS-загрузка, DOS-shell,
@@ -591,12 +606,12 @@ DeskWeb — локальное ретро-«ОС» в браузере: BIOS-з�
 память).
 
 - Репозиторий: `D:\ProgramFiles\ProjectDir\LLMProjectDir\deskweb-os\deskweb`
-- Текущая ветка: `release/1.4.0-amber` (от тега `v1.3.0`); 1.3 «Workspace UX»
-  выпущена как 1.3.0; в 1.4 выполнен шаг 1 (каркас `win311`), следующие шаги
-  1.4 и 1.5 (Service Pack 1) — по `docs/ROADMAP.md`
-- Последний релиз: тег `v1.3.0` (предыдущий — `v1.2.0`)
-- Версия: `1.3.0`; кодовое имя: `«Amber»`; App SDK 1.1.0 (additive к v1)
-- Ветка `main`: релиз 1.3.0 + GitHub Pages деплой + актуальный ROADMAP;
+- Текущая ветка: `release/1.4.0-amber` (от тега `v1.3.0`); 1.4.0 «Amber» —
+  Service Pack 1, часть 1 — выпущена; впереди 1.5 Terminal 2.0 (Service Pack 1,
+  часть 2) и далее по `docs/ROADMAP.md`
+- Последний релиз: тег `v1.4.0` (предыдущий — `v1.3.0`)
+- Версия: `1.4.0`; кодовое имя: `«Amber»`; App SDK 1.1.0 (additive к v1)
+- Ветка `main`: релиз 1.4.0 + GitHub Pages деплой + актуальный ROADMAP;
 - Remote: `origin` = `https://github.com/Akido22/deskweb.git`; ветки и теги
   запушены. Демо: `https://akido22.github.io/deskweb/` (GitHub Pages,
   `.github/workflows/pages.yml`, `DESKWEB_BASE=/deskweb/`). PR-процесс пока не
@@ -644,6 +659,12 @@ Firefox; 32 a11y-проверки (7 экранов, 0 axe); 7 perf-провер
 (entry 21.26 kB gzip после code splitting, total JS 125.72 kB, CSS 8.29 kB,
 boot → shell 507 ms, окна 4/4/8 ms); offline/PWA — PASS. GitHub Pages
 показывает 1.3.0.
+
+Результат релиза 1.4.0: `pnpm check` — **514 unit-тестов (36 файлов)**,
+`pnpm build` — зелёный; **380 acceptance-проверок** в Chromium и 380 в
+Firefox; 32 a11y-проверки (7 экранов, 0 axe); 7 perf-проверок в бюджете
+(entry 30.90 kB gzip, total JS 137.21 kB, CSS 10.74 kB, boot → shell 513 ms,
+окна 4/4/7 ms); offline/PWA — PASS. GitHub Pages показывает 1.4.0.
 
 Production/PWA:
 

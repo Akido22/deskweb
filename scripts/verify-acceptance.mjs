@@ -200,7 +200,7 @@ try {
   };
 
   await page.goto(BASE_URL, { waitUntil: "load" });
-  check((await page.title()) === "DeskWeb 1.3.0 «Amber»", "browser tab title");
+  check((await page.title()) === "DeskWeb 1.4.0 «Amber»", "browser tab title");
   await page.waitForSelector("#boot-screen");
   await page.waitForFunction(
     () =>
@@ -241,7 +241,7 @@ try {
   );
 
   await runShellCommand("help", "shell commands:");
-  await runShellCommand("ver", "DeskWeb 1.3.0 «Amber»");
+  await runShellCommand("ver", "DeskWeb 1.4.0 «Amber»");
   await runShellCommand("about", "README.TXT");
   await runShellCommand("dir", "Directory of C:\\");
 
@@ -2225,9 +2225,10 @@ try {
       sections.map((section) => section.getAttribute("data-settings-section")),
     );
   check(
-    settingsSections.length === 7 &&
+    settingsSections.length === 8 &&
       [
         "appearance",
+        "win311",
         "system",
         "profiles",
         "desktops",
@@ -2235,7 +2236,7 @@ try {
         "data",
         "shortcuts",
       ].every((id) => settingsSections.includes(id)),
-    "Settings shows Appearance, System, Profiles, Desktops, Applications, Data and Shortcuts sections",
+    "Settings shows Appearance, Windows 3.11, System, Profiles, Desktops, Applications, Data and Shortcuts sections",
     settingsSections.join(", "),
   );
   const settingsShortcutText =
@@ -2669,7 +2670,7 @@ try {
   await page.keyboard.press("Enter");
   await waitForMarker("__AFTER_SHUTDOWN__", 2);
   check(
-    ((await shellOutput.textContent()) ?? "").includes("DeskWeb 1.3.0 «Amber»"),
+    ((await shellOutput.textContent()) ?? "").includes("DeskWeb 1.4.0 «Amber»"),
     "fullscreen shell works again after Shutdown",
   );
   await page.keyboard.type("exit");
@@ -4721,6 +4722,259 @@ try {
       );
     } finally {
       await touchContext.close();
+    }
+  }
+
+  // --- 1.4 Windows 3.11 (SP1, part 1): theme -> shortcut -> Program Manager -> minimize/restore -> reload ---
+  {
+    const winContext = await browser.newContext({ viewport: VIEWPORT });
+    const winPage = await winContext.newPage();
+    const winErrors = [];
+    winPage.on("console", (message) => {
+      if (message.type() === "error") {
+        winErrors.push("console: " + message.text());
+      }
+    });
+    winPage.on("pageerror", (error) => {
+      winErrors.push("pageerror: " + error.message);
+    });
+    const dismissWinBanners = async () => {
+      await winPage.evaluate(() => {
+        document
+          .querySelectorAll(".pwa-banner")
+          .forEach((element) => element.remove());
+      });
+    };
+    const winBootShell = async () => {
+      await winPage.waitForFunction(
+        () =>
+          document
+            .querySelector("#boot-screen")
+            ?.textContent?.includes("ULS 0.5.3") ?? false,
+        undefined,
+        { timeout: 15_000 },
+      );
+      await winPage.keyboard.press("x");
+      await winPage.waitForFunction(
+        () =>
+          document
+            .querySelector("#boot-screen")
+            ?.textContent?.includes("Press ENTER to continue...") ?? false,
+        undefined,
+        { timeout: 15_000 },
+      );
+      await winPage.keyboard.press("Enter");
+      await winPage.locator("#shell-host .terminal-input").waitFor({
+        timeout: 15_000,
+      });
+    };
+    const winEnterGui = async () => {
+      const input = winPage.locator("#shell-host .terminal-input");
+      await input.fill("win");
+      await input.press("Enter");
+      await winPage.waitForFunction(() => {
+        const wm = document.querySelector("#wm");
+        return wm instanceof HTMLElement && !wm.hidden;
+      });
+      await dismissWinBanners();
+    };
+    const winOpenSettings = async () => {
+      await winPage.locator(".taskbar-start").click();
+      await winPage.locator('.start-menu-item[data-app-id="settings"]').click();
+      await winPage.waitForSelector(".wm-window-active .app-settings");
+    };
+    const winCloseActive = async () => {
+      await winPage.locator(".wm-window-active .wm-btn-close").click();
+      await sleep(80);
+    };
+    try {
+      await winPage.goto(BASE_URL, { waitUntil: "load" });
+      await winBootShell();
+      await winEnterGui();
+      await winOpenSettings();
+      await winPage.locator(".settings-theme-select").selectOption("win311");
+      await winPage.waitForFunction(
+        () => document.documentElement.dataset.theme === "win311",
+      );
+      const winLook = await winPage.evaluate(() => ({
+        theme: document.documentElement.dataset.theme,
+        desktop: getComputedStyle(document.querySelector(".wm-desktop"))
+          .backgroundColor,
+        font: getComputedStyle(document.querySelector(".wm-root")).fontFamily,
+      }));
+      check(
+        winLook.theme === "win311" &&
+          winLook.desktop === "rgb(0, 128, 128)" &&
+          winLook.font.includes("MS Sans Serif"),
+        "1.4: Windows 3.11 skin applies live",
+        JSON.stringify(winLook),
+      );
+      await winCloseActive();
+
+      await winPage.locator(".taskbar-start").click();
+      await winPage
+        .locator('.start-menu-item[data-app-id="notepad"]')
+        .click({ button: "right" });
+      await winPage
+        .locator('.context-menu-item[data-action="create-shortcut"]')
+        .click();
+      const winShortcut = winPage.locator(
+        '.desktop-shortcut[data-kind="app"][data-target="notepad"]',
+      );
+      await winShortcut.waitFor({ timeout: 5_000 });
+      check(
+        (await winShortcut.getAttribute("aria-label")) === "Open Notepad" &&
+          (await winPage.locator(".start-menu").isHidden()),
+        "1.4: Start menu creates a desktop shortcut",
+      );
+      await winShortcut.dblclick();
+      await winPage.waitForSelector(".wm-window-active .app-notepad");
+      check(
+        (await winPage.locator(".wm-window-active .wm-title").textContent()) ===
+          "Notepad",
+        "1.4: the desktop shortcut opens Notepad",
+      );
+      await winCloseActive();
+
+      await winOpenSettings();
+      await winPage.locator(".settings-program-manager-toggle").check();
+      await winPage.waitForSelector(
+        "#wm.wm-program-manager .program-manager:not([hidden])",
+      );
+      const winPm = await winPage.evaluate(() => ({
+        mode: document
+          .querySelector("#wm")
+          ?.classList.contains("wm-program-manager"),
+        taskbar: getComputedStyle(document.querySelector(".wm-taskbar"))
+          .display,
+        groups: Array.from(
+          document.querySelectorAll(".pm-group"),
+          (group) => group.dataset.groupId,
+        ),
+        icons: Array.from(document.querySelectorAll(".pm-group")).every(
+          (group) => Boolean(group.querySelector("svg")),
+        ),
+      }));
+      check(
+        winPm.mode &&
+          winPm.taskbar === "none" &&
+          winPm.groups.join(",") === "main,accessories,games" &&
+          winPm.icons,
+        "1.4: Program Manager hides the taskbar and shows Main, Accessories and Games",
+        JSON.stringify(winPm),
+      );
+      await winCloseActive();
+
+      await winPage
+        .locator('.pm-group[data-group-id="accessories"]')
+        .dblclick();
+      const winGroupApp = winPage.locator(
+        '.pm-group-window:not([hidden]) .pm-app[data-app-id="notepad"]',
+      );
+      await winGroupApp.waitFor();
+      await winGroupApp.dblclick();
+      await winPage.waitForSelector(".wm-window-active .app-notepad");
+      check(
+        (await winPage.locator(".wm-window-active .wm-title").textContent()) ===
+          "Notepad",
+        "1.4: Program Manager group launches Notepad",
+      );
+
+      await winPage.locator(".wm-window-active .wm-btn-min").click();
+      const winMinimized = winPage.locator(
+        '.pm-minimized-app[data-app-id="notepad"]',
+      );
+      await winMinimized.waitFor({ timeout: 5_000 });
+      const winMinState = await winPage.evaluate(() => {
+        const icon = document.querySelector(
+          '.pm-minimized-app[data-app-id="notepad"]',
+        );
+        const rect = icon?.getBoundingClientRect();
+        return {
+          label: icon?.getAttribute("aria-label"),
+          barHidden: document.querySelector(".pm-minimized")?.hidden,
+          windowHidden: Array.from(
+            document.querySelectorAll(".wm-window"),
+            (windowEl) => windowEl.hidden,
+          ).some(Boolean),
+          bottom: rect?.bottom ?? 0,
+        };
+      });
+      check(
+        winMinState.label === "Restore Notepad" &&
+          winMinState.barHidden === false &&
+          winMinState.windowHidden &&
+          winMinState.bottom <= VIEWPORT.height &&
+          winMinState.bottom > VIEWPORT.height - 160,
+        "1.4: a minimized app becomes an icon at the bottom of Program Manager",
+        JSON.stringify(winMinState),
+      );
+      await winMinimized.click();
+      await winPage.waitForSelector(".wm-window-active .app-notepad");
+      await winPage.waitForFunction(
+        () => document.querySelectorAll(".pm-minimized-app").length === 0,
+      );
+      check(
+        (await winPage.locator(".wm-window-active .wm-title").textContent()) ===
+          "Notepad",
+        "1.4: clicking the minimized icon restores the app",
+      );
+
+      await winPage.locator(".wm-window-active .wm-btn-min").click();
+      await winMinimized.waitFor({ timeout: 5_000 });
+      await sleep(350);
+      await winPage.reload({ waitUntil: "load" });
+      await winBootShell();
+      await winEnterGui();
+      await winPage.waitForSelector(
+        "#wm.wm-program-manager .program-manager:not([hidden])",
+      );
+      await winPage.waitForSelector('.pm-minimized-app[data-app-id="notepad"]');
+      const winReloaded = await winPage.evaluate(() => ({
+        theme: document.documentElement.dataset.theme,
+        pm: document
+          .querySelector("#wm")
+          ?.classList.contains("wm-program-manager"),
+        taskbar: getComputedStyle(document.querySelector(".wm-taskbar"))
+          .display,
+        shortcut: Boolean(
+          document.querySelector(
+            '.desktop-shortcut[data-kind="app"][data-target="notepad"]',
+          ),
+        ),
+        minimized:
+          document
+            .querySelector('.pm-minimized-app[data-app-id="notepad"]')
+            ?.getAttribute("aria-label") ?? null,
+        stored:
+          JSON.parse(localStorage.getItem("deskweb.desktop.shortcuts") ?? "{}")
+            .shortcuts?.length ?? 0,
+      }));
+      check(
+        winReloaded.theme === "win311" &&
+          winReloaded.pm &&
+          winReloaded.taskbar === "none" &&
+          winReloaded.shortcut &&
+          winReloaded.stored === 1 &&
+          winReloaded.minimized === "Restore Notepad",
+        "1.4: win311, Program Manager, shortcut and minimized icon survive reload",
+        JSON.stringify(winReloaded),
+      );
+      await winPage.locator('.pm-minimized-app[data-app-id="notepad"]').click();
+      await winPage.waitForSelector(".wm-window-active .app-notepad");
+      check(
+        (await winPage.locator(".wm-window-active .wm-title").textContent()) ===
+          "Notepad" &&
+          (await winPage.locator(".pm-minimized-app").count()) === 0,
+        "1.4: the restored app is active after reload",
+      );
+      check(
+        winErrors.length === 0,
+        "The 1.4 Windows 3.11 scenario produces no console errors",
+        winErrors.join(" | "),
+      );
+    } finally {
+      await winContext.close();
     }
   }
 

@@ -2,6 +2,84 @@
 
 All notable changes to DeskWeb are documented in this file.
 
+## 1.4.0 «Amber» — 2026-12-31 — Service Pack 1, part 1
+
+Windows 3.11 skin, pixel icons, per-profile desktop shortcuts and the optional
+Program Manager shell. This is the first part of Service Pack 1; Terminal 2.0
+is planned for 1.5.0. The App SDK stays at 1.1.0, and the experimental
+`SystemApi` gains an optional `createDesktopShortcut` method. Settings remain
+schema v3: `programManager` is a new boolean with the safe default `false`, so
+existing profiles need no explicit migration.
+
+### Added
+
+- Windows 3.11 theme (`win311`) built from CSS tokens: 16-colour palette,
+  raised/sunken bevels, local system font stack, teal desktop, title bar,
+  system button, real menu bar, Size box, classic buttons, WebKit/Firefox
+  scrollbars, dialogs, toasts and context menus. Beige, Classic Gray and Dark
+  keep their previous palettes. Switching themes live clears tokens from the
+  previous skin and persists the choice in the profile.
+- System menu (Restore, Minimize, Maximize, Close, Next) on the title-bar icon
+  and `Alt+Space`, and a Window menu (Next window, Minimize all, Restore all,
+  Tile/Float windows, Close). Both use real window-manager actions, disabled
+  states derived from live state, arrow/Home/End/Enter/Space/Escape support and
+  clamp to the viewport.
+- Own pixel SVG icon set (`src/ui/app-icons.ts`): 16-colour, 16×16 glyphs
+  rendered at 16/32 px for all 12 built-in apps and Program Manager groups,
+  used by desktop, Start menu, taskbar pinned/window buttons and title bars;
+  external applications keep their emoji fallback. No external images, fonts,
+  network or heavy dependencies.
+- Desktop shortcuts stored per profile under `deskweb.desktop.shortcuts`
+  (`version: 1`): create app shortcuts from the Start menu or desktop context
+  menu, file shortcuts from File Manager or the desktop dialog; launch via
+  double click/Enter/Space (files follow file associations), inline rename
+  (F2), delete (Delete), Open/Rename/Delete context menu, Pointer Events drag
+  snapped to free grid cells, auto-arrange on resize, ARIA/focus-visible and
+  validation of damaged data. The six legacy desktop icons remain.
+- Program Manager mode (`programManager`): Main, Accessories and Games groups
+  with pixel icons; groups open by double click/Enter; applications launch by
+  double click/Enter/Space; minimized windows of the active desktop appear as
+  icons at the bottom and restore on click; taskbar and normal desktop icons
+  are hidden while enabled; the work area is recalculated and windows reflow;
+  Settings → Windows 3.11 toggles the mode and the state survives reload.
+- Context-menu accessibility: focus moves to the first enabled item, arrow/
+  Home/End/Enter/Space/Tab/Escape navigation, focus return/fallback after
+  Escape or actions, localized `aria-label` values and DOM cleanup on close.
+- Live-language coverage for the new Settings section, menus, shortcut dialog,
+  Program Manager groups/minimized icons and window chrome; EN/RU dictionaries
+  keep key parity.
+- One compact acceptance scenario: `win311` → create/open a desktop shortcut →
+  Program Manager → launch Notepad from a group → minimize/restore from the
+  bottom icon → minimize again → reload with theme, mode, shortcut and icon
+  preserved.
+
+### Changed
+
+- Product version 1.4.0 in boot/POST, shell `ver`/`about`, About, terminal and
+  power-off strings, seed files, tests, scripts and current documentation;
+  codename remains Amber and the release title is 1.4.0 «Amber» — Service Pack
+  1, part 1.
+- Settings adds a Windows 3.11 section for the Program Manager toggle; existing
+  v3 records without `programManager` normalize to `false` without a schema
+  bump.
+- `SystemApi` (experimental, additive) gained optional
+  `createDesktopShortcut({ kind, appId?, path?, label? })` for system apps such
+  as File Manager; the stable App SDK surface is unchanged at 1.1.0.
+- Motion policy: no new animations were added; the existing global
+  `motion.css` switch disables animation/transition under
+  `prefers-reduced-motion: reduce` and `reducedMotion: true`.
+
+### Verification
+
+- `pnpm check` — 514 unit tests in 36 files, ESLint/Prettier/tsc green.
+- `pnpm build` — production/PWA build successful.
+- `pnpm verify:acceptance` — 380 checks in Chromium and 380 in Firefox.
+- `pnpm verify:a11y` — 32 checks, 7 axe screens, 0 critical/serious violations.
+- `pnpm verify:perf` — 7/7 budgets (entry JS 30.90 kB gzip, total JS 137.21 kB
+  gzip, CSS 10.74 kB gzip, boot 513 ms, window opens 4/4/7 ms).
+- `pnpm verify:offline` — service worker offline reload and SW-failure notice
+  passed.
+
 ## 1.3.0 «Amber» — 2026-12-30
 
 Workspace UX: the desktop becomes comfortable on phones and touch screens,

@@ -63,6 +63,24 @@ permissions в его context не нужны.
 `verify:offline` и `verify:perf` в CI идут на Chromium; Firefox-прогоны
 offline/a11y выполнялись локально (см. ниже).
 
+## Локальные результаты на 1.4.0
+
+Прогоны 2026-12-31, Windows, Node 24, headless Playwright:
+
+| Проверка | Chromium | Firefox |
+| --- | --- | --- |
+| `verify:acceptance` | 380 checks PASS | 380 checks PASS |
+| `verify:a11y` | 32 checks PASS, 7 экранов, 0 axe | не перепроверялось в этом цикле |
+| `verify:offline` | PASS | не перепроверялось в этом цикле |
+| `verify:perf` | 7 checks PASS (entry 30.90 kB gzip) | не входит в CI-бюджеты |
+
+Новый acceptance-блок 1.4 проходит вертикальный сценарий Service Pack 1,
+часть 1: живое включение `win311` → создание ярлыка Notepad из Start menu и
+открытие двойным кликом → Program Manager → запуск Notepad из группы →
+сворачивание в иконку внизу и восстановление → повторное сворачивание →
+reload с сохранением темы, режима, ярлыка и иконки → восстановление
+приложения. Оба движка проходят без ошибок консоли/страницы.
+
 ## Локальные результаты на 1.3.0
 
 Прогоны 2026-12-30, Windows, Node 24, headless Playwright:

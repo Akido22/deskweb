@@ -1,9 +1,12 @@
-# DeskWeb 1.3.0 «Amber»
+# DeskWeb 1.4.0 «Amber»
 
 DeskWeb is a local-first retro operating system that runs entirely in the
 browser: a BIOS-style boot screen, a DOS shell, a Windows-like window manager,
 a virtual file system and a small set of desktop applications. There is no
 backend and no account; files and settings stay in the browser.
+
+**1.4.0 is Service Pack 1, part 1** — the Windows 3.11 skin, pixel icons,
+desktop shortcuts and optional Program Manager. Terminal 2.0 follows in 1.5.0.
 
 **Live demo:** https://akido22.github.io/deskweb/
 
@@ -32,6 +35,21 @@ backend and no account; files and settings stay in the browser.
   viewports get a mobile window layout and adaptive taskbar; the taskbar also
   has an optional compact icon-only mode. The Start menu has live search and
   per-app taskbar pinning.
+- **Windows 3.11 skin (`win311`)**: 16-colour token palette, 3D bevels, local
+  system font, title bar, system menu, real Window menu bar, Size box, classic
+  buttons, scrollbars, dialogs, toasts and context menus. Settings has a
+  Windows 3.11 section; Beige, Classic Gray and Dark remain unchanged.
+- **Pixel icon set**: own 16/32 px SVG icons on a 16-colour grid for every
+  built-in app and Program Manager group, with the previous emoji fallback for
+  external applications; no external images or icon fonts.
+- **Desktop shortcuts**: create app shortcuts from the Start menu or the
+  desktop context menu, and file shortcuts from File Manager or the desktop
+  dialog; files open through their association. Rename (F2), delete (Delete),
+  drag along the grid, arrange and relaunch work per profile.
+- **Program Manager (optional)**: enable it in Settings → Windows 3.11 to use
+  Main, Accessories and Games groups instead of desktop icons. Apps launch by
+  double click/Enter, minimized windows remain icons at the bottom, the taskbar
+  is hidden, and the mode and minimized icons survive reload.
 - **Workspaces**: local profiles with separate files, settings, layouts, shell
   state and pinned apps; up to 9 virtual desktops per profile, each with an
   optional own wallpaper; optional session restore that reopens windows with
@@ -81,14 +99,16 @@ backend and no account; files and settings stay in the browser.
   clear dismissible notice (EN/RU) and do not block startup. Copy/move waits
   for persistence and rolls back the tree when a quota error occurs. See
   [docs/RELIABILITY.md](docs/RELIABILITY.md).
-- **English and Russian UI** with live language switching, Beige, Classic Gray
-  and Dark themes, accent color, DOS/GUI startup mode and keyboard shortcuts.
+- **English and Russian UI** with live language switching, Beige, Classic Gray,
+  Dark and Windows 3.11 themes, accent color, DOS/GUI startup mode and keyboard
+  shortcuts.
 - **Sound and motion preferences**: optional short WebAudio UI cues (off by
   default, no audio files or network) and a reduced-motion setting that works
   alongside `prefers-reduced-motion`.
 - **Accessible by design**: keyboard-only E2E and axe-core audits cover the
   shell, desktop, Start menu, Notepad, Paint, Settings and host dialogs;
-  windows, taskbar groups, tabs, layers and dialogs expose ARIA roles/labels.
+  windows, taskbar groups, tabs, layers, dialogs, system/Window/context menus,
+  shortcuts and Program Manager expose ARIA roles/labels and keyboard paths.
   See [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md).
 
 ## Quick start
@@ -144,6 +164,7 @@ src/
   kernel/        app registry/context, event bus, host services, dialogs
   shell/         parser, commands, terminal I/O, completion
   wm/            windows, taskbar, Start menu, snapping, toasts
+  ui/            own pixel SVG icons (16/32 px, 16-colour palette)
   vfs/           VFS, OPFS/IDB blob stores, host folders, archives, history
   apps/          Notepad, Paint, Calculator, File Manager and system apps
   sdk/           public App SDK v1.1 (define/register, .dapp, window.DeskWeb)
@@ -176,8 +197,10 @@ Browser UI shortcuts are listed in Settings.
 
 ## Status
 
-Current version: **1.3.0 «Amber»** — Workspace UX: Dark theme, touch/mobile
-window management, optional WebAudio UI sounds and reduced motion, video
-playback in Media Viewer, Calendar reminders, per-desktop wallpapers and a
-compact taskbar. The App SDK contract remains 1.1.0 (additive to v1), and
-existing settings/layout data migrate in place.
+Current version: **1.4.0 «Amber» — Service Pack 1, part 1** — Windows 3.11
+skin, pixel icons, per-profile desktop shortcuts and optional Program Manager.
+It builds on the 1.3 Workspace UX (dark theme, touch/mobile, sounds and reduced
+motion, video, Calendar reminders, desktop wallpapers and compact taskbar). The
+App SDK contract remains 1.1.0 (additive to v1); settings stay schema v3
+(`programManager` defaults to off) and existing data migrates/normalizes in
+place. Terminal 2.0 is planned for 1.5.0 (Service Pack 1, part 2).
