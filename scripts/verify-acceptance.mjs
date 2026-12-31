@@ -4978,6 +4978,198 @@ try {
     }
   }
 
+  // --- 1.5 Terminal 2.0 (SP1, part 2): Notepad creates a .bat -> help/which -> run .bat -> background task -> network gate -> reload ---
+  {
+    const netContext = await browser.newContext({ viewport: VIEWPORT });
+    const netPage = await netContext.newPage();
+    const netErrors = [];
+    netPage.on("console", (message) => {
+      if (message.type() === "error") {
+        netErrors.push("console: " + message.text());
+      }
+    });
+    netPage.on("pageerror", (error) => {
+      netErrors.push("pageerror: " + error.message);
+    });
+    const netBootShell = async () => {
+      await netPage.waitForFunction(
+        () =>
+          document
+            .querySelector("#boot-screen")
+            ?.textContent?.includes("ULS 0.5.3") ?? false,
+        undefined,
+        { timeout: 15_000 },
+      );
+      await netPage.keyboard.press("x");
+      await netPage.waitForFunction(
+        () =>
+          document
+            .querySelector("#boot-screen")
+            ?.textContent?.includes("Press ENTER to continue...") ?? false,
+        undefined,
+        { timeout: 15_000 },
+      );
+      await netPage.keyboard.press("Enter");
+      await netPage.locator("#shell-host .terminal-input").waitFor({
+        timeout: 15_000,
+      });
+    };
+    let netMarker = 0;
+    const netRun = async (command, expected) => {
+      const input = netPage.locator("#shell-host .terminal-input");
+      const output = netPage.locator("#shell-host .terminal-output");
+      const marker = `__T15_${++netMarker}__`;
+      const before = ((await output.textContent()) ?? "").length;
+      await input.click();
+      await input.fill(`${command}; echo ${marker}`);
+      await input.press("Enter");
+      await netPage.waitForFunction(
+        ({ marker: lookup }) => {
+          const text =
+            document.querySelector("#shell-host .terminal-output")
+              ?.textContent ?? "";
+          return text.split(lookup).length - 1 >= 2;
+        },
+        { marker },
+        { timeout: 8_000 },
+      );
+      const chunk = ((await output.textContent()) ?? "").slice(before);
+      if (expected !== undefined && !chunk.includes(expected)) {
+        throw new Error(
+          `Expected "${expected}" after "${command}"\n--- chunk ---\n${chunk.slice(-900)}`,
+        );
+      }
+      pass(`1.5 shell: ${command.split(";")[0]}`);
+      return chunk;
+    };
+    try {
+      await netPage.goto(BASE_URL, { waitUntil: "load" });
+      await netBootShell();
+
+      // Create a multi-line batch file through the Notepad UI (text + Save As).
+      await netRun("start notepad");
+      await netPage.waitForSelector(".wm-window-active .notepad-editor");
+      const batchLines = [
+        "@echo off",
+        "set WHO=amber",
+        'if "%WHO%"=="amber" echo pack-ok',
+        "if not exist C:\\NOPE.TXT echo no-nope",
+        "for %%i in (one,two) do echo item=%%i",
+        "exit /b 0",
+      ];
+      await netPage
+        .locator(".wm-window-active .notepad-editor")
+        .fill(batchLines.join("\n"));
+      await netPage.locator(".wm-window-active .notepad-save-as").click();
+      await netPage
+        .locator(".wm-window-active .notepad-dialog-input")
+        .fill("C:\\PACK.BAT");
+      await netPage.locator(".wm-window-active .notepad-dialog-ok").click();
+      await netPage
+        .locator(".wm-window-active .notepad-dialog-overlay")
+        .waitFor({ state: "hidden" });
+      check(
+        (await netPage
+          .locator(".wm-window-active .notepad-path")
+          .inputValue()) === "C:\\PACK.BAT",
+        "1.5: Notepad saves the batch file PACK.BAT",
+      );
+
+      // Reboot to the shell; restored windows stay hidden until the GUI is shown.
+      await netPage.reload({ waitUntil: "load" });
+      await netBootShell();
+
+      const helpText = await netRun("help");
+      check(
+        helpText.includes("shell commands:") &&
+          helpText.includes("Text and data:") &&
+          helpText.includes("Scripts and background tasks:") &&
+          helpText.includes("ping [-c count]"),
+        "1.5: help lists Terminal 2.0 commands by category",
+      );
+      const helpPing = await netRun("help ping");
+      check(
+        helpPing.includes("Permissions: network") &&
+          helpPing.includes("HTTP ping, not ICMP"),
+        "1.5: help ping shows usage, category and the network permission",
+      );
+      const whichText = await netRun("which ps batch open");
+      check(
+        whichText.includes("ps: alias for tasklist") &&
+          whichText.includes("batch: alias for call") &&
+          whichText.includes("open: alias for start"),
+        "1.5: which resolves registry aliases",
+      );
+
+      await netRun("type PACK.BAT", "set WHO=amber");
+      const batchOut = await netRun("call PACK.BAT", "item=two");
+      check(
+        batchOut.includes("pack-ok") &&
+          batchOut.includes("no-nope") &&
+          batchOut.includes("item=one"),
+        "1.5: call PACK.BAT runs if/for and variables",
+      );
+
+      await netRun(
+        "start /b sleep 60",
+        "Started background task task-1: sleep 60",
+      );
+      const listed = await netRun("tasklist");
+      check(
+        listed.includes("Background tasks (1):") &&
+          /task-1\s+running\s+sleep 60/.test(listed),
+        "1.5: a background task is visible in tasklist",
+      );
+      await netRun(
+        "taskkill task-1",
+        "Stopped background task task-1: sleep 60",
+      );
+      const afterKill = await netRun("tasklist");
+      check(
+        !afterKill.includes("task-1") &&
+          !afterKill.includes("Background tasks"),
+        "1.5: taskkill stops the background task",
+      );
+
+      const pingDenied = await netRun("ping -c 1 example.com");
+      check(
+        pingDenied.includes("Access denied: ping requires network access") &&
+          pingDenied.includes("Allow terminal network access"),
+        "1.5: ping is rejected without network permission",
+      );
+      check(
+        await netPage.evaluate(() => {
+          const stored = JSON.parse(
+            localStorage.getItem("deskweb.settings.v3") ?? "{}",
+          );
+          return stored.allowTerminalNetwork !== true;
+        }),
+        "1.5: terminal network access stays off by default",
+      );
+
+      // Reload: the .bat file, its execution and the network gate survive.
+      await netPage.reload({ waitUntil: "load" });
+      await netBootShell();
+      await netRun("type PACK.BAT", "for %%i in (one,two) do echo item=%%i");
+      const batchAgain = await netRun("call PACK.BAT", "pack-ok");
+      check(
+        batchAgain.includes("item=one") && batchAgain.includes("item=two"),
+        "1.5: the batch file still runs after reload",
+      );
+      await netRun(
+        "ping -c 1 example.com",
+        "Access denied: ping requires network access",
+      );
+      check(
+        netErrors.length === 0,
+        "The 1.5 Terminal 2.0 scenario produces no console errors",
+        netErrors.join(" | "),
+      );
+    } finally {
+      await netContext.close();
+    }
+  }
+
   console.log(
     `Acceptance verification passed: ${PASSED.length} checks at ${BASE_URL}`,
   );
