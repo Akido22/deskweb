@@ -235,9 +235,10 @@ export const COMMAND_METADATA: readonly CommandMetadata[] = [
   {
     name: "start",
     aliases: ["open"],
-    summary: "Open an application or a file with its associated app",
-    usage: "start <app|file> [arguments...]",
+    summary: "Open an app or file, or run a background command with /b",
+    usage: "start <app|file> [arguments...] | start /b <command...>",
     category: "system",
+    completion: { args: "path", options: ["/b"] },
   },
   {
     name: "tasklist",
@@ -281,6 +282,20 @@ export const COMMAND_METADATA: readonly CommandMetadata[] = [
     summary: "Restart DeskWeb and reload the page",
     usage: "reboot",
     category: "system",
+  },
+  // Scripts and background tasks
+  {
+    name: "call",
+    aliases: ["batch"],
+    summary: "Run a batch script (.bat/.cmd)",
+    usage: "call <file.bat> [arguments...]",
+    category: "scripts",
+  },
+  {
+    name: "sleep",
+    summary: "Wait for the given number of seconds (stoppable with taskkill)",
+    usage: "sleep <seconds>",
+    category: "scripts",
   },
   // Applications and windows
   {

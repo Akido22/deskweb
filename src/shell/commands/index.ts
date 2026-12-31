@@ -1,6 +1,7 @@
 import type { CommandHandler } from "../shell";
 import { about } from "./about";
 import { aliasCommand } from "./alias";
+import { call } from "./call";
 import { COMMAND_METADATA } from "./catalog";
 import { cd } from "./cd";
 import { cls } from "./cls";
@@ -31,6 +32,7 @@ import { reboot } from "./reboot";
 import { run } from "./run";
 import { setCommand } from "./set";
 import { shutdown } from "./shutdown";
+import { sleep } from "./sleep";
 import { sort } from "./sort";
 import { start } from "./start";
 import { systeminfo } from "./systeminfo";
@@ -96,6 +98,8 @@ export const commands: Readonly<Record<string, CommandHandler>> = {
   systeminfo,
   shutdown,
   reboot,
+  call,
+  sleep,
 };
 
 function createRegistry(): CommandRegistry {

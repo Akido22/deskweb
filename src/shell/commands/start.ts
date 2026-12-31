@@ -13,6 +13,21 @@ export const start: CommandHandler = async (ctx, args) => {
     writeUsage(ctx, "start");
     return 1;
   }
+  // start /b <command...> runs a shell line as a background task.
+  if (requested.toLowerCase() === "/b") {
+    const command = args.slice(1).join(" ").trim();
+    if (command.length === 0) {
+      writeUsage(ctx, "start");
+      return 1;
+    }
+    const result = ctx.tasks.start(command);
+    if (!result.ok) {
+      ctx.io.writeLine(result.message);
+      return 1;
+    }
+    ctx.io.writeLine(`Started background task ${result.task.id}: ${command}`);
+    return 0;
+  }
 
   const appId = requested.toLowerCase();
   if (ctx.apps.get(appId) !== undefined) {

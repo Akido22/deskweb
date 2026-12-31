@@ -1,21 +1,26 @@
 import type { CommandHandler } from "../shell";
 import { writeUsage } from "../format";
 
-/** Close windows by window id or by application id. */
+/** Stop background tasks (task-N) or close windows by id/application id. */
 export const taskkill: CommandHandler = async (ctx, args) => {
   if (args.length === 0) {
     writeUsage(ctx, "taskkill");
     return 1;
   }
   const system = ctx.system;
-  if (system === undefined) {
-    ctx.io.writeLine("System services are unavailable.");
-    return 1;
-  }
 
   let exit: 0 | 1 = 0;
   for (const raw of args) {
     const target = raw.toLowerCase();
+    const task = ctx.tasks.stop(target);
+    if (task !== undefined) {
+      ctx.io.writeLine(`Stopped background task ${task.id}: ${task.command}`);
+      continue;
+    }
+    if (system === undefined) {
+      ctx.io.writeLine("System services are unavailable.");
+      return 1;
+    }
     const matches = system
       .listWindows()
       .filter(

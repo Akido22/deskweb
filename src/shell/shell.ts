@@ -10,6 +10,7 @@ import { CommandHistory } from "./history";
 import { permissionDeniedMessage } from "./permissions";
 import { parseLine, type ParsedCommand, type ParseError } from "./parser";
 import { loadShellState, saveShellState } from "./state";
+import { BackgroundTasks } from "./tasks";
 import type { KeyEvent, TerminalIO } from "./terminalio";
 
 export type ShellMode = "fullscreen" | "windowed";
@@ -20,6 +21,14 @@ export type CommandHandler = (
   args: string[],
   redirect?: string,
 ) => Promise<CommandExit>;
+
+/** Shell hooks for commands that need to run lines or expand variables. */
+export interface ShellRuntime {
+  /** Run one line through the full shell grammar without recording history. */
+  runLine(line: string, signal?: AbortSignal): Promise<CommandExit>;
+  /** Expand %VAR% references using the current shell environment. */
+  expand(text: string): string;
+}
 
 export interface ShellContext {
   vfs: Vfs;
@@ -43,6 +52,12 @@ export interface ShellContext {
   hasPermission(permission: CommandPermission): boolean;
   /** Window-manager system services; absent until the host wires them. */
   system?: SystemApi;
+  /** Shell hooks for batch scripts and other line-level features. */
+  runtime: ShellRuntime;
+  /** Background tasks started with `start /b`; they belong to this shell. */
+  tasks: BackgroundTasks;
+  /** Abort signal for background invocations; foreground commands have none. */
+  signal?: AbortSignal;
 }
 
 export interface ShellStartOptions {
@@ -122,6 +137,7 @@ function commonPrefix(values: readonly string[]): string {
 export class Shell {
   readonly context: ShellContext;
   private started = false;
+  private readonly tasks: BackgroundTasks;
 
   constructor(options: ShellOptions) {
     const cwdResult = options.vfs.normalize(
@@ -142,6 +158,10 @@ export class Shell {
     }
     variables.set("CD", initialCwd.toUpperCase());
 
+    this.tasks = new BackgroundTasks((line, signal) =>
+      this.executeScriptLine(line, signal),
+    );
+
     this.context = {
       vfs: options.vfs,
       io: options.io,
@@ -160,6 +180,11 @@ export class Shell {
       registry: options.registry ?? defaultCommandRegistry,
       hasPermission: options.permissionCheck ?? (() => false),
       system: options.system,
+      runtime: {
+        runLine: (line, signal) => this.executeScriptLine(line, signal),
+        expand: (text) => this.expandVariables(text),
+      },
+      tasks: this.tasks,
     };
   }
 
@@ -180,6 +205,7 @@ export class Shell {
 
   /** Stop accepting input and detach from the IO where possible. */
   dispose(): void {
+    this.tasks.stopAll();
     if (!this.started) {
       return;
     }
@@ -211,38 +237,7 @@ export class Shell {
       }
 
       this.context.history.add(line);
-
-      let lastExit: CommandExit = 0;
-      let index = 0;
-      while (index < parsed.commands.length) {
-        const command = parsed.commands[index];
-        if (command === undefined) {
-          break;
-        }
-
-        let pipelineEnd = index;
-        while (
-          pipelineEnd + 1 < parsed.commands.length &&
-          parsed.commands[pipelineEnd + 1]?.operator === "|"
-        ) {
-          pipelineEnd += 1;
-        }
-
-        if (command.operator === "&&" && lastExit !== 0) {
-          lastExit = 1;
-          index = pipelineEnd + 1;
-          continue;
-        }
-
-        if (pipelineEnd === index) {
-          lastExit = await this.executeCommand(command);
-        } else {
-          lastExit = await this.executePipeline(
-            parsed.commands.slice(index, pipelineEnd + 1),
-          );
-        }
-        index = pipelineEnd + 1;
-      }
+      await this.runCommands(parsed.commands);
     } catch (error) {
       this.context.io.writeLine(
         `Shell error: ${error instanceof Error ? error.message : String(error)}`,
@@ -255,6 +250,74 @@ export class Shell {
       });
       this.context.history.resetNavigation();
     }
+  }
+
+  /**
+   * Execute one line for a batch script or background task: the same grammar,
+   * pipes and redirection, no history, and the last exit code is returned.
+   */
+  async executeScriptLine(
+    line: string,
+    signal?: AbortSignal,
+  ): Promise<CommandExit> {
+    if (line.trim().length === 0) {
+      return 0;
+    }
+    try {
+      const parsed = parseLine(line);
+      if (parsed.errors.length > 0) {
+        for (const error of parsed.errors) {
+          this.context.io.writeLine(parserErrorMessage(error));
+        }
+        return 1;
+      }
+      return await this.runCommands(parsed.commands, signal);
+    } catch (error) {
+      this.context.io.writeLine(
+        `Shell error: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return 1;
+    }
+  }
+
+  /** Run parsed commands separated by `;`/`&&` and pipelines; returns the last exit code. */
+  private async runCommands(
+    commands: ParsedCommand[],
+    signal?: AbortSignal,
+  ): Promise<CommandExit> {
+    let lastExit: CommandExit = 0;
+    let index = 0;
+    while (index < commands.length) {
+      const command = commands[index];
+      if (command === undefined) {
+        break;
+      }
+
+      let pipelineEnd = index;
+      while (
+        pipelineEnd + 1 < commands.length &&
+        commands[pipelineEnd + 1]?.operator === "|"
+      ) {
+        pipelineEnd += 1;
+      }
+
+      if (command.operator === "&&" && lastExit !== 0) {
+        lastExit = 1;
+        index = pipelineEnd + 1;
+        continue;
+      }
+
+      if (pipelineEnd === index) {
+        lastExit = await this.executeCommand(command, signal);
+      } else {
+        lastExit = await this.executePipeline(
+          commands.slice(index, pipelineEnd + 1),
+          signal,
+        );
+      }
+      index = pipelineEnd + 1;
+    }
+    return lastExit;
   }
 
   /**
@@ -454,10 +517,17 @@ export class Shell {
     return { io, output: () => chunks.join("") };
   }
 
-  private makeContext(io: TerminalIO, stdin: string | undefined): ShellContext {
+  private makeContext(
+    io: TerminalIO,
+    stdin: string | undefined,
+    signal?: AbortSignal,
+  ): ShellContext {
     const context: ShellContext = { ...this.context, io };
     if (stdin !== undefined) {
       context.stdin = stdin;
+    }
+    if (signal !== undefined) {
+      context.signal = signal;
     }
     return context;
   }
@@ -576,7 +646,10 @@ export class Shell {
     return exit;
   }
 
-  private async executeCommand(command: ParsedCommand): Promise<CommandExit> {
+  private async executeCommand(
+    command: ParsedCommand,
+    signal?: AbortSignal,
+  ): Promise<CommandExit> {
     const prepared = this.prepareCommand(command);
     if (!prepared.ok) {
       this.context.io.writeLine(prepared.message);
@@ -599,14 +672,14 @@ export class Shell {
     if (effective.redirect === undefined) {
       return this.invokeHandler(
         handler,
-        this.context,
+        this.makeContext(this.context.io, undefined, signal),
         effective.args,
         undefined,
       );
     }
 
     const captured = this.createCapturedIO();
-    const commandContext = this.makeContext(captured.io, undefined);
+    const commandContext = this.makeContext(captured.io, undefined, signal);
     const exit = await this.invokeHandler(
       handler,
       commandContext,
@@ -620,7 +693,10 @@ export class Shell {
     );
   }
 
-  private async executePipeline(stages: ParsedCommand[]): Promise<CommandExit> {
+  private async executePipeline(
+    stages: ParsedCommand[],
+    signal?: AbortSignal,
+  ): Promise<CommandExit> {
     let stdin: string | undefined;
     let lastExit: CommandExit = 0;
 
@@ -654,7 +730,7 @@ export class Shell {
       if (isLast && effective.redirect === undefined) {
         lastExit = await this.invokeHandler(
           handler,
-          this.makeContext(this.context.io, stdin),
+          this.makeContext(this.context.io, stdin, signal),
           effective.args,
           undefined,
         );
@@ -664,7 +740,7 @@ export class Shell {
       const captured = this.createCapturedIO();
       const exit = await this.invokeHandler(
         handler,
-        this.makeContext(captured.io, stdin),
+        this.makeContext(captured.io, stdin, signal),
         effective.args,
         effective.redirect,
       );
