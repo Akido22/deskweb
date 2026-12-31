@@ -12,7 +12,10 @@ import { dir } from "./dir";
 import { echo } from "./echo";
 import { exit } from "./exit";
 import { exportfs } from "./exportfs";
+import { fc } from "./fc";
 import { findCommand } from "./find";
+import { grep } from "./grep";
+import { head } from "./head";
 import { help } from "./help";
 import { historyCommand } from "./history";
 import { importfs } from "./importfs";
@@ -24,13 +27,18 @@ import { CommandRegistry, type CommandDefinition } from "./registry";
 import { ren } from "./ren";
 import { run } from "./run";
 import { setCommand } from "./set";
+import { sort } from "./sort";
+import { tail } from "./tail";
 import { timeCommand } from "./time";
 import { tree } from "./tree";
 import { typeCommand } from "./type";
 import { unaliasCommand } from "./unalias";
+import { unzip } from "./unzip";
 import { ver } from "./ver";
+import { wc } from "./wc";
 import { which } from "./which";
 import { win } from "./win";
+import { zip } from "./zip";
 
 /** Legacy handler map kept for compatibility with existing imports. */
 export const commands: Readonly<Record<string, CommandHandler>> = {
@@ -64,6 +72,14 @@ export const commands: Readonly<Record<string, CommandHandler>> = {
   unalias: unaliasCommand,
   history: historyCommand,
   which,
+  head,
+  tail,
+  wc,
+  grep,
+  sort,
+  fc,
+  zip,
+  unzip,
 };
 
 function createRegistry(): CommandRegistry {

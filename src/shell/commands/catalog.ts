@@ -178,6 +178,59 @@ export const COMMAND_METADATA: readonly CommandMetadata[] = [
     usage: "importfs <file>",
     category: "files",
   },
+  {
+    name: "fc",
+    summary: "Compare two text files line by line",
+    usage: "fc <file1> <file2>",
+    category: "files",
+  },
+  {
+    name: "zip",
+    summary: "Create a ZIP archive from files or folders",
+    usage: "zip <archive.zip> <source...>",
+    category: "files",
+  },
+  {
+    name: "unzip",
+    summary: "Extract a ZIP archive into a directory",
+    usage: "unzip <archive.zip> [directory]",
+    category: "files",
+  },
+  // Text and data
+  {
+    name: "head",
+    summary: "Print the first lines of a file or pipe input (default 10)",
+    usage: "head [-n lines] [file]",
+    category: "text",
+    completion: { args: "path", options: ["-n"] },
+  },
+  {
+    name: "tail",
+    summary: "Print the last lines of a file or pipe input (default 10)",
+    usage: "tail [-n lines] [file]",
+    category: "text",
+    completion: { args: "path", options: ["-n"] },
+  },
+  {
+    name: "wc",
+    summary: "Count lines, words and bytes in a file or pipe input",
+    usage: "wc [file]",
+    category: "text",
+  },
+  {
+    name: "grep",
+    summary: "Print lines that contain a literal pattern (options: -i, -n)",
+    usage: "grep [-i] [-n] <pattern> [file]",
+    category: "text",
+    completion: { args: "path", options: ["-i", "-n"] },
+  },
+  {
+    name: "sort",
+    summary: "Sort lines alphabetically (option: -r for reverse)",
+    usage: "sort [-r] [file]",
+    category: "text",
+    completion: { args: "path", options: ["-r"] },
+  },
   // Applications and windows
   {
     name: "run",
