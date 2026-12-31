@@ -16,8 +16,9 @@
 > `docs/ROADMAP.md`.
 
 > **Статус на 2026-12-30 (веха 1.4 в работе).** Ветка `release/1.4.0-amber`
-> создана от тега `v1.3.0`. Шаги 1–4 выполнены (каркас темы `win311`,
-> системный хром окон/меню, пиксельные SVG-иконки, ярлыки рабочего стола); версия, CHANGELOG и тег остаются от 1.3.0 до
+> создана от тега `v1.3.0`. Шаги 1–5 выполнены (каркас темы `win311`,
+> системный хром окон/меню, пиксельные SVG-иконки, ярлыки рабочего стола,
+> Program Manager); версия, CHANGELOG и тег остаются от 1.3.0 до
 > релизного шага 7. Terminal 2.0 (1.5) не затрагивается.
 
 > Детали 1.1: формат/парсер — `docs/DAPP_FORMAT.md`, реестр и storage —
@@ -534,6 +535,30 @@ Service Pack 1, часть 1: скин Windows 3.11. Terminal 2.0 относит
   (36 файлов), `pnpm build` — зелёный; Chromium smoke подтвердил создание,
   диалог, drag, reload и открытие `README.TXT - Notepad`. Версия, CHANGELOG и
   тег не менялись; шаг 5 не начат.
+
+- **Шаг 5 (Program Manager) — сделан.** Новый `src/wm/program-manager.ts` —
+  overlay-оболочка под обычными окнами WM: визуальный title bar, группы
+  `Main` (fm, terminal, settings, about, search, recycle, taskmgr),
+  `Accessories` (notepad, paint, media, clock) и `Games` (calc — единственное
+  подходящее встроенное приложение, новых игр не добавляли), группа открывается
+  двойным кликом или Enter/Space, закрывается кнопкой X/Escape. В группе — кнопки
+  приложений с пиксельными иконками, запуск двойным кликом/Enter/Space,
+  `aria-label`, focus-visible, стрелки между группами. Свёрнутые окна активного
+  стола показываются иконками внизу `.pm-minimized-app` (клик/Enter
+  восстанавливает окно). Настройка `programManager` (boolean, default false,
+  нормализуется в существующей схеме v3) добавлена в Settings → раздел
+  `Windows 3.11` (`.settings-program-manager-toggle`); при включении
+  `#wm.wm-program-manager` скрывает taskbar и старые иконки/ярлыки, `getWorkArea`
+  перестаёт вычитать taskbar, окна пересчитываются (maximized/tiled/clamp),
+  Start menu недоступно. Режим переживает reload; свёрнутые окна
+  восстанавливаются из layout и снова показываются иконками внизу. Возврат в
+  обычный режим — снятием чекбокса в Settings. `tests/wm.test.ts` (1) и
+  `tests/settings.test.ts` (1) покрывают режим, группы, запуск, minimize/restore,
+  скрытие taskbar, work area и дефолт/нормализацию флага. `pnpm check` — 512
+  unit-тестов (36 файлов), `pnpm build` — зелёный; Chromium smoke подтвердил
+  включение, группы, запуск Notepad, свёрнутую иконку внизу, reload и
+  восстановление без ошибок. Версия, CHANGELOG и тег не менялись; шаг 6 не
+  начат.
 
 ## 1. Суть проекта
 

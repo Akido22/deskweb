@@ -506,3 +506,71 @@
     bottom: 9px;
   }
 }
+
+/* Program Manager shell in the Windows 3.11 skin. */
+:root[data-theme="win311"] .program-manager {
+  background: var(--win311-lightgray);
+  color: var(--win311-black);
+}
+
+:root[data-theme="win311"] .pm-titlebar {
+  border-bottom: 1px solid var(--win311-black);
+  background: var(--win311-titlebar-active-bg);
+  color: var(--win311-titlebar-active-fg);
+  font-weight: 700;
+}
+
+:root[data-theme="win311"] .pm-group:hover,
+:root[data-theme="win311"] .pm-app:hover,
+:root[data-theme="win311"] .pm-minimized-app:hover {
+  background: var(--color-button-hover);
+  box-shadow: var(--win311-bevel-raised);
+}
+
+:root[data-theme="win311"] .pm-group-selected,
+:root[data-theme="win311"] .pm-app-selected {
+  border-color: var(--win311-black);
+  border-style: dotted;
+  background: var(--win311-lightgray);
+}
+
+:root[data-theme="win311"] .pm-group-window {
+  padding: 2px;
+  border: 0;
+  background: var(--win311-lightgray);
+  box-shadow:
+    var(--win311-bevel-raised),
+    2px 2px 0 var(--win311-black);
+}
+
+:root[data-theme="win311"] .pm-group-titlebar {
+  background: var(--win311-titlebar-active-bg);
+  color: var(--win311-titlebar-active-fg);
+  font-weight: 700;
+}
+
+:root[data-theme="win311"] .pm-group-close {
+  border: 0;
+  background: var(--color-button-bg);
+  color: var(--color-text);
+  box-shadow: var(--win311-bevel-raised);
+}
+
+:root[data-theme="win311"] .pm-group-close:hover {
+  background: var(--color-button-hover);
+}
+
+:root[data-theme="win311"] .pm-group-close:active {
+  box-shadow: var(--win311-bevel-sunken);
+}
+
+:root[data-theme="win311"] .pm-app-grid {
+  background: var(--win311-lightgray);
+  box-shadow: var(--win311-bevel-sunken);
+}
+
+:root[data-theme="win311"] .pm-minimized {
+  border-top-color: var(--win311-black);
+  background: var(--win311-lightgray);
+  box-shadow: inset 0 1px 0 var(--win311-white);
+}

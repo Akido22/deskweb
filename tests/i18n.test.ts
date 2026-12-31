@@ -160,6 +160,7 @@ describe("i18n", () => {
       ).map((heading) => heading.textContent);
       expect(headings).toEqual([
         "Оформление",
+        "Windows 3.11",
         "Система",
         "Профили",
         "Рабочие столы",
@@ -207,6 +208,7 @@ describe("i18n", () => {
         ),
       ).toEqual([
         "Оформление",
+        "Windows 3.11",
         "Система",
         "Профили",
         "Рабочие столы",

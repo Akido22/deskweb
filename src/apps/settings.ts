@@ -357,6 +357,36 @@ function createSettingsView(ctx: AppContext): AppInstance {
     createHelp(t("settings.compactTaskbar.help")),
   );
 
+  // --- Windows 3.11 -----------------------------------------------------
+  const { body: win311 } = createSection(
+    "win311",
+    t("settings.section.win311"),
+  );
+
+  const programManagerToggle = make(
+    "input",
+    "settings-program-manager-toggle",
+  ) as HTMLInputElement;
+  programManagerToggle.type = "checkbox";
+  programManagerToggle.checked = settings.programManager;
+  programManagerToggle.addEventListener("change", () => {
+    applyChange(
+      { programManager: programManagerToggle.checked },
+      programManagerToggle.checked
+        ? t("settings.status.programManagerOn")
+        : t("settings.status.programManagerOff"),
+    );
+  });
+  const programManagerLabel = make("label", "settings-check-label");
+  programManagerLabel.append(
+    programManagerToggle,
+    t("settings.programManager"),
+  );
+  win311.append(
+    programManagerLabel,
+    createHelp(t("settings.programManager.help")),
+  );
+
   // --- System -----------------------------------------------------------
   const { body: system } = createSection(
     "system",
@@ -1465,6 +1495,7 @@ function createSettingsView(ctx: AppContext): AppInstance {
     soundsToggle.checked = settings.sounds;
     reducedMotionToggle.checked = settings.reducedMotion;
     compactTaskbarToggle.checked = settings.compactTaskbar;
+    programManagerToggle.checked = settings.programManager;
     languageSelect.value = settings.language;
     updateClock();
   };

@@ -257,6 +257,17 @@ describe("settings store", () => {
     expect(document.documentElement.dataset["reducedMotion"]).toBe("false");
   });
 
+  it("defaults Program Manager to off and accepts only a stored boolean", () => {
+    expect(loadSettings().programManager).toBe(false);
+    expect(normalizeSettings({ programManager: true }).programManager).toBe(
+      true,
+    );
+    expect(normalizeSettings({ programManager: "yes" }).programManager).toBe(
+      false,
+    );
+    expect(normalizeSettings({}).programManager).toBe(false);
+  });
+
   it("migrates legacy v1 settings to the current record", () => {
     localStorage.setItem(
       LEGACY_SETTINGS_STORAGE_KEY,
@@ -552,6 +563,7 @@ describe("Settings app", () => {
     );
     expect(sections).toEqual([
       "appearance",
+      "win311",
       "system",
       "profiles",
       "desktops",

@@ -1854,3 +1854,127 @@ describe("WindowManager desktop shortcuts", () => {
     });
   });
 });
+
+describe("WindowManager Program Manager", () => {
+  it("switches the shell, opens groups/apps, restores minimized icons and hides the taskbar", () => {
+    const env = setupEnvironment();
+    const beforeArea = env.wm.getWorkArea();
+    env.wm.open("notepad");
+    expect(env.root.querySelector<HTMLElement>(".wm-taskbar")?.hidden).toBe(
+      false,
+    );
+
+    changeSettings({ programManager: true });
+    expect(loadSettings().programManager).toBe(true);
+    expect(
+      env.root.querySelector("#wm")?.classList.contains("wm-program-manager"),
+    ).toBe(true);
+    expect(
+      env.root.querySelector<HTMLElement>(".program-manager")?.hidden,
+    ).toBe(false);
+    expect(env.root.querySelector<HTMLElement>(".wm-taskbar")?.hidden).toBe(
+      true,
+    );
+    expect(env.wm.getWorkArea().h).toBe(beforeArea.h + 32);
+
+    // There is no Start menu in Program Manager mode.
+    env.root.querySelector<HTMLButtonElement>(".taskbar-start")?.click();
+    expect(env.root.querySelector<HTMLElement>(".start-menu")?.hidden).toBe(
+      true,
+    );
+
+    const groups = Array.from(
+      env.root.querySelectorAll<HTMLButtonElement>(".pm-group"),
+    );
+    expect(groups.map((group) => group.dataset["groupId"])).toEqual([
+      "main",
+      "accessories",
+      "games",
+    ]);
+    const accessories = groups[1];
+    if (!accessories) {
+      throw new Error("Accessories group is missing");
+    }
+    expect(accessories.getAttribute("aria-label")).toBe(
+      "Open group Accessories",
+    );
+    pressKey("Enter", {}, accessories);
+    const groupWindow = env.root.querySelector<HTMLElement>(".pm-group-window");
+    expect(groupWindow?.hidden).toBe(false);
+    expect(groupWindow?.querySelector(".pm-group-title")?.textContent).toBe(
+      "Accessories",
+    );
+    expect(accessories.getAttribute("aria-expanded")).toBe("true");
+    const appButtons = Array.from(
+      groupWindow?.querySelectorAll<HTMLButtonElement>(".pm-app") ?? [],
+    );
+    expect(appButtons.map((button) => button.dataset["appId"])).toEqual([
+      "notepad",
+      "paint",
+    ]);
+    const paintButton = appButtons[1];
+    if (paintButton) {
+      pressKey("Enter", {}, paintButton);
+    }
+    expect(env.wm.list().map((info) => info.appId)).toContain("paint");
+    expect(focusedWindowId(env.wm)).toBe(
+      env.wm.list().find((info) => info.appId === "paint")?.id,
+    );
+    const currentPaintButton = groupWindow?.querySelector<HTMLButtonElement>(
+      '.pm-app[data-app-id="paint"]',
+    );
+    pressKey("Escape", {}, currentPaintButton ?? groupWindow ?? document);
+    expect(groupWindow?.hidden).toBe(true);
+    expect(document.activeElement).toBe(
+      env.root.querySelector('.pm-group[data-group-id="accessories"]'),
+    );
+
+    const games = env.root.querySelector<HTMLButtonElement>(
+      '.pm-group[data-group-id="games"]',
+    );
+    games?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    expect(groupWindow?.querySelector(".pm-group-title")?.textContent).toBe(
+      "Games",
+    );
+    const calcButton = groupWindow?.querySelector<HTMLButtonElement>(
+      '.pm-app[data-app-id="calc"]',
+    );
+    calcButton?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    const calc = env.wm.list().find((info) => info.appId === "calc");
+    expect(calc?.focused).toBe(true);
+    if (!calc) {
+      return;
+    }
+    windowElement(env.root, calc.id)
+      .querySelector<HTMLButtonElement>(".wm-btn-min")
+      ?.click();
+    const minimized = env.root.querySelector<HTMLButtonElement>(
+      `.pm-minimized-app[data-window-id="${calc.id}"]`,
+    );
+    expect(minimized).not.toBeNull();
+    expect(minimized?.getAttribute("aria-label")).toBe("Restore Calculator");
+    expect(env.root.querySelector<HTMLElement>(".pm-minimized")?.hidden).toBe(
+      false,
+    );
+    expect(windowElement(env.root, calc.id).hidden).toBe(true);
+
+    minimized?.click();
+    expect(stateOf(env.wm, calc.id).minimized).toBe(false);
+    expect(
+      env.root.querySelector(`.pm-minimized-app[data-window-id="${calc.id}"]`),
+    ).toBeNull();
+    expect(focusedWindowId(env.wm)).toBe(calc.id);
+
+    changeSettings({ programManager: false });
+    expect(
+      env.root.querySelector("#wm")?.classList.contains("wm-program-manager"),
+    ).toBe(false);
+    expect(env.root.querySelector<HTMLElement>(".wm-taskbar")?.hidden).toBe(
+      false,
+    );
+    expect(
+      env.root.querySelector<HTMLElement>(".program-manager")?.hidden,
+    ).toBe(true);
+    expect(env.wm.getWorkArea().h).toBe(beforeArea.h);
+  });
+});

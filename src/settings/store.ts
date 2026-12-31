@@ -38,6 +38,8 @@ export interface DeskwebSettings {
   reducedMotion: boolean;
   /** Show icon-only, narrower buttons on the taskbar. */
   compactTaskbar: boolean;
+  /** Use the Windows 3.11 Program Manager shell instead of desktop icons/taskbar. */
+  programManager: boolean;
 }
 
 export const SETTINGS_STORAGE_KEY = "deskweb.settings.v3";
@@ -125,6 +127,7 @@ export const DEFAULT_SETTINGS: DeskwebSettings = {
   sounds: false,
   reducedMotion: false,
   compactTaskbar: false,
+  programManager: false,
 };
 
 export interface ThemeDefinition {
@@ -506,6 +509,10 @@ export function normalizeSettings(value: unknown): DeskwebSettings {
     typeof value["compactTaskbar"] === "boolean"
       ? value["compactTaskbar"]
       : DEFAULT_SETTINGS.compactTaskbar;
+  const programManager =
+    typeof value["programManager"] === "boolean"
+      ? value["programManager"]
+      : DEFAULT_SETTINGS.programManager;
 
   return {
     version: SETTINGS_SCHEMA_VERSION,
@@ -521,6 +528,7 @@ export function normalizeSettings(value: unknown): DeskwebSettings {
     sounds,
     reducedMotion,
     compactTaskbar,
+    programManager,
   };
 }
 

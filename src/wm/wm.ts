@@ -26,6 +26,7 @@ import type { Result, Vfs } from "../vfs";
 import { Desktop } from "./desktop";
 import { beginPointerDrag } from "./drag";
 import { ContextMenu, type ContextMenuItem } from "./contextmenu";
+import type { ProgramManagerWindow } from "./program-manager";
 import {
   MOBILE_BREAKPOINT,
   MOBILE_WINDOW_MARGIN,
@@ -260,6 +261,7 @@ export class WindowManagerImpl implements WindowManager {
   private mounted = false;
   private disposed = false;
   private restoring = false;
+  private programManager = false;
   private language: Language = "en";
 
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -302,6 +304,10 @@ export class WindowManagerImpl implements WindowManager {
       onShortcutContextMenu: (shortcutId, x, y) => {
         this.showShortcutMenu(shortcutId, x, y);
       },
+      getMinimizedWindows: () => this.programManagerWindows(),
+      onRestoreWindow: (windowId) => {
+        this.focus(windowId);
+      },
     });
 
     this.contextMenu = new ContextMenu(this.doc);
@@ -339,7 +345,7 @@ export class WindowManagerImpl implements WindowManager {
 
     this.taskbar = new Taskbar(this.doc, {
       onStart: () => {
-        this.startMenu?.toggle();
+        this.toggleStartMenu();
       },
       onWindowClick: (windowId) => {
         this.handleTaskbarClick(windowId);
@@ -405,6 +411,8 @@ export class WindowManagerImpl implements WindowManager {
     );
     root.append(this.container);
     this.mounted = true;
+    this.programManager = loadSettings().programManager;
+    this.applyProgramManagerMode();
     this.doc.addEventListener("keydown", this.handleKeyDown);
     this.doc.addEventListener("keyup", this.handleKeyUp);
     this.win.addEventListener("blur", this.handleWindowBlur);
@@ -601,6 +609,9 @@ export class WindowManagerImpl implements WindowManager {
   }
 
   private toggleStartMenu(): void {
+    if (this.programManager) {
+      return;
+    }
     this.windowMenu?.close();
     this.contextMenu?.close();
     this.endSwitcher();
@@ -1352,6 +1363,7 @@ export class WindowManagerImpl implements WindowManager {
       return;
     }
     this.startMenu?.refreshApps();
+    this.desktop?.refreshProgramManager();
   }
 
   listDesktops(): DesktopRecord[] {
@@ -1580,6 +1592,9 @@ export class WindowManagerImpl implements WindowManager {
 
   /** Measure the adaptive taskbar; fall back to the classic 32 px in tests. */
   private getTaskbarHeight(): number {
+    if (this.programManager) {
+      return 0;
+    }
     const element = this.taskbar?.element;
     if (!element) {
       return TASKBAR_HEIGHT;
@@ -1690,6 +1705,7 @@ export class WindowManagerImpl implements WindowManager {
     win.state.title = title;
     win.view.setTitle(title);
     this.taskbar?.updateWindowTitle(windowId, title);
+    this.desktop?.refreshProgramManager();
     this.scheduleSave();
   }
 
@@ -1698,6 +1714,10 @@ export class WindowManagerImpl implements WindowManager {
     const settings = loadSettings();
     this.sounds?.setEnabled(settings.sounds);
     this.applyDesktopWallpaper();
+    if (settings.programManager !== this.programManager) {
+      this.programManager = settings.programManager;
+      this.applyProgramManagerMode();
+    }
     if (settings.language === this.language) {
       return;
     }
@@ -1771,6 +1791,7 @@ export class WindowManagerImpl implements WindowManager {
         win.state.minimized || win.state.desktopId !== this.activeDesktopId;
     }
     this.taskbar?.setActive(this.focusedId);
+    this.desktop?.refreshProgramManager();
   }
 
   private refreshWindowView(win: ManagedWindow): void {
@@ -2317,8 +2338,41 @@ export class WindowManagerImpl implements WindowManager {
     return created !== null && created !== undefined;
   }
 
+  private programManagerWindows(): ProgramManagerWindow[] {
+    return Array.from(this.windows.values())
+      .filter(
+        (win) =>
+          win.state.minimized && win.state.desktopId === this.activeDesktopId,
+      )
+      .map((win) => ({
+        windowId: win.state.id,
+        appId: win.state.appId,
+        title: win.state.title,
+        icon: win.def.icon,
+      }));
+  }
+
+  /** Toggle the Windows 3.11 shell, hiding the taskbar and reflowing windows. */
+  private applyProgramManagerMode(): void {
+    if (!this.container) {
+      return;
+    }
+    this.container.classList.toggle("wm-program-manager", this.programManager);
+    if (this.taskbar) {
+      this.taskbar.element.hidden = this.programManager;
+    }
+    this.desktop?.setProgramManagerEnabled(this.programManager);
+    if (this.programManager) {
+      this.startMenu?.close();
+      this.windowMenu?.close();
+      this.contextMenu?.close();
+    }
+    this.handleViewportResize();
+    this.desktop?.refreshProgramManager();
+  }
+
   private showDesktopMenu(x: number, y: number): void {
-    if (!this.contextMenu) {
+    if (!this.contextMenu || this.programManager) {
       return;
     }
     const items: ContextMenuItem[] = [

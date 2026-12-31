@@ -4,6 +4,7 @@ import { resolveFileApp } from "../settings/store";
 import { createAppIconElement } from "../ui/app-icons";
 import { beginPointerDrag } from "./drag";
 import { TASKBAR_HEIGHT } from "./layout";
+import { ProgramManager, type ProgramManagerWindow } from "./program-manager";
 import { DesktopShortcutDialog } from "./shortcut-dialog";
 import {
   loadDesktopShortcuts,
@@ -37,6 +38,8 @@ export interface DesktopOptions {
   onOpenFile?(path: string): void;
   onDesktopContextMenu?(x: number, y: number): void;
   onShortcutContextMenu?(shortcutId: string, x: number, y: number): void;
+  getMinimizedWindows?(): ProgramManagerWindow[];
+  onRestoreWindow?(windowId: string): void;
 }
 
 interface DesktopIconEntry {
@@ -97,6 +100,7 @@ export class Desktop {
   private readonly iconsEl: HTMLDivElement;
   private readonly shortcutsEl: HTMLDivElement;
   private readonly shortcutDialog: DesktopShortcutDialog;
+  private readonly programManager: ProgramManager;
   private readonly doc: Document;
   private readonly win: Window | null;
   private readonly icons: DesktopIconEntry[] = [];
@@ -167,9 +171,21 @@ export class Desktop {
       onSubmit: (input) => this.createShortcut(input) !== null,
     });
 
+    this.programManager = new ProgramManager(doc, {
+      getApps: () => this.options.apps.list(),
+      getMinimizedWindows: () => this.options.getMinimizedWindows?.() ?? [],
+      onOpenApp: (appId) => {
+        this.options.onOpenApp(appId);
+      },
+      onRestoreWindow: (windowId) => {
+        this.options.onRestoreWindow?.(windowId);
+      },
+    });
+
     this.element.append(
       this.iconsEl,
       this.shortcutsEl,
+      this.programManager.element,
       this.shortcutDialog.element,
     );
     this.element.addEventListener("click", this.handleClick);
@@ -205,6 +221,21 @@ export class Desktop {
         );
     }
     this.shortcutDialog.refreshLabels();
+    if (this.programManager.isEnabled()) {
+      this.programManager.refreshLabels();
+    }
+  }
+
+  /** Toggle the shell surface; the WM class hides icons/taskbar separately. */
+  setProgramManagerEnabled(enabled: boolean): void {
+    this.programManager.setEnabled(enabled);
+  }
+
+  /** Refresh groups and minimized icons from the current WM state. */
+  refreshProgramManager(): void {
+    if (this.programManager.isEnabled()) {
+      this.programManager.refreshLabels();
+    }
   }
 
   /** Create an app or file shortcut, persisting it in the active profile. */
@@ -642,7 +673,8 @@ export class Desktop {
     }
     if (
       target.closest(".wm-window") ||
-      target.closest(".desktop-shortcut-dialog-overlay")
+      target.closest(".desktop-shortcut-dialog-overlay") ||
+      target.closest(".program-manager")
     ) {
       return;
     }

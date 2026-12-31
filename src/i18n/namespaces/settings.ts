@@ -7,6 +7,7 @@ export const settingsNamespace: TranslationNamespace = {
     "settings.subtitle":
       "Changes apply immediately and are stored in this browser (localStorage).",
     "settings.section.appearance": "Appearance",
+    "settings.section.win311": "Windows 3.11",
     "settings.section.system": "System",
     "settings.section.profiles": "Profiles",
     "settings.section.desktops": "Desktops",
@@ -26,6 +27,11 @@ export const settingsNamespace: TranslationNamespace = {
       "Show taskbar buttons as icons only and make them narrower. Names stay available in tooltips and for screen readers.",
     "settings.status.compactTaskbarOn": "Compact taskbar: enabled.",
     "settings.status.compactTaskbarOff": "Compact taskbar: disabled.",
+    "settings.programManager": "Program Manager",
+    "settings.programManager.help":
+      "Use the Windows 3.11 Program Manager shell: Main, Accessories and Games groups replace desktop icons, and minimized applications stay as icons at the bottom. The taskbar is hidden while this mode is on.",
+    "settings.status.programManagerOn": "Program Manager: enabled.",
+    "settings.status.programManagerOff": "Program Manager: disabled.",
     "settings.status.theme": "Theme: {theme}.",
     "settings.status.wallpaper": "Wallpaper: {label}.",
     "settings.status.wallpaperSaved": "Wallpaper colour saved.",
@@ -240,6 +246,7 @@ export const settingsNamespace: TranslationNamespace = {
     "settings.subtitle":
       "Изменения применяются сразу и сохраняются в этом браузере (localStorage).",
     "settings.section.appearance": "Оформление",
+    "settings.section.win311": "Windows 3.11",
     "settings.section.system": "Система",
     "settings.section.profiles": "Профили",
     "settings.section.desktops": "Рабочие столы",
@@ -259,6 +266,11 @@ export const settingsNamespace: TranslationNamespace = {
       "Показывать кнопки панели задач только значками и делать их уже. Названия остаются в подсказках и для экранных дикторов.",
     "settings.status.compactTaskbarOn": "Компактная панель задач: включена.",
     "settings.status.compactTaskbarOff": "Компактная панель задач: выключена.",
+    "settings.programManager": "Диспетчер программ",
+    "settings.programManager.help":
+      "Включить оболочку «Диспетчер программ» Windows 3.11: группы «Главная», «Стандартные» и «Игры» заменяют значки рабочего стола, а свёрнутые приложения остаются значками внизу. Панель задач в этом режиме скрыта.",
+    "settings.status.programManagerOn": "Диспетчер программ: включён.",
+    "settings.status.programManagerOff": "Диспетчер программ: выключен.",
     "settings.status.theme": "Тема: {theme}.",
     "settings.status.wallpaper": "Обои: {label}.",
     "settings.status.wallpaperSaved": "Цвет обоев сохранён.",
