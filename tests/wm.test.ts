@@ -1978,3 +1978,127 @@ describe("WindowManager Program Manager", () => {
     expect(env.wm.getWorkArea().h).toBe(beforeArea.h);
   });
 });
+
+describe("WindowManager 1.4 accessibility", () => {
+  it("focuses, navigates and restores focus for context menus with an accessible name", () => {
+    const env = setupEnvironment();
+    env.root.querySelector<HTMLButtonElement>(".taskbar-start")?.click();
+    const calcItem = env.root.querySelector<HTMLButtonElement>(
+      '.start-menu-item[data-app-id="calc"]',
+    );
+    if (!calcItem) {
+      throw new Error("Calculator Start menu item is missing");
+    }
+    calcItem.focus();
+    contextClick(calcItem, 200, 200);
+    const menu = env.root.querySelector<HTMLElement>(".context-menu");
+    const pin = env.root.querySelector<HTMLButtonElement>(
+      '.context-menu-item[data-action="toggle-pin"]',
+    );
+    const create = env.root.querySelector<HTMLButtonElement>(
+      '.context-menu-item[data-action="create-shortcut"]',
+    );
+    expect(menu?.hidden).toBe(false);
+    expect(menu?.getAttribute("role")).toBe("menu");
+    expect(menu?.getAttribute("aria-label")).toBe("Actions for Calculator");
+    expect(document.activeElement).toBe(pin);
+    pressKey("ArrowDown", {}, pin ?? document);
+    expect(document.activeElement).toBe(create);
+    pressKey("Home", {}, create ?? document);
+    expect(document.activeElement).toBe(pin);
+    pressKey("End", {}, pin ?? document);
+    expect(document.activeElement).toBe(create);
+    pressKey("Escape", {}, create ?? document);
+    expect(menu?.hidden).toBe(true);
+    expect(document.activeElement).toBe(calcItem);
+
+    contextClick(calcItem, 200, 200);
+    const reopenedPin = env.root.querySelector<HTMLButtonElement>(
+      '.context-menu-item[data-action="toggle-pin"]',
+    );
+    const reopenedCreate = env.root.querySelector<HTMLButtonElement>(
+      '.context-menu-item[data-action="create-shortcut"]',
+    );
+    expect(document.activeElement).toBe(reopenedPin);
+    pressKey("ArrowDown", {}, document.activeElement ?? document);
+    expect(document.activeElement).toBe(reopenedCreate);
+    pressKey("Enter", {}, document.activeElement ?? document);
+    expect(menu?.hidden).toBe(true);
+    expect(env.root.querySelector(".start-menu")?.hasAttribute("hidden")).toBe(
+      true,
+    );
+    expect(
+      env.root.querySelector(
+        '.desktop-shortcut[data-kind="app"][data-target="calc"]',
+      ),
+    ).not.toBeNull();
+    expect(document.activeElement).toBe(
+      env.root.querySelector(".taskbar-start"),
+    );
+  });
+
+  it("traps Tab in the shortcut dialog and relabels it live", () => {
+    const env = setupEnvironment();
+    const desktop = env.root.querySelector<HTMLElement>(".wm-desktop");
+    if (!desktop) {
+      throw new Error("Desktop is missing");
+    }
+    contextClick(desktop, 500, 300);
+    env.root
+      .querySelector<HTMLButtonElement>(
+        '.context-menu-item[data-action="new-shortcut"]',
+      )
+      ?.click();
+    const overlay = env.root.querySelector<HTMLElement>(
+      ".desktop-shortcut-dialog-overlay",
+    );
+    const dialog = overlay?.querySelector<HTMLElement>(
+      ".desktop-shortcut-dialog",
+    );
+    expect(overlay?.hidden).toBe(false);
+    expect(dialog?.getAttribute("role")).toBe("dialog");
+    expect(dialog?.getAttribute("aria-modal")).toBe("true");
+    expect(
+      env.root.querySelector(`#${dialog?.getAttribute("aria-labelledby")}`)
+        ?.textContent,
+    ).toBe("New shortcut");
+    expect(document.activeElement).toBe(
+      dialog?.querySelector(".desktop-shortcut-dialog-app"),
+    );
+
+    const createButton = dialog?.querySelector<HTMLButtonElement>(
+      ".desktop-shortcut-dialog-create",
+    );
+    const firstFocusable = dialog?.querySelector<HTMLInputElement>(
+      'input[data-role="type-app"]',
+    );
+    createButton?.focus();
+    const forward = pressKey("Tab", {}, createButton ?? document);
+    expect(forward.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(firstFocusable);
+    const backward = pressKey(
+      "Tab",
+      { shiftKey: true },
+      firstFocusable ?? document,
+    );
+    expect(backward.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(createButton);
+
+    changeSettings({ language: "ru" });
+    expect(overlay?.hidden).toBe(false);
+    expect(
+      dialog?.querySelector(".desktop-shortcut-dialog-title")?.textContent,
+    ).toBe("Новый ярлык");
+    expect(
+      dialog?.querySelector(".desktop-shortcut-dialog-create")?.textContent,
+    ).toBe("Создать");
+    expect(
+      dialog?.querySelector(".desktop-shortcut-dialog-cancel")?.textContent,
+    ).toBe("Отмена");
+    expect(
+      dialog?.querySelector('label[for="desktop-shortcut-app"]')?.textContent,
+    ).toBe("Приложение");
+    pressKey("Escape", {}, document.activeElement ?? document);
+    expect(overlay?.hidden).toBe(true);
+  });
+});

@@ -1731,6 +1731,7 @@ export class WindowManagerImpl implements WindowManager {
    */
   private refreshLanguage(): void {
     this.windowMenu?.close();
+    this.contextMenu?.close();
     this.desktop?.refreshLabels();
     this.startMenu?.refreshLabels();
     this.taskbar?.refreshLabels();
@@ -2177,27 +2178,36 @@ export class WindowManagerImpl implements WindowManager {
       },
       { label: t("wm.menu.close"), action: "window-close" },
     ];
-    this.contextMenu.show(items, x, y, (action) => {
-      const current = this.windows.get(windowId);
-      if (!current) {
-        return;
-      }
-      if (action === "window-toggle-minimize") {
-        if (current.state.minimized) {
-          this.focus(windowId);
-        } else {
-          this.minimize(windowId);
+    this.contextMenu.show(
+      items,
+      x,
+      y,
+      (action) => {
+        const current = this.windows.get(windowId);
+        if (!current) {
+          return;
         }
-      } else if (action === "window-toggle-maximize") {
-        if (current.state.maximized) {
-          this.restore(windowId);
-        } else {
-          this.maximize(windowId);
+        if (action === "window-toggle-minimize") {
+          if (current.state.minimized) {
+            this.focus(windowId);
+          } else {
+            this.minimize(windowId);
+          }
+        } else if (action === "window-toggle-maximize") {
+          if (current.state.maximized) {
+            this.restore(windowId);
+          } else {
+            this.maximize(windowId);
+          }
+        } else if (action === "window-close") {
+          this.close(windowId);
         }
-      } else if (action === "window-close") {
-        this.close(windowId);
-      }
-    });
+      },
+      {
+        ariaLabel: t("wm.menu.window.aria"),
+        onFocusFallback: () => this.taskbar?.focusStart(),
+      },
+    );
   }
 
   private showTaskbarMenu(x: number, y: number): void {
@@ -2216,17 +2226,26 @@ export class WindowManagerImpl implements WindowManager {
       },
       { label: t("wm.menu.shutdown"), action: "shutdown" },
     ];
-    this.contextMenu.show(items, x, y, (action) => {
-      if (action === "minimize-all") {
-        this.minimizeAllWindows();
-      } else if (action === "restore-all") {
-        this.restoreAllWindows();
-      } else if (action === "toggle-mode") {
-        this.setMode(this.mode === "tiled" ? "floating" : "tiled");
-      } else if (action === "shutdown") {
-        this.shutdown();
-      }
-    });
+    this.contextMenu.show(
+      items,
+      x,
+      y,
+      (action) => {
+        if (action === "minimize-all") {
+          this.minimizeAllWindows();
+        } else if (action === "restore-all") {
+          this.restoreAllWindows();
+        } else if (action === "toggle-mode") {
+          this.setMode(this.mode === "tiled" ? "floating" : "tiled");
+        } else if (action === "shutdown") {
+          this.shutdown();
+        }
+      },
+      {
+        ariaLabel: t("wm.menu.taskbar.aria"),
+        onFocusFallback: () => this.taskbar?.focusStart(),
+      },
+    );
   }
 
   private toggleMinimizeAll(): void {
@@ -2379,13 +2398,22 @@ export class WindowManagerImpl implements WindowManager {
       { label: t("desktop.shortcut.new"), action: "new-shortcut" },
       { label: t("desktop.menu.arrange"), action: "arrange-shortcuts" },
     ];
-    this.contextMenu.show(items, x, y, (action) => {
-      if (action === "new-shortcut") {
-        this.desktop?.openNewShortcutDialog();
-      } else if (action === "arrange-shortcuts") {
-        this.desktop?.arrangeShortcuts();
-      }
-    });
+    this.contextMenu.show(
+      items,
+      x,
+      y,
+      (action) => {
+        if (action === "new-shortcut") {
+          this.desktop?.openNewShortcutDialog();
+        } else if (action === "arrange-shortcuts") {
+          this.desktop?.arrangeShortcuts();
+        }
+      },
+      {
+        ariaLabel: t("desktop.menu.aria"),
+        onFocusFallback: () => this.taskbar?.focusStart(),
+      },
+    );
   }
 
   private showShortcutMenu(shortcutId: string, x: number, y: number): void {
@@ -2397,15 +2425,24 @@ export class WindowManagerImpl implements WindowManager {
       { label: t("desktop.shortcut.rename"), action: "shortcut-rename" },
       { label: t("desktop.shortcut.delete"), action: "shortcut-delete" },
     ];
-    this.contextMenu.show(items, x, y, (action) => {
-      if (action === "shortcut-open") {
-        this.desktop?.openShortcut(shortcutId);
-      } else if (action === "shortcut-rename") {
-        this.desktop?.renameShortcut(shortcutId);
-      } else if (action === "shortcut-delete") {
-        this.desktop?.deleteShortcut(shortcutId);
-      }
-    });
+    this.contextMenu.show(
+      items,
+      x,
+      y,
+      (action) => {
+        if (action === "shortcut-open") {
+          this.desktop?.openShortcut(shortcutId);
+        } else if (action === "shortcut-rename") {
+          this.desktop?.renameShortcut(shortcutId);
+        } else if (action === "shortcut-delete") {
+          this.desktop?.deleteShortcut(shortcutId);
+        }
+      },
+      {
+        ariaLabel: t("desktop.shortcut.menu.aria"),
+        onFocusFallback: () => this.taskbar?.focusStart(),
+      },
+    );
   }
 
   private openFromUi(appId: string): void {

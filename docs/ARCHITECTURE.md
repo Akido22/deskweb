@@ -16,7 +16,7 @@ App SDK (`src/sdk/`, см. `docs/APP_SDK.md`).
 | Kernel | `src/kernel/` | `AppRegistry`, `AppContext`, типы `AppDefinition`/`AppInstance`, event bus, host-сервисы (`services.ts`), файловый буфер и drag |
 | VFS | `src/vfs/` | Пути, лимиты, `BaseVfs`, `MemoryVfs`, `IndexedDbVfs`, recycle, миграции снапшотов, `BlobStore`/`OpfsBlobStore`/`IndexedDbBlobStore`, `host-folder` (File System Access), `archive` (ZIP/TAR), `history` (версии), бинарные хелперы |
 | Shell | `src/shell/` | Парсер (`;`, `&&`, `|`, `>`), команды, история, env/aliases, дополнение, `TerminalIO` |
-| WM | `src/wm/` | Окна, Pointer Events drag/resize/snap (mouse/touch/pen), taskbar (адаптивная/компактная), Start menu, system menu и menu bar (`windowmenu.ts`), ярлыки рабочего стола (`shortcuts.ts`, `shortcut-dialog.ts`), Program Manager (`program-manager.ts`), desktops с собственными обоями, layout, toasts (включая action-toast), switcher |
+| WM | `src/wm/` | Окна, Pointer Events drag/resize/snap (mouse/touch/pen), taskbar (адаптивная/компактная), Start menu, system menu и menu bar (`windowmenu.ts`), keyboard-accessible context menu (`contextmenu.ts`), ярлыки рабочего стола (`shortcuts.ts`, `shortcut-dialog.ts`), Program Manager (`program-manager.ts`), desktops с собственными обоями, layout, toasts (включая action-toast), switcher |
 | UI | `src/ui/` | Собственные пиксельные SVG-иконки 16/32 (16-цветная палитра, inline `<rect>`, emoji-fallback для внешних приложений) |
 | Apps | `src/apps/` | 12 встроенных приложений; `index.ts` — `registerBuiltinApps` |
 | SDK | `src/sdk/` | Публичный контракт v1 и additive 1.1: `defineApp`, external registry, `.dapp`-загрузка, permission bridge, `window.DeskWeb`, `SDK_VERSION` |
@@ -141,7 +141,8 @@ geometry, создаёт `WindowView`, собирает `AppContext` (`vfs`, `sh
 - `deskweb.settings.v3` — настройки (тема Beige/Classic Gray/Dark/Windows
   3.11, обои, акцент, язык, `startMode`, `restoreSession`, `sounds`,
   `reducedMotion`, `compactTaskbar`, `programManager`, раскладка, file
-  associations, pinned apps и др.);
+  associations, pinned apps и др.); Settings показывает раздел Windows 3.11 с
+  переключателем Program Manager;
   миграции из v2/v1 выполняются при загрузке. Событие
   `SETTINGS_CHANGED_EVENT` обновляет WM, баннеры и приложения через
   `onLanguageChange`.

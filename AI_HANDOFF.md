@@ -16,9 +16,9 @@
 > `docs/ROADMAP.md`.
 
 > **Статус на 2026-12-30 (веха 1.4 в работе).** Ветка `release/1.4.0-amber`
-> создана от тега `v1.3.0`. Шаги 1–5 выполнены (каркас темы `win311`,
+> создана от тега `v1.3.0`. Шаги 1–6 выполнены (каркас темы `win311`,
 > системный хром окон/меню, пиксельные SVG-иконки, ярлыки рабочего стола,
-> Program Manager); версия, CHANGELOG и тег остаются от 1.3.0 до
+> Program Manager, интеграция и доступность); версия, CHANGELOG и тег остаются от 1.3.0 до
 > релизного шага 7. Terminal 2.0 (1.5) не затрагивается.
 
 > Детали 1.1: формат/парсер — `docs/DAPP_FORMAT.md`, реестр и storage —
@@ -559,6 +559,28 @@ Service Pack 1, часть 1: скин Windows 3.11. Terminal 2.0 относит
   включение, группы, запуск Notepad, свёрнутую иконку внизу, reload и
   восстановление без ошибок. Версия, CHANGELOG и тег не менялись; шаг 6 не
   начат.
+
+- **Шаг 6 (интеграция и доступность) — сделан.** Общий `ContextMenu`
+  (`src/wm/contextmenu.ts`) стал keyboard-accessible: при открытии фокус уходит
+  на первый enabled-пункт, работают ArrowUp/Down, Home/End, Enter/Space, Tab и
+  Escape с возвратом фокуса; после действия фокус возвращается на прежний
+  элемент (если он ещё доступен) или на переданный fallback; меню получило
+  `aria-label` и очищает DOM при закрытии. WM передаёт локализованные имена
+  (`wm.menu.taskbar.aria`, `desktop.menu.aria`, `desktop.shortcut.menu.aria`,
+  `start.itemMenu.aria`) и fallback на Start/taskbar; live-language закрывает
+  открытое контекстное меню, чтобы не оставлять старые подписи. Модальный
+  диалог ярлыка уже имеет focus trap/Escape/aria-modal и live-language;
+  Program Manager использует ARIA-группы, клавиатурный запуск, `aria-expanded`
+  и сохраняет фокус при перерисовке. Settings → Windows 3.11 содержит
+  `Program Manager`; все новые строки EN/RU проходят parity-тест. Схема
+  настроек осталась v3 (`programManager` — boolean со значением по умолчанию
+  false; старые записи нормализуются без отдельной миграции). Новых анимаций
+  не добавлено; общий `motion.css` отключает animation/transition при
+  `prefers-reduced-motion: reduce` и `reducedMotion: true`. Добавлены 2
+  unit-теста в `tests/wm.test.ts` (контекстное меню и focus trap/локализация
+  диалога ярлыка). `pnpm check` — 514 unit-тестов (36 файлов), `pnpm build` —
+  зелёный; `pnpm verify:a11y` — 32 проверки, 7 экранов, 0 axe-нарушений.
+  Версия, CHANGELOG и тег не менялись; шаг 7 не начат.
 
 ## 1. Суть проекта
 

@@ -374,6 +374,9 @@ export class StartMenu {
     event.preventDefault();
     event.stopPropagation();
     const pinned = loadSettings().pinnedApps.includes(appId);
+    const itemName =
+      item.querySelector<HTMLElement>(".start-menu-label")?.textContent ??
+      appId;
     this.contextMenu.show(
       [
         {
@@ -394,6 +397,10 @@ export class StartMenu {
           this.options.onCreateShortcut?.(appId);
           this.close();
         }
+      },
+      {
+        ariaLabel: t("start.itemMenu.aria", { name: itemName }),
+        onFocusFallback: () => this.options.onRequestStartFocus?.(),
       },
     );
   };

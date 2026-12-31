@@ -249,7 +249,7 @@ registerExternalApp(helloApp);
 | `bus` | `EventBus` | stable | Событийная шина (`on`/`off`/`emit`) |
 | `vfs` | `Vfs` | stable (документированные методы) | Виртуальная файловая система |
 | `shell` | `Shell` | stable (документированные методы) | DOS-shell |
-| `system?` | `SystemApi` | **experimental** | Список/закрытие окон, рабочие столы (системные приложения) |
+| `system?` | `SystemApi` | **experimental** | Список/закрытие окон, рабочие столы, ярлыки рабочего стола (`createDesktopShortcut`, системные приложения) |
 
 Стабильные сервисы v1:
 

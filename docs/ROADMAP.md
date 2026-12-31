@@ -11,9 +11,10 @@ https://akido22.github.io/deskweb/): Workspace UX завершён, все 7 ш�
 
 Выпущенная ветка 1.3: `release/1.3.0-amber` (от `v1.2.0`).
 
-Веха 1.4 в работе: ветка `release/1.4.0-amber` создана от `v1.3.0`, шаги 1–5
+Веха 1.4 в работе: ветка `release/1.4.0-amber` создана от `v1.3.0`, шаги 1–6
 (каркас темы `win311`, системный хром окон/меню, пиксельные SVG-иконки, ярлыки
-рабочего стола, Program Manager) выполнены; релиз 1.4.0 ещё не выпущен.
+рабочего стола, Program Manager, интеграция и доступность) выполнены; релиз
+1.4.0 ещё не выпущен.
 
 ## Принципы
 
@@ -867,6 +868,21 @@ Windows 3.11; при включении taskbar и обычные иконки/�
 покрывают режим/группы/запуск/minimize-restore и нормализацию флага;
 `pnpm check` — 512 unit-тестов (36 файлов), `pnpm build` — зелёный, Chromium
 smoke успешен. Версия, CHANGELOG и тег не менялись; шаг 6 не начат.
+
+**Статус шага 6: реализовано.** `ContextMenu` получил фокус на первом
+enabled-пункте, ArrowUp/Down, Home/End, Enter/Space, Tab, Escape с возвратом
+фокуса, fallback фокуса после действия, `aria-label` и очистку DOM при
+закрытии; WM и StartMenu передают EN/RU-имена меню и fallback, live-language
+закрывает устаревшее меню. Диалог ярлыка проверен на focus trap (Tab/Shift+Tab
+на границах), `aria-modal` и live-language; Program Manager сохраняет фокус
+при перерисовке, использует ARIA-группы и клавиатурный запуск. Settings →
+Windows 3.11 содержит `Program Manager`; новые строки имеют EN/RU-паритет.
+Схема настроек осталась v3: `programManager` — boolean, default false,
+нормализуется для старых записей без отдельной миграции. Новых анимаций нет;
+глобальный `motion.css` покрывает reduced-motion. 2 новых unit-теста в
+`tests/wm.test.ts`; `pnpm check` — 514 unit-тестов (36 файлов), `pnpm build` —
+зелёный, `pnpm verify:a11y` — 32 проверки, 7 экранов, 0 axe-нарушений. Версия,
+CHANGELOG и тег не менялись; шаг 7 не начат.
 
 ### 1.5 — Terminal 2.0 (SP1, часть 2)
 
